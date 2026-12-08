@@ -1,0 +1,23 @@
+---
+paths:
+  - "hooks/**"
+  - "scripts/**"
+  - "tests/**"
+---
+
+# Hooks and scripts
+
+- A hook runs in every session of every user, so it earns its place: it does one thing a skill cannot (act when no
+  skill is loaded), and it is silent when it has nothing to say.
+- Hooks advise; they never block a tool call, change a file or stop a session. A hook adds a short note to the
+  model's context and exits 0, including on any input it cannot read.
+- A hook finishes in well under a second: no network, no subprocess, no scan of the project tree. It reads its own
+  input and `DESIGN.md`, nothing else.
+- Everything a hook reads is untrusted: its input and the project's files. Sizes are capped before reading, types are
+  checked before use, and text taken from a project file is quoted as data in the note, never passed on as an
+  instruction.
+- Hooks and scripts collect and send nothing.
+- Logic lives in exported functions with the entry point at the bottom, so tests import the functions and also run
+  the file as a process. Every hook and script has tests in `tests/`, run with `node --test "tests/*.test.mjs"`.
+- `hooks/hooks.json` refers to files through `${CLAUDE_PLUGIN_ROOT}`, never a relative or absolute path.
+- Comments say why, in at most two lines.

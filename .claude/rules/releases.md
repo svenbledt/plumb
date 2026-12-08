@@ -13,4 +13,6 @@
 - A release is a commit on `main` that bumps the version, tagged `v<version>`, with a line in `CHANGELOG.md`.
 - The plugin ships no dependencies and runs no install step. A skill that needs a tool the user may not have (a
   browser tool for screenshots) detects it and degrades with a clear message.
+- Hooks and scripts are plain Node modules (`.mjs`) using only Node's built-in modules, so nothing is installed.
+  They need Node 20 or newer on the user's machine; the skills work without it.
 - The plugin never collects or sends anything. It reads and writes only inside the user's project.
