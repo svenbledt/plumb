@@ -14,5 +14,8 @@
   holds its settings and `.coderabbit/instructions/` its guidance per area; one invalid document there stops the
   review, so each keeps valid front matter (`id`, `name`, `paths`) and a body. Its findings
   are read and each is either fixed or answered with the reason it is not; it never approves or merges.
+- A pull request is merged only after CodeRabbit's whole run has finished: its `CodeRabbit` check is no longer
+  pending and it has posted its review. A first comment or a status note is not the end of the run (owner decision,
+  2026-12-08). Merging earlier cancels the review.
 - Workflows pass untrusted text (titles, descriptions, branch names) to scripts through `env`, never by expanding it
   inside `run`, and take only the permissions they need.
