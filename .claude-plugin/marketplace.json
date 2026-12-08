@@ -1,0 +1,16 @@
+{
+  "$schema": "https://code.claude.com/schemas/marketplace.json",
+  "name": "plumb",
+  "description": "Plumb: interface and web design for Claude Code, decided with you before it is built.",
+  "owner": {
+    "name": "Sven Bledt"
+  },
+  "plugins": [
+    {
+      "name": "plumb",
+      "source": "./",
+      "description": "Design the interface before building it: a guided design conversation, a persistent design file and a visual check.",
+      "category": "design"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+name: Plumb's guidance led to a result I am not happy with
+description: A recommendation, question or step from Plumb pushed the design somewhere you did not want.
+title: "guidance: "
+labels: ["guidance"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. This is the most useful kind of report: it shows where Plumb's advice is wrong, not just where it broke.
+        Please leave out anything private. Describe the project in general terms and remove client names, real data and internal links.
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where did it go wrong?
+      options:
+        - The questions it asked (wrong, missing, too many)
+        - A recommendation it made
+        - The direction it settled on
+        - The design it built
+        - How it handled my feedback on the design
+        - The design file it wrote
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: asked
+    attributes:
+      label: What you were designing
+      description: The kind of screen or site and who it is for, in a sentence or two.
+      placeholder: A pricing page for a small accounting tool, aimed at freelancers.
+    validations:
+      required: true
+  - type: textarea
+    id: guided
+    attributes:
+      label: What Plumb recommended or did
+      description: Quote the recommendation or describe the step, as closely as you can.
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: Why that was wrong for you
+      description: What you saw in the result, and what you would have wanted instead.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshot or excerpt
+      description: Optional. A screenshot of the design or the part of the conversation, with private details removed.
+  - type: input
+    id: version
+    attributes:
+      label: Plumb version
+      description: Shown by `/plugin` under Installed.
+      placeholder: 0.1.0
+    validations:
+      required: true

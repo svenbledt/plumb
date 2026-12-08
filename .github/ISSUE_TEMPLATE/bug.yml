@@ -1,0 +1,64 @@
+name: Bug
+description: Plumb failed, stopped, or did something other than what it says it does.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a design you are unhappy with, use the guidance template instead. This one is for things that broke.
+        Please leave out anything private.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you asked for and what you answered, in order.
+      placeholder: |
+        1. Asked for "a settings page for my app"
+        2. Picked the second direction
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error text or output
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Plumb version
+      description: Shown by `/plugin` under Installed.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Claude Code version and where it runs
+      description: "`claude --version`, and terminal, desktop app, web or IDE extension, with the operating system."
+      placeholder: 2.x.x, desktop app, Windows 11
+    validations:
+      required: true
+  - type: dropdown
+    id: artifacts
+    attributes:
+      label: Was the design built as a Claude artifact?
+      options:
+        - "Yes"
+        - No, as a local file
+        - It did not get that far
+    validations:
+      required: true
