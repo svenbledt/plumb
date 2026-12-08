@@ -1,6 +1,6 @@
 # Implementing an approved design
 
-Read this when the user has approved a design and said yes to building it in the project.
+Read this when the user is happy with a design and has asked for it to be built in the project.
 
 The design conversation is over: the approved design and `DESIGN.md` are the specification. Do not reopen their
 decisions while building. If building shows that a decision cannot hold (a layout that breaks with real data, a

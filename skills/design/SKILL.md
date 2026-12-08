@@ -10,7 +10,13 @@ competent and nobody chose it. This skill replaces that default with decisions: 
 screen is for, settle each design choice with them, show the result as a design they can react to, and write down
 what was decided so later sessions follow it.
 
-Nothing is built in the project's code until the user has approved a design.
+Nothing is built in the project's code until the user is happy with a design, and then only if they ask.
+
+## Before you start
+
+The first time this skill runs in a project, and whenever a step below cannot do its job because a program or a
+connection is missing, use the `plumb:setup` skill. It checks what is there and installs what is missing together
+with the user. Do not carry on silently without something, and do not hand the user an error to solve alone.
 
 ## 1. Look first
 
@@ -96,32 +102,63 @@ separated) are where a design slides back to the average without anyone noticing
    replace this; the habits come back while building, and only a written inventory catches them. Remove or rebuild
    every entry whose only answer is that it looks designed, then tell the user in two or three lines what the pass
    removed.
-3. Look at the draft if you have any way to (a browser or screenshot tool) and fix what is off. If you have not
-   seen it, say so; never describe a look you have not seen.
+
+## 5. Look at it, and fix what you see
+
+You wrote the design without seeing it, and code that reads correctly often renders wrong: text that overflows,
+spacing that collapses, a heading that wraps badly, two colours that fight. So the draft is not ready for the user
+until you have looked at the rendered page. Read `seeing.md` for the ways to get a picture of it; one of them works
+in almost every session.
+
+1. Render the draft at a desktop width and a phone width and look at both images.
+2. Judge what you see against the purpose and the decisions: is the most important thing the most prominent, does
+   the type and colour match what was decided, is anything cut off, crowded, misaligned or empty, does the phone
+   layout hold. Judge the picture, not your memory of the code.
+3. Fix what is off, render again, and look again. Repeat until a look finds nothing you would change, or after three
+   rounds, whichever comes first; then stop polishing and let the user see it.
 4. Whenever a subagent tool is available, give the draft to the `plumb:design-critic` agent once, with the purpose,
-   the decisions and the path of the design or its screenshots. It has not sat through the conversation, so it sees
-   what you no longer can. Fix what it finds that matters, and tell the user in a line what the review changed.
+   the decisions and the paths of the design and its screenshots. It has not sat through the conversation, so it
+   sees what you no longer can. Fix what it finds that matters.
 
-Give the user the link or the file path and ask them to look.
+Then give the user the link or the file path, and tell them in a few lines what you looked at, what you changed
+because of it, and anything you noticed and left for them to decide. If no way of seeing the page worked, say that
+plainly, and ask the user to be your eyes with specific questions (see `seeing.md`); never describe a look you have
+not seen.
 
-## 5. Take their input
+## 6. Ask what to change, and listen
 
-The user reacts in the conversation or by commenting on the artifact; when they say they have commented, read the
-comments with the artifacts tools. Revise, say in a line or two what changed, and ask again. Repeat until they approve.
+The process is done when the user is happy with the design, and only then: not when you run out of ideas, and not
+after a set number of rounds. After every version, ask what they want changed, and keep asking until they say it is
+right.
+
+- Ask through the question dialog when it is available: an open "what should change?" is always one of the
+  answers, beside two or three specific things you would look at next if it were yours (each a concrete change, the
+  one you would make first marked as recommended) and "nothing, this is it". Offer different things each round,
+  drawn from what you saw in the last render, never a fixed list.
+- The user also reacts in their own words in the conversation, or by commenting on the artifact; when they say they
+  have commented, read the comments with the artifacts tools.
+- Do what they asked, all of it, and nothing they did not ask. Say back in a line what you understood before a
+  large change, so a misreading costs one sentence and not one version. If a request is unclear, ask about that one
+  thing. If you think a request will hurt the design, say so once with the reason and what you would do instead,
+  then do what they decide.
+- A change they asked for outranks a decision made earlier, including one of yours. Do not quietly restore what they
+  removed in a later version.
+- After each change, render and look again (step 5, one round), so you never hand back a version you have not seen.
+  Then say what changed, and ask again.
 
 Treat a preference ("warmer", "less dense") as input. Treat a dislike of something you recommended or chose as a
 fault of this skill: read `reporting-a-fault.md` and follow it. "This still looks machine-made" is always the second
 kind: find which parts nobody chose, using `unchosen.md`, and rebuild those from the purpose.
 
-## 6. Record
+## 7. Close
 
-When the user approves, write `DESIGN.md` at the project root, in the format in `design-file.md`. If a `DESIGN.md`
-already exists, update it and keep what is still true; never overwrite one this skill did not write without asking.
+When the user says they are happy, the work is done. Close it in one message, without opening anything new:
 
-## 7. Offer to build it
-
-Ask the user whether they want it implemented in the project now. It is their decision, and "not now" is a fine
-answer: the design file and the design are a complete result. If they say yes, read `implementing.md` and follow it.
+- Write `DESIGN.md` at the project root, in the format in `design-file.md`, so the next session keeps what was
+  decided. If a `DESIGN.md` already exists, update it and keep what is still true; never overwrite one this skill
+  did not write without asking. Say in a line that you wrote it.
+- Mention in one line that you can build the design in the project whenever they want. Do not ask it as a question
+  that needs an answer and do not start. If they take it up, now or later, read `implementing.md` and follow it.
 
 ## What this skill never does
 
