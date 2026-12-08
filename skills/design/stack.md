@@ -24,8 +24,8 @@ Then design with it:
 - Use the project's components and extend them in their own style. Propose a new library only when the project has
   nothing for the job, and say what it adds in weight and upkeep.
 - Offer techniques (`techniques.md`) in the form that fits: the platform feature where support allows, else the
-  library the project already has, else the one that is current and maintained for that framework, which you look
-  up, not recall.
+  library the project already has, else the one that is current and maintained for that framework. Look that one
+  up; when you cannot, say it is from memory and may be dated.
 - Build the design draft as one standalone page all the same: HTML and CSS, plus plain script where a chosen
   technique or an interaction needs it to be seen working (a canvas texture, a flip, a scroll effect). It is a
   picture to agree on, not the implementation, so it does not use the project's framework or build. But use only
@@ -46,7 +46,7 @@ not pick silently and do not hand them a comparison table. Guide it like any oth
    they know outranks what is fashionable.
 2. Ask where it must run and what it must connect to, if that is not settled: hosting they already pay for, a
    content system, a back end that exists.
-3. Put the choice through the question dialog: two or three stacks that really differ (for example a static
+3. Put the choice through the question dialog, or as plain text with the same options when there is no dialog: two or three stacks that really differ (for example a static
    site generator, a full framework with server rendering, a plain HTML and CSS site with no build), each with what
    it is good at, what it costs to keep, and your recommendation with the reason from their answers. "Plain HTML
    and CSS" is a serious option for a small site and should be offered when it fits.
@@ -55,6 +55,10 @@ not pick silently and do not hand them a comparison table. Guide it like any oth
    Say when you could not check.
 5. Settle the smaller pieces the same way, only as far as the design needs them now: styling approach, component
    library or none, how fonts are loaded. Leave the rest for when it is built.
+
+If the user has said to skip the questions or cannot answer them, do not ask: choose the stack yourself from what
+you know of the project, and say which you chose, what you assumed about the project, and what would change the
+choice.
 
 Record the chosen stack and the reasons in `DESIGN.md` under Decisions. Setting the project up is building, which
 happens only if the user asks for it at the end (`implementing.md`).

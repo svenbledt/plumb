@@ -81,7 +81,7 @@ children align across cards, fluid spacing. Invisible when it works. Fits everyt
 Costs: check support for the newer layout features in the browsers the project targets.
 
 **Image and media treatment.** Masks and clip paths, blend modes, duotones, video as texture, images that reveal
-on scroll. Fits directions built on photography. Costs: media weight; always size, compress and lazy-load, and
+on scroll. Fits directions built on photography. Costs: media weight; always size and compress, lazy-load what starts off screen (never the main image the page opens on), and
 never autoplay sound.
 
 ## After choosing

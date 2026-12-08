@@ -77,7 +77,7 @@ On the owner's request, after the first pull request:
 - **Techniques and stack.** The skill reads the project's stack first (`stack.md`) and offers techniques that fit it
   and the direction (`techniques.md`), always with "none" as a choice; in a new project it guides the choice of a
   stack. Because this knowledge dates quickly, the two files name kinds and platform features only, the skill looks
-  specifics up when it recommends them, and a monthly issue asks for the files to be reviewed. This sits beside "no
+  specifics up when it recommends them (or, with nothing to look them up with, says the suggestion is from memory), and a monthly issue asks for the files to be reviewed. This sits beside "no
   house style" on purpose: a technique is offered for what the direction needs, not because it exists.
 
 ## Around the skill
