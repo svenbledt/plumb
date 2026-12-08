@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { hexColours, sectionLead } from "../hooks/lib.mjs";
+import { colourMentions, hexColours, sameColour, sectionLead } from "../hooks/lib.mjs";
 import { sessionContext } from "../hooks/session-start.mjs";
 import { addedText, driftNote, isCheckedFile } from "../hooks/token-drift.mjs";
 
@@ -79,6 +79,35 @@ test("drift note lists only colours the design file lacks", () => {
   assert.doesNotMatch(note, /#b4421f/);
   assert.equal(driftNote("# Design\n#111111", "app.css", "color: #6366f1"), "", "a file Plumb did not write is left alone");
   assert.equal(driftNote(null, "app.css", "color: #6366f1"), "");
+});
+
+test("colours are read in hex, rgb, hsl and keyword notation", () => {
+  const byText = Object.fromEntries(colourMentions(
+    "a{color:#FFF; background: rgb(43, 29, 20); border-color: rgb(100% 0% 0% / 50%); fill: hsl(14deg 71% 41%);" +
+      " outline-color: tomato; stroke: white; color: rgb(var(--ink)); width: 10px} .red { margin: 0 }",
+  ).map((colour) => [colour.text, colour.hex]));
+  assert.equal(byText["#ffffff"], "#ffffff");
+  assert.equal(byText["rgb(43, 29, 20)"], "#2b1d14");
+  assert.equal(byText["rgb(100% 0% 0% / 50%)"], "#ff0000");
+  assert.equal(byText["hsl(14deg 71% 41%)"], "#b3411e");
+  assert.equal(byText.tomato, null);
+  assert.equal(byText.white, "#ffffff");
+  assert.equal(Object.keys(byText).length, 6, "an unresolved variable and a class name are not colours");
+});
+
+test("colours one rounding step apart are the same", () => {
+  assert.equal(sameColour("#b3411e", "#b4421f"), true);
+  assert.equal(sameColour("#b3411e", "#b6411e"), false);
+});
+
+test("drift note covers every notation and knows a colour across notations", () => {
+  assert.equal(driftNote(designFile, "app.css", "a{color: rgb(43 29 20); background: hsl(14 71% 41%)}"), "");
+  const note = driftNote(designFile, "app.css", "a{color: rgb(99, 102, 241); border-color: tomato; fill: hsl(200 50% 50%)}");
+  assert.match(note, /rgb\(99, 102, 241\)/);
+  assert.match(note, /tomato/);
+  assert.match(note, /hsl\(200 50% 50%\)/);
+  assert.equal(driftNote(`${designFile}\naccent keyword: tomato`, "app.css", "a{color: tomato}"), "");
+  assert.match(driftNote(designFile, "app.css", "a{color: white}"), /white/);
 });
 
 test("session hook prints context with a design file and nothing without", () => {

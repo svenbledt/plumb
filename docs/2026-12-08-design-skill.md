@@ -70,8 +70,9 @@ Added the same day, on the owner's request that the plugin use more than skills:
   through the conversation, so it is not anchored on the choices made there.
 - **A session start hook**: a project with `DESIGN.md` starts every session with a note to read it. This is the
   design memory working when no skill is loaded.
-- **A colour drift hook**: after an edit to an interface file, a note names hex colours the edit added that a
-  Plumb-written `DESIGN.md` does not hold. Other colour notations are not checked yet. Advisory only.
+- **A colour drift hook**: after an edit to an interface file, a note names colours the edit added that a
+  Plumb-written `DESIGN.md` does not hold, in hex, `rgb()`, `hsl()` or keyword notation (newer notations such as
+  `oklch()` are not read). Advisory only.
 - **A contrast tool** (`scripts/contrast.mjs`), so ratios are computed.
 - **Typefaces** are a required decision: named recommendations that fit, never the first-to-mind faces unless asked
   for, and the user's wish first.

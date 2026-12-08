@@ -80,6 +80,84 @@ export function hexColours(text) {
   return found;
 }
 
+// The CSS colour keywords. Compared by name, except the two whose hex value is beyond doubt.
+const NAMED_COLOURS = new Set(
+  (
+    "aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood " +
+    "cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod " +
+    "darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon " +
+    "darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray " +
+    "dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green " +
+    "greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon " +
+    "lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon " +
+    "lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen " +
+    "magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue " +
+    "mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy " +
+    "oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip " +
+    "peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown " +
+    "seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal " +
+    "thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen"
+  ).split(" "),
+);
+const NAMED_HEX = new Map([["white", "#ffffff"], ["black", "#000000"]]);
+const COLOUR_PROPERTY = /(?:color|background|border|outline|fill|stroke|shadow|caret|decoration|accent)/i;
+const DECLARATION = /([a-zA-Z-]+)\s*:\s*([^;{}\n]{1,400})/g;
+const FUNCTIONAL = /\b(rgba?|hsla?)\(\s*([^()]{1,80})\)/gi;
+
+const toHex = (channels) => `#${channels.map((channel) => Math.round(channel).toString(16).padStart(2, "0")).join("")}`;
+
+function number(token, scale) {
+  const match = /^(-?\d*\.?\d+)(%?)$/.exec(token);
+  if (!match) return null;
+  const value = Number(match[1]);
+  return match[2] === "%" ? (value / 100) * scale : value;
+}
+
+// The red, green and blue of an rgb() or hsl() value's arguments; null when they are not plain numbers.
+function functionalChannels(kind, body) {
+  const tokens = body.split("/")[0].trim().split(/[\s,]+/).filter(Boolean);
+  if (tokens.length < 3) return null;
+  if (kind.startsWith("rgb")) {
+    const channels = tokens.slice(0, 3).map((token) => number(token, 255));
+    return channels.every((channel) => channel !== null && channel >= 0 && channel <= 255) ? channels : null;
+  }
+  const hue = number(tokens[0].replace(/deg$/, ""), 360);
+  const saturation = number(tokens[1], 1);
+  const lightness = number(tokens[2], 1);
+  if (hue === null || saturation === null || lightness === null) return null;
+  if (!tokens[1].endsWith("%") || !tokens[2].endsWith("%") || saturation > 1 || lightness > 1) return null;
+  const chroma = saturation * Math.min(lightness, 1 - lightness);
+  const channel = (offset) => {
+    const k = (offset + (((hue % 360) + 360) % 360) / 30) % 12;
+    return 255 * (lightness - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  };
+  return [channel(0), channel(8), channel(4)];
+}
+
+// Every colour the text states, in any CSS notation: { text: as written, hex: "#rrggbb" or null, name or null }.
+export function colourMentions(text) {
+  const mentions = new Map();
+  for (const hex of hexColours(text)) mentions.set(hex, { text: hex, hex: hex.slice(0, 7), name: null });
+  for (const match of text.matchAll(FUNCTIONAL)) {
+    const channels = functionalChannels(match[1].toLowerCase(), match[2].toLowerCase());
+    if (channels === null) continue;
+    const written = match[0].replace(/\s+/g, " ");
+    mentions.set(written, { text: written, hex: toHex(channels), name: null });
+  }
+  for (const match of text.matchAll(DECLARATION)) {
+    if (!COLOUR_PROPERTY.test(match[1])) continue;
+    for (const word of match[2].toLowerCase().match(/[a-z]+/g) ?? []) {
+      if (NAMED_COLOURS.has(word)) mentions.set(word, { text: word, hex: NAMED_HEX.get(word) ?? null, name: word });
+    }
+  }
+  return [...mentions.values()];
+}
+
+// True when two #rrggbb colours differ by at most one step per channel, which rounding between notations causes.
+export function sameColour(first, second) {
+  return [1, 3, 5].every((at) => Math.abs(parseInt(first.slice(at, at + 2), 16) - parseInt(second.slice(at, at + 2), 16)) <= 1);
+}
+
 export function emitContext(hookEventName, additionalContext) {
   process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext } })}\n`);
 }

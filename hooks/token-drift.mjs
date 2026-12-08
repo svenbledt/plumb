@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// After an edit to an interface file, name the hex colours it added that the design file does not hold.
+// After an edit to an interface file, name the colours it added that the design file does not hold.
 // Advisory only: it adds a note for the model and never blocks the edit.
 import { extname, relative, resolve, sep } from "node:path";
-import { DESIGN_FILE, FORMAT_MARKER, emitContext, hexColours, isMain, projectDir, readDesignFile, readHookInput } from "./lib.mjs";
+import {
+  DESIGN_FILE, FORMAT_MARKER, colourMentions, emitContext, isMain, projectDir, readDesignFile, readHookInput, sameColour,
+} from "./lib.mjs";
 
 const INTERFACE_EXTENSIONS = new Set([
   ".css", ".scss", ".sass", ".less", ".styl", ".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".astro",
@@ -36,14 +38,19 @@ export function isCheckedFile(filePath, dir) {
 
 export function driftNote(designFile, filePath, added) {
   if (designFile === null || !FORMAT_MARKER.test(designFile)) return "";
-  const known = hexColours(designFile);
-  if (known.size === 0) return "";
-  const unknown = [...hexColours(added)].filter((colour) => !known.has(colour));
+  const known = colourMentions(designFile);
+  if (known.length === 0) return "";
+  const knownHex = known.map((colour) => colour.hex).filter(Boolean);
+  const designWords = new Set(designFile.toLowerCase().match(/[a-z]+/g) ?? []);
+  // A colour is known by value in any notation, or, for a keyword with no value here, by its name in the file.
+  const isKnown = (colour) =>
+    colour.hex !== null ? knownHex.some((hex) => sameColour(hex, colour.hex)) : designWords.has(colour.name);
+  const unknown = colourMentions(added).filter((colour) => !isKnown(colour)).map((colour) => colour.text);
   if (unknown.length === 0) return "";
   const listed = unknown.slice(0, MAX_LISTED).join(", ");
   const more = unknown.length > MAX_LISTED ? ` and ${unknown.length - MAX_LISTED} more` : "";
   return (
-    `Plumb: this edit to ${filePath} adds hex colour values that ${DESIGN_FILE} does not hold: ${listed}${more}. ` +
+    `Plumb: this edit to ${filePath} adds colour values that ${DESIGN_FILE} does not hold: ${listed}${more}. ` +
     `If a token covers the need, use the token. If this is a new design decision, settle it with the user and ` +
     `add it to ${DESIGN_FILE}. If the values are not interface colours (an image, a third-party snippet), ignore this.`
   );

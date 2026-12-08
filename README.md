@@ -30,8 +30,8 @@ You can also start it yourself with `/plumb:design`.
 - **A reviewer agent**, `plumb:design-critic`: reads a draft with fresh eyes before you see it and reports where it
   fails the person it is for.
 - **Two hooks.** At session start, a project with a `DESIGN.md` tells Claude to read it before touching any
-  interface. After an edit to a stylesheet or component, a note names any hex colour the edit added that the design file
-  does not hold (colours written as `rgb()`, `hsl()` or names are not checked yet). Both only advise; neither blocks anything.
+  interface. After an edit to a stylesheet or component, a note names any colour the edit added that the design file
+  does not hold, whether written as hex, `rgb()`, `hsl()` or a colour keyword. Both only advise; neither blocks anything.
 - **A contrast tool** the skill runs, so text contrast is computed and not guessed.
 
 The hooks and the tool need Node 20 or newer. Plumb installs nothing, collects nothing and sends nothing.
