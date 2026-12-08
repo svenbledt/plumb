@@ -1,0 +1,38 @@
+# Implementing an approved design
+
+Read this when the user has approved a design and said yes to building it in the project.
+
+The design conversation is over: the approved design and `DESIGN.md` are the specification. Do not reopen their
+decisions while building. If building shows that a decision cannot hold (a layout that breaks with real data, a
+colour that fails contrast in a state nobody drew), stop, show the user the case and settle it with them, then update
+the design and `DESIGN.md` before going on.
+
+## With Superpowers installed
+
+If the `superpowers:writing-plans` skill is available, use it: tell the user in one line that the build will go
+through Superpowers, then invoke it with the approved design and `DESIGN.md` as the specification. Its plan, its
+execution skills and its review steps take over from here. The requirements below still apply; put them in the plan.
+
+## Without it
+
+Follow the same shape yourself:
+
+1. **Plan.** Write a short plan in the conversation: the files to add or change, the order, and how each step will be
+   checked. Build on what the project already uses (its framework, its component library, its styling approach); do
+   not add a dependency without saying so. Get the user's yes.
+2. **Tokens first.** Put the token values from `DESIGN.md` into the project's theme or stylesheet under the same
+   names, once. Everything after uses the tokens, never a raw value.
+3. **Build in small steps.** Structure and content first, then layout, then states and responsive behaviour. Each
+   step leaves the project running.
+4. **Check after each step** with whatever the project has: its build, its linter, its tests.
+
+## Requirements either way
+
+- **Compare by looking.** When the screen runs, render it and compare it with the approved design: spacing, type,
+  colour, states, the small-screen layout. Fix what drifted. If you have no way to see the rendered screen, say so
+  and give the user a short list of what to compare; never report that it matches without having looked.
+- **Real content.** Build against the project's real data shapes, including the empty, long and failing cases.
+- **The functional floor.** Keyboard access, visible focus, text contrast, text scaling and reduced motion are
+  checked before the work is called done.
+- **Finish honestly.** Say what was built, what was checked and how, and anything that differs from the approved
+  design and why. Add the built screen's location to the Designs section of `DESIGN.md`.

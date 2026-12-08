@@ -1,7 +1,7 @@
 # The design skill
 
-Status: proposed 2026-12-08, waiting for the owner's approval. Lines marked *(call)* were filled in by the author of
-this page, not decided by the owner.
+Status: approved by the owner 2026-12-08 and built as `skills/design`. Lines marked *(call)* were filled in by the
+author of this page and accepted with the rest.
 
 ## Intent
 
@@ -13,7 +13,12 @@ out with the user, shows it, takes their input, and writes down what was decided
 - It works like a brainstorming skill, for interface and web design.
 - It asks interactively and always with a recommendation.
 - It builds the design as a Claude Design artifact; the user gives input on it.
-- When the user is unhappy with something Plumb guided them to, Plumb recommends opening an issue on its repository.
+- When the user is unhappy with something Plumb guided them to, Plumb recommends opening an issue on its repository,
+  and may open it for them when it can.
+- Whether the approved design is then implemented is the user's decision. If they want it, the build goes through
+  Superpowers when that plugin is installed, and otherwise through a similar plan, build and check workflow.
+- Without the artifacts tools the design is built as a local HTML file.
+- The design file is `DESIGN.md` at the project root.
 
 ## Flow
 
@@ -29,22 +34,23 @@ out with the user, shows it, takes their input, and writes down what was decided
 5. **Input.** The user reacts in the conversation or by commenting on the artifact; Plumb reads both, revises, and
    says what changed. This repeats until the user approves.
 6. **Record.** On approval Plumb writes `DESIGN.md` at the project root: the direction and its reasons, the decisions
-   as token values, and the artifact's link. Later sessions read it first. *(call: name and place)*
-7. **Stop.** Plumb ends there. Building the screen in the project's code is ordinary coding that follows `DESIGN.md`
-   and the artifact. *(call)*
+   as token values, and the artifact's link. Later sessions read it first.
+7. **Offer to build.** Plumb asks whether to implement the design now. On yes, it hands the approved design and
+   `DESIGN.md` to Superpowers' planning skill when that is installed; otherwise it plans, builds in small steps and
+   compares the built screen with the design by looking.
 
 ## When the user is unhappy
 
 Plumb separates two cases. A change of mind ("make it warmer") is input: revise. A result the user dislikes that came
 from Plumb's own question, recommendation or step is a fault in Plumb: fix the design first, then say plainly that the
-advice was at fault and offer the link to the repository's guidance issue form. Plumb never opens the issue itself and
-never sends anything from the user's project; the user writes and submits it. It offers this at most once per fault
-and does not nag. *(call: the limits)*
+advice was at fault and recommend an issue, once per fault. If the user agrees, Plumb drafts it in general terms with
+nothing private, shows the exact text, and after their approval either posts it with the `gh` command from their
+account or gives them the text and the form's link. Nothing is posted that the user has not seen. *(call: the limits)*
 
 ## Without the artifacts server
 
-Plumb says so in one line and builds the same design as a local HTML file in the project, which the user opens in a
-browser. Everything else is unchanged. *(call)*
+Plumb says so in one line and builds the same design as a local HTML file in the project (`design/<screen>.html`),
+which the user opens in a browser. Everything else is unchanged.
 
 ## Approaches
 
@@ -54,13 +60,39 @@ browser. Everything else is unchanged. *(call)*
   context, and the flow is one conversation.
 - **Slash commands per step.** Predictable, but the user has to know the steps; a skill starts on "design me a page".
 
-A `/plumb` command is added only as a second way in. *(call)*
+No separate command: the skill is already reachable as `/plumb:design`.
+
+## Around the skill
+
+Added the same day, on the owner's request that the plugin use more than skills:
+
+- **A reviewer agent** (`agents/design-critic.md`), given each draft once before the user sees it. It has not sat
+  through the conversation, so it is not anchored on the choices made there.
+- **A session start hook**: a project with `DESIGN.md` starts every session with a note to read it. This is the
+  design memory working when no skill is loaded.
+- **A colour drift hook**: after an edit to an interface file, a note names colours the edit added that a
+  Plumb-written `DESIGN.md` does not hold. Advisory only.
+- **A contrast tool** (`scripts/contrast.mjs`), so ratios are computed.
+- **Typefaces** are a required decision: named recommendations that fit, never the first-to-mind faces unless asked
+  for, and the user's wish first.
+- **`unchosen.md`**: guidance for the small parts of a design. See the first trial below.
 
 ## Not built
 
-- Implementing the design in the user's codebase.
-- A screenshot comparison of built code against the artifact (a later skill, if wanted).
+- An automatic screenshot comparison of built code against the artifact with a measured difference (the comparison is done by looking).
 - Style libraries, palettes or font lists: Plumb has no house style.
+
+## Tried
+
+- **2026-12-08, first trial**, headless, before the additions above: "I run a small bakery and need a landing page
+  for it. Design it." in an empty folder. With nobody to answer, the skill said so, chose one direction, built a
+  local HTML page, looked at desktop and phone screenshots, wrote no `DESIGN.md` (nothing was approved) and ended
+  with its questions. The owner looked at the page: its "today" box read as machine-made (a tinted card with an
+  accent bar, capital labels over each value, a status dot, a dashed rule). The direction was chosen but the parts
+  were not, which is what `unchosen.md` and the reviewer agent answer.
+- **Not yet tried**: an interactive run with the question dialog, building as a Claude Design artifact, reading
+  artifact comments, the hand-off to Superpowers, posting an issue, and the two hooks in a live session (their
+  tests run them as processes with sample input only).
 
 ## Left to the builder
 

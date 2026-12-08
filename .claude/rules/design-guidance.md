@@ -20,6 +20,14 @@ What the design advice inside a skill must hold to. This is about the plugin's c
 - **No house style.** The plugin has no favourite typeface, palette or layout. Advice that would make every project
   using it look alike is a defect, the same defect it exists to remove. Examples in a skill vary, and are marked as
   examples.
+- **Typefaces are recommended, per project** (owner decision, 2026-12-08). A skill puts two to four named typefaces
+  that fit the direction to the user, with reasons, source and licence, and takes the user's own wish over all of
+  them. It ships no fixed list to pick from. The faces an agent reaches for first are not recommended, because they
+  read as nobody having chosen; they are used when the user asks or the project already has them.
+- **The small parts are designed too.** Containers, labels, dividers and status marks are where a design slides back
+  to the average (found in the first trial, 2026-12-08: a card with an accent bar, stacked capital labels and a status
+  dot). A skill makes each part answer what it is for, and takes its form from the subject, not from a kit. A habit
+  is listed with what it costs the reader and what to do instead, never as a bare ban.
 - **Reasons, not fashion.** A pattern is discouraged because of what it does to the reader (hides hierarchy, lowers
   contrast, adds decoration with no meaning), not because it is common this year. Advice should still be right in
   three years.
