@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// After an edit to an interface file, name the colours it added that the design file does not hold.
+// After an edit to an interface file, name the hex colours it added that the design file does not hold.
 // Advisory only: it adds a note for the model and never blocks the edit.
 import { extname, relative, resolve, sep } from "node:path";
 import { DESIGN_FILE, FORMAT_MARKER, emitContext, hexColours, isMain, projectDir, readDesignFile, readHookInput } from "./lib.mjs";
@@ -43,7 +43,7 @@ export function driftNote(designFile, filePath, added) {
   const listed = unknown.slice(0, MAX_LISTED).join(", ");
   const more = unknown.length > MAX_LISTED ? ` and ${unknown.length - MAX_LISTED} more` : "";
   return (
-    `Plumb: this edit to ${filePath} adds colour values that ${DESIGN_FILE} does not hold: ${listed}${more}. ` +
+    `Plumb: this edit to ${filePath} adds hex colour values that ${DESIGN_FILE} does not hold: ${listed}${more}. ` +
     `If a token covers the need, use the token. If this is a new design decision, settle it with the user and ` +
     `add it to ${DESIGN_FILE}. If the values are not interface colours (an image, a third-party snippet), ignore this.`
   );
