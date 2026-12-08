@@ -19,7 +19,9 @@ artifact link. Render the local file, and publish the same file.
 2. **The screenshot script.** With Node and Chrome, Edge or Chromium installed:
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/screenshot.mjs" <file or URL> <output folder> [<width>x<height> ...]`.
    It writes one PNG per size and prints their paths; with no sizes it takes 1280x1600 and 390x1600. Read each
-   image. It exits 2 when it finds no browser; set `PLUMB_BROWSER` to a browser's path to point it at one.
+   image. A width under 500 is shown in a frame of that width and cut to it, because a headless browser window is
+   never narrower; a web address that forbids framing then comes out blank, so check a live site at 500 or more. It
+   exits 2 when it finds no browser; set `PLUMB_BROWSER` to a browser's path to point it at one.
 3. **Nothing works.** Say so plainly, give the user the file or link, and ask them to be your eyes. Ask specific
    things you cannot know from the code: does anything overflow or get cut off, what do they notice first, does the
    phone width hold, do the typefaces load. A screenshot from them, attached to the conversation, is as good as your

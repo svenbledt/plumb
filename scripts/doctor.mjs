@@ -33,7 +33,14 @@ export function browserCheck(browser = findBrowser()) {
     : { name: "browser", ok: false, detail: "no Chrome, Edge or Chromium found; Plumb cannot take its own screenshots" };
 }
 
-export function githubCheck(version = firstLine("gh", ["--version"]), signedIn = version !== null && firstLine("gh", ["auth", "status"]) !== null) {
+// Asks about the active github.com account only: a stale second account or host must not read as signed out.
+// Older gh releases lack --active, so a refusal falls back to the status of every github.com account.
+export function githubSignedIn(run = firstLine) {
+  const host = ["auth", "status", "--hostname", "github.com"];
+  return run("gh", [...host, "--active"]) !== null || run("gh", host) !== null;
+}
+
+export function githubCheck(version = firstLine("gh", ["--version"]), signedIn = version !== null && githubSignedIn()) {
   if (version === null) return { name: "gh", ok: false, detail: "GitHub CLI not found; Plumb can still give an issue link to open by hand" };
   return signedIn
     ? { name: "gh", ok: true, detail: `${version}, signed in` }

@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { browserArguments, browserCandidates, findBrowser, parseSize, targetUrl } from "../scripts/screenshot.mjs";
+import { browserArguments, browserCandidates, cropPngWidth, findBrowser, framePage, parseSize, targetUrl } from "../scripts/screenshot.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "screenshot.mjs");
 const run = (args, env = process.env) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env });
@@ -50,6 +50,32 @@ test("the command rejects a missing file and a bad size, and reports a missing b
   const noBrowser = { PATH: "", PLUMB_BROWSER: join(tmpdir(), "plumb-no-browser"), SystemRoot: process.env.SystemRoot ?? "" };
   if (findBrowser(browserCandidates(process.platform, noBrowser)) === null) {
     assert.equal(run([script, tmpdir()], noBrowser).status, 2);
+  }
+});
+
+test("a narrow page is framed at its width and anything that is not a croppable PNG is refused", () => {
+  const frame = framePage('file:///a.html?x=1&y="2"', [390, 844]);
+  assert.match(frame, /width:390px;height:844px/);
+  assert.match(frame, /src="file:\/\/\/a\.html\?x=1&amp;y=&quot;2&quot;"/);
+  assert.equal(cropPngWidth(Buffer.from("not a png at all, only some text bytes"), 10), null);
+});
+
+test("a phone width is laid out at that width, not cut from a wider page", { skip: findBrowser() === null && "no browser on this machine" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "plumb-shot-"));
+  try {
+    const page = join(dir, "page.html");
+    const style = "body{margin:0;background:#fff}div{position:fixed;top:0;right:0;width:40px;height:40px;background:#f00}";
+    writeFileSync(page, `<!doctype html><title>t</title><style>${style}</style><div></div>`);
+    const result = run([page, join(dir, "out"), "390x300"]);
+    assert.equal(result.status, 0, result.stderr);
+    const png = readFileSync(result.stdout.trim());
+    assert.equal(png.readUInt32BE(16), 390, "width");
+    assert.equal(png.readUInt32BE(20), 300, "height");
+    const again = cropPngWidth(png, 390);
+    const corner = cropPngWidth(png, 390) && again.readUInt32BE(16);
+    assert.equal(corner, 390, "the written file is a PNG this tool can read back");
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 });
 

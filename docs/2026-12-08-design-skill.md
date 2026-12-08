@@ -129,3 +129,13 @@ Added the same day, on the owner's request that the plugin use more than skills:
 
 The exact wording of the questions, the order of the decisions for different kinds of screen, and the layout of
 `DESIGN.md`.
+
+**2026-12-09, the look-and-ask loop, unattended** (a one-page site for a pottery teacher, the user unable to answer):
+the skill ran `plumb:setup` first, computed contrast, built the page, took screenshots with `scripts/screenshot.mjs`
+and read them, edited and looked again three times, rendered the error, booked, waiting-list and empty states, and
+ran the reviewer, whose findings moved the class list higher and gave price its own column. It held `DESIGN.md` back
+because nobody had said they were happy, which is the close as written. It reported that it could not see the page
+narrower than 500 pixels: a headless browser window is never laid out narrower. The screenshot tool now shows a
+narrower page in a frame of that width and cuts the picture to it; at a true 390 pixels the same page shows the
+places-left dots wrapping onto a second row, which the run could not see. Still untried: the question dialog with a
+person answering, a Claude Design artifact, and the close after "this is it".
