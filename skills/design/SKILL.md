@@ -26,7 +26,8 @@ existing components, the framework in use. Never ask what the project already an
 - A `DESIGN.md` exists: it is the design. Follow it, and ask only about what this screen adds to it.
 - No `DESIGN.md`, but a consistent look in the code: that look is the starting point. Say what you found, and extend
   it unless the user wants a change.
-- Nothing yet: everything below is open, including what the project is built with.
+- Nothing yet: the look is fully open. What the project is built with is open only when there is no project yet;
+  an existing stack stays as it is.
 
 Read `stack.md` here. In an existing project it says what to find out about the framework, styling and components,
 so that what you offer later is what the stack does well. In a new project it says how to guide the user through
