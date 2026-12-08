@@ -100,9 +100,12 @@ Added the same day, on the owner's request that the plugin use more than skills:
   inventory, and the reviewer step lost its "if". With, second run: it named the cream-and-brown page as the one to
   avoid, built a departures-board page in navy, cobalt and yellow with no boxed card, ran the contrast tool and the
   reviewer, and said it had not seen the page rendered. The pages are in `examples/bakery`.
+- **2026-12-08, hooks in a live session**, headless, in a scratch project with a Plumb-written `DESIGN.md`. A fresh
+  session quoted the session start note, with the file's direction marked as quoted. After appending a rule with one
+  new colour and one known colour written as `rgb()`, the session quoted the drift note, which named only the new
+  one.
 - **Not yet tried**: an interactive run with the question dialog, building as a Claude Design artifact, reading
-  artifact comments, the hand-off to Superpowers, posting an issue, and the two hooks in a live session (their
-  tests run them as processes with sample input only).
+  artifact comments, the hand-off to Superpowers, and posting an issue.
 
 ## Left to the builder
 
