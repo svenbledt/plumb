@@ -139,3 +139,12 @@ narrower than 500 pixels: a headless browser window is never laid out narrower. 
 narrower page in a frame of that width and cuts the picture to it; at a true 390 pixels the same page shows the
 places-left dots wrapping onto a second row, which the run could not see. Still untried: the question dialog with a
 person answering, a Claude Design artifact, and the close after "this is it".
+
+**2026-12-09, techniques and stack, unattended** (a record shop home page that should "feel alive", in a small React
+and Vite project): the skill read `stack.md` and `techniques.md`, then the project's manifest, component and
+stylesheet, and left `src/` alone. Its direction was the new-arrivals bin by the till, flipped through one sleeve at
+a time, with counts computed from the stock; one idea, built in plain CSS and script with a reduced-motion fallback,
+and no parallax or noise added for their own sake. It said it had seen only stills of the flip. Two gaps: its report
+did not say what stack it had read, and it did not name the techniques it had left out; the skill text now asks for
+both. No library was recommended, so the look-it-up rule was not exercised.
+

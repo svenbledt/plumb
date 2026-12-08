@@ -26,12 +26,15 @@ Then design with it:
 - Offer techniques (`techniques.md`) in the form that fits: the platform feature where support allows, else the
   library the project already has, else the one that is current and maintained for that framework, which you look
   up, not recall.
-- Build the design draft with plain HTML and CSS all the same; it is a picture to agree on, not the
-  implementation. But use only what the stack can deliver, and write the token names the way the project names
-  things.
+- Build the design draft as one standalone page all the same: HTML and CSS, plus plain script where a chosen
+  technique or an interaction needs it to be seen working (a canvas texture, a flip, a scroll effect). It is a
+  picture to agree on, not the implementation, so it does not use the project's framework or build. But use only
+  what the stack can deliver, and write the token names the way the project names things.
 - Record the stack facts that constrain the design in `DESIGN.md` under Decisions.
 
-Tell the user in two or three lines what you found, so they can correct a wrong reading.
+Tell the user in two or three lines what you found, so they can correct a wrong reading. This is said even when
+the user cannot answer questions and you are choosing for them: the report of what you chose then names the stack
+you read and how the design fits it.
 
 ## A new project
 

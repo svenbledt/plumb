@@ -49,7 +49,8 @@ Settle the design one decision at a time, in an order where each choice narrows 
 3. **Type, colour, density and layout**, as far as this screen needs them.
 4. **Techniques**: what the design does beyond static layout. Read `techniques.md` and offer the two to four
    that would let this direction be felt on this stack (a texture, depth on scroll, a transition, motion in the
-   components), with "none" always among them. Look a library or browser feature up before recommending it.
+   components), with "none" always among them. Look a library or browser feature up before recommending it. If
+   you had to choose for the user, say which technique you chose, which you considered and left out, and why.
 
 Before you offer or choose a direction, write down for yourself the predictable version: the page anyone would
 expect for this subject, with its palette, its type and its headline (for a bakery: warm cream, brown and rust, a
