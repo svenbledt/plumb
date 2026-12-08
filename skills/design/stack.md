@@ -21,8 +21,10 @@ Find out, from the files, before asking anything:
 
 Then design with it:
 
-- Use the project's components and extend them in their own style. Propose a new library only when the project has
-  nothing for the job, and say what it adds in weight and upkeep.
+- Design with the project's components and extend them in their own style. In the draft, which does not run the
+  framework, draw each one as plain markup that looks and behaves like it, and name the component it stands for, so
+  building it later means using the real one. Propose a new library only when the project has nothing for the job,
+  and say what it adds in weight and upkeep.
 - Offer techniques (`techniques.md`) in the form that fits: the platform feature where support allows, else the
   library the project already has, else the one that is current and maintained for that framework. Look that one
   up; when you cannot, say it is from memory and may be dated.
@@ -30,7 +32,7 @@ Then design with it:
   technique or an interaction needs it to be seen working (a canvas texture, a flip, a scroll effect). It is a
   picture to agree on, not the implementation, so it does not use the project's framework or build. But use only
   what the stack can deliver, and write the token names the way the project names things.
-- Record the stack facts that constrain the design in `DESIGN.md` under Decisions.
+- Keep the stack facts that constrain the design for the close, where they go into `DESIGN.md` under Decisions.
 
 Tell the user in two or three lines what you found, so they can correct a wrong reading. This is said even when
 the user cannot answer questions and you are choosing for them: the report of what you chose then names the stack
@@ -60,7 +62,7 @@ If the user has said to skip the questions or cannot answer them, do not ask: ch
 you know of the project, and say which you chose, what you assumed about the project, and what would change the
 choice.
 
-Record the chosen stack and the reasons in `DESIGN.md` under Decisions. Setting the project up is building, which
+Keep the chosen stack and the reasons for the close, where they go into `DESIGN.md` under Decisions. Setting the project up is building, which
 happens only if the user asks for it at the end (`implementing.md`).
 
 ## When the user has a preference

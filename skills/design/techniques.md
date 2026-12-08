@@ -44,8 +44,10 @@ static grain is nearly free. Grain over text lowers contrast, so keep it behind.
 **Depth and scroll.** Parallax layers, elements that reveal, pin or transform as the page scrolls, sticky scenes
 that tell a sequence. They give a long page a sense of space and pace. Fits storytelling pages and products with
 something to show in stages. Costs: easy to overdo, disorienting for some people, and scroll effects that fight the
-scrollbar feel broken. Browsers can now drive animations from scroll position in CSS alone; check support, and
-otherwise use an intersection observer before reaching for a scroll library.
+scrollbar feel broken. Browsers can now drive animations from scroll position in CSS alone; check support. Where it is
+missing, an intersection observer covers reveals that fire once at a threshold; an effect that follows the scroll
+continuously, such as parallax, needs the scroll position itself, read in an animation frame. Try both before a
+scroll library.
 
 **Transitions between states and pages.** An element that moves from a list into its detail view, pages that
 cross-fade or slide with shared elements, panels that open from where they were triggered. They keep the user
@@ -86,7 +88,9 @@ never autoplay sound.
 
 ## After choosing
 
-Record the chosen technique in `DESIGN.md` under Motion or Components: what it is, where it is used, its duration
-and easing or its parameters, the reduced-motion version, and the reason it was chosen. Build it into the design so
-the user sees it working, and look at it running if you have a browser tool; a still screenshot cannot show motion,
-so say that the motion itself is unseen when it is.
+Build the chosen technique into the design so the user sees it working, and look at it running if you have a
+browser tool; a still screenshot cannot show motion, so say that the motion itself is unseen when it is.
+
+Keep its details for the close. `DESIGN.md` is written only when the user is happy, and the technique then goes
+under Motion or Components: what it is, where it is used, its duration and easing or its parameters, the
+reduced-motion version, and the reason it was chosen.
