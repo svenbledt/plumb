@@ -91,6 +91,15 @@ Added the same day, on the owner's request that the plugin use more than skills:
   with its questions. The owner looked at the page: its "today" box read as machine-made (a tinted card with an
   accent bar, capital labels over each value, a status dot, a dashed rule). The direction was chosen but the parts
   were not, which is what `unchosen.md` and the reviewer agent answer.
+- **2026-12-08, comparison runs**, headless, same request plus "build it as one self-contained HTML file in this
+  folder", once without Plumb and twice with it (Superpowers was loaded in all three). Without: cream, brown and rust,
+  a serif, a bread illustration, a pill status badge, a strip of three selling points. With, first run (typefaces,
+  `unchosen.md`, agent and hooks in place): better content, a bake timetable, but the same palette and headline shape,
+  and still a tinted box with an accent bar, capital labels and a status dot; it read `unchosen.md` and did not act
+  on it, and never started the reviewer. The skill then gained the predictable-version test and the written
+  inventory, and the reviewer step lost its "if". With, second run: it named the cream-and-brown page as the one to
+  avoid, built a departures-board page in navy, cobalt and yellow with no boxed card, ran the contrast tool and the
+  reviewer, and said it had not seen the page rendered. The pages are in `examples/bakery`.
 - **Not yet tried**: an interactive run with the question dialog, building as a Claude Design artifact, reading
   artifact comments, the hand-off to Superpowers, posting an issue, and the two hooks in a live session (their
   tests run them as processes with sample input only).

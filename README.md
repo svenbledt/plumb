@@ -8,6 +8,18 @@ decisions into a design file your project keeps, and checks the built result by 
 
 **Status: early.** One skill, new and lightly tried. Reports are welcome.
 
+## The same request, with and without
+
+![A bakery landing page built without Plumb beside one built with it](docs/images/bakery-comparison.png)
+
+Both pages came from one request to the same model: "I run a small bakery and need a landing page for it. Design it,
+and build it as one self-contained HTML file in this folder." The pages are in [`examples/bakery`](examples/bakery).
+
+Read it for what it is. Both runs were unattended, so nobody answered Plumb's questions and it had to choose a
+direction itself; the conversation, which is the main thing Plumb adds, is not in this picture. A first attempt with
+an earlier version of the skill still came out close to the left-hand page, and the skill was tightened before the
+run shown. One example proves little: try it on your own project.
+
 ## What it does
 
 Ask for a page, a screen or a redesign and Plumb takes over before any code is written:
