@@ -25,8 +25,12 @@ guidance form in `.github/ISSUE_TEMPLATE/`) and may post it for them, only after
 Implementing an approved design is the user's choice; it goes through Superpowers when installed, else a similar
 workflow. The design file is `DESIGN.md` at the user's project root.
 
-Status: early. One skill exists, `skills/design` (`/plumb:design`), designed in `docs/2026-12-08-design-skill.md`,
-with a reviewer agent, two hooks and a contrast tool around it. What has and has not been tried is at that page's
+Owner decisions (2026-12-08, later): once the design is built Plumb looks at it rendered and fixes what it sees,
+then keeps asking the user what to change and does what they say; the process is done when the user is happy with
+the design. Dependencies are installed together with the user, never left to them unguided.
+
+Status: early. Two skills exist: `skills/design` (`/plumb:design`), designed in `docs/2026-12-08-design-skill.md`,
+and `skills/setup`, with a reviewer agent, two hooks and three scripts around them. What has and has not been tried is at that page's
 end.
 
 ## Layout
@@ -42,7 +46,10 @@ skills/<name>/SKILL.md            one folder per further skill, with its referen
 agents/design-critic.md           a reviewer the skill gives a draft to before the user sees it
 hooks/hooks.json                  the hooks: design memory at session start, colour drift after an edit
 hooks/*.mjs                       their code (Node, built-in modules only)
+skills/setup/SKILL.md             checks what Plumb uses and installs what is missing with the user
 scripts/contrast.mjs              a contrast ratio tool the skill runs
+scripts/screenshot.mjs            screenshots of a design, so the skill can look at what it built
+scripts/doctor.mjs                reports which programs Plumb uses are present
 tests/                            tests for the hooks and scripts
 commands/                         slash commands, when a skill needs an explicit entry point
 docs/                             designs and decisions, as dated pages (docs/YYYY-MM-DD-<topic>.md)

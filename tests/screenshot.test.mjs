@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { browserArguments, browserCandidates, cropPngWidth, findBrowser, framePage, parseSize, targetUrl } from "../scripts/screenshot.mjs";
+
+const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "screenshot.mjs");
+const run = (args, env = process.env) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env });
+
+test("sizes parse only as two whole numbers within the limits", () => {
+  assert.deepEqual(parseSize("1280x1600"), [1280, 1600]);
+  assert.deepEqual(parseSize("390x844"), [390, 844]);
+  for (const bad of ["1280", "1280x", "99x500", "9000x500", "12.5x300", "1280x1600; rm", "-100x200", ""]) {
+    assert.equal(parseSize(bad), null, bad);
+  }
+});
+
+test("a target is a web address or an existing file", () => {
+  assert.equal(targetUrl("https://example.com/a b"), "https://example.com/a%20b");
+  assert.equal(targetUrl(join(tmpdir(), "plumb-no-such-file.html")), null);
+  assert.equal(targetUrl(tmpdir()), null, "a folder is not a page");
+  assert.match(targetUrl(script), /^file:\/\/\/.*screenshot\.mjs$/);
+});
+
+test("browser candidates follow the platform and put the override first", () => {
+  const windows = browserCandidates("win32", { ProgramFiles: "C:\\PF", PLUMB_BROWSER: "X:\\b.exe" });
+  assert.equal(windows[0], "X:\\b.exe");
+  assert.ok(windows.some((path) => path.endsWith("msedge.exe")));
+  assert.ok(browserCandidates("darwin", {}).every((path) => path.startsWith("/Applications/")));
+  assert.ok(browserCandidates("linux", {}).includes("/usr/bin/chromium"));
+  assert.equal(findBrowser([join(tmpdir(), "plumb-no-browser"), tmpdir()]), null, "a folder is not a browser");
+});
+
+test("the page address is the last argument and the size and output are passed whole", () => {
+  const args = browserArguments("file:///a.html", "/out/s.png", [390, 844], "/tmp/p");
+  assert.equal(args.at(-1), "file:///a.html");
+  assert.ok(args.includes("--window-size=390,844"));
+  assert.ok(args.includes("--screenshot=/out/s.png"));
+  assert.ok(args.includes("--user-data-dir=/tmp/p"));
+});
+
+test("the command rejects a missing file and a bad size, and reports a missing browser", () => {
+  assert.equal(run([]).status, 1);
+  assert.equal(run([join(tmpdir(), "plumb-no-such-file.html"), tmpdir()]).status, 1);
+  assert.equal(run([script, tmpdir(), "1280"]).status, 1);
+  const noBrowser = { PATH: "", PLUMB_BROWSER: join(tmpdir(), "plumb-no-browser"), SystemRoot: process.env.SystemRoot ?? "" };
+  if (findBrowser(browserCandidates(process.platform, noBrowser)) === null) {
+    assert.equal(run([script, tmpdir()], noBrowser).status, 2);
+  }
+});
+
+test("a narrow page is framed at its width and anything that is not a croppable PNG is refused", () => {
+  const frame = framePage('file:///a.html?x=1&y="2"', [390, 844]);
+  assert.match(frame, /width:390px;height:844px/);
+  assert.match(frame, /src="file:\/\/\/a\.html\?x=1&amp;y=&quot;2&quot;"/);
+  assert.equal(cropPngWidth(Buffer.from("not a png at all, only some text bytes"), 10), null);
+});
+
+test("a phone width is laid out at that width, not cut from a wider page", { skip: findBrowser() === null && "no browser on this machine" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "plumb-shot-"));
+  try {
+    const page = join(dir, "page.html");
+    const style = "body{margin:0;background:#fff}div{position:fixed;top:0;right:0;width:40px;height:40px;background:#f00}";
+    writeFileSync(page, `<!doctype html><title>t</title><style>${style}</style><div></div>`);
+    const result = run([page, join(dir, "out"), "390x300"]);
+    assert.equal(result.status, 0, result.stderr);
+    const png = readFileSync(result.stdout.trim());
+    assert.equal(png.readUInt32BE(16), 390, "width");
+    assert.equal(png.readUInt32BE(20), 300, "height");
+    const again = cropPngWidth(png, 390);
+    const corner = cropPngWidth(png, 390) && again.readUInt32BE(16);
+    assert.equal(corner, 390, "the written file is a PNG this tool can read back");
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test("a real browser writes a PNG of the asked size", { skip: findBrowser() === null && "no browser on this machine" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "plumb-shot-"));
+  try {
+    const page = join(dir, "page.html");
+    writeFileSync(page, "<!doctype html><title>t</title><body style='margin:0;background:#1f44c7'><h1>Plumb</h1>");
+    const result = run([page, join(dir, "out"), "400x300"]);
+    assert.equal(result.status, 0, result.stderr);
+    const png = readFileSync(result.stdout.trim());
+    assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
+    assert.equal(png.readUInt32BE(16), 400, "width");
+    assert.equal(png.readUInt32BE(20), 300, "height");
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});

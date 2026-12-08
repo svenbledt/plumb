@@ -27,10 +27,12 @@ Ask for a page, a screen or a redesign and Plumb takes over before any code is w
 1. It reads what your project already has and asks what the screen is for.
 2. It puts each design decision to you as a few concrete choices, with a recommendation and the reason for it.
 3. It builds the design as a Claude Design artifact (or a local HTML file) with realistic content.
-4. You react, in the chat or as comments on the design, and it revises until you approve.
-5. It writes the decisions to `DESIGN.md` in your project, so later sessions follow them.
-6. If you want, it implements the design: through [Superpowers](https://github.com/obra/superpowers) when that is
-   installed, otherwise with its own plan, build and check steps.
+4. It looks at the rendered page itself, at desktop and phone width, and fixes what it sees before showing you.
+5. It asks what you want changed, does that, looks again, and asks again. It is done when you are happy, not before.
+6. It writes the decisions to `DESIGN.md` in your project, so later sessions follow them.
+
+Afterwards it can implement the design if you ask: through [Superpowers](https://github.com/obra/superpowers) when
+that is installed, otherwise with its own plan, build and check steps.
 
 Plumb has no house style. Two projects that use it should look like themselves, not like each other.
 
@@ -44,9 +46,26 @@ You can also start it yourself with `/plumb:design`.
 - **Two hooks.** At session start, a project with a `DESIGN.md` tells Claude to read it before touching any
   interface. After an edit to a stylesheet or component, a note names any colour the edit added that the design file
   does not hold, whether written as hex, `rgb()`, `hsl()` or a colour keyword. Both only advise; neither blocks anything.
-- **A contrast tool** the skill runs, so text contrast is computed and not guessed.
+- **Three small tools** the skills run: contrast ratios, so text contrast is computed and not guessed; screenshots
+  through a browser already on your machine, so Plumb sees what it built; and a check of what is installed.
+- **A setup skill**, `plumb:setup`: checks what Plumb can use on your machine and installs what is missing together
+  with you, one item at a time and only when you say yes.
 
-The hooks and the tool need Node 20 or newer. Plumb installs nothing, collects nothing and sends nothing.
+## What it uses
+
+Everything here is optional; Plumb says what it does instead when something is missing, and `/plumb:setup` walks
+you through adding it.
+
+| | Used for |
+| --- | --- |
+| Node 20 or newer | the hooks and the tools |
+| Chrome, Edge or Chromium | Plumb looking at its own designs |
+| A browser tool in Claude | checking hover, focus and other states |
+| The Claude artifacts connection | designs as Claude Design artifacts instead of local files |
+| Superpowers | implementing a finished design |
+| GitHub CLI | posting a feedback issue for you |
+
+Plumb collects nothing and sends nothing.
 
 ## Install
 
