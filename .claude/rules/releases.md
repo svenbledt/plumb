@@ -18,6 +18,9 @@
   installs anything silently. Every such item stays optional: the skill says what it does instead.
 - Hooks and scripts are plain Node modules (`.mjs`) using only Node's built-in modules, so nothing is installed.
   They need Node 20 or newer on the user's machine; the skills work without it.
+- Every pull request that changes what the plugin ships (skills, agents, hooks, scripts, manifests) raises the
+  version in `plugin.json` and adds its changelog line: an installed plugin is updated only when the version
+  changes.
 - `skills/design/techniques.md` and `skills/design/stack.md` are reviewed at least once a month: every kind and
   platform feature they name is looked up again (current browser support, current recommended usage, anything new
   worth adding, anything superseded), the text is corrected, and the "Last reviewed" date is set. The workflow
