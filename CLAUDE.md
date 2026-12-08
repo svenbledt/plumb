@@ -49,6 +49,7 @@ docs/                             designs and decisions, as dated pages (docs/YY
 - `.claude/rules/design-guidance.md`: what the design advice in a skill must hold to
 - `.claude/rules/releases.md`: manifests, versions and what counts as breaking
 - `.claude/rules/commits.md`: commit messages
+- `.claude/rules/pull-requests.md`: pull requests and the required AI use disclosure
 
 ## Commands
 

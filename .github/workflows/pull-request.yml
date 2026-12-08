@@ -1,0 +1,38 @@
+name: pull request
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  ai-disclosure:
+    name: AI use is disclosed
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the AI use section of the description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          body=$(printf '%s' "$PR_BODY" | tr -d '\r')
+          none=$(printf '%s\n' "$body" | grep -ciE '^[[:space:]]*[-*] \[x\] no ai was used' || true)
+          used=$(printf '%s\n' "$body" | grep -ciE '^[[:space:]]*[-*] \[x\] ai was used' || true)
+          model=$(printf '%s\n' "$body" | sed -nE 's/^[[:space:]]*model and tool:[[:space:]]*//Ip' | head -n 1 \
+            | sed -E 's/<!--.*-->//g; s/<!--.*$//; s/^[[:space:]]+//; s/[[:space:]]+$//')
+
+          fail() { echo "::error title=AI use not disclosed::$1"; exit 1; }
+
+          if [ "$none" -eq 0 ] && [ "$used" -eq 0 ]; then
+            fail "Tick one box under 'AI use' in the pull request description: 'No AI was used' or 'AI was used'."
+          fi
+          if [ "$none" -gt 0 ] && [ "$used" -gt 0 ]; then
+            fail "Both boxes under 'AI use' are ticked. Tick exactly one."
+          fi
+          if [ "$used" -gt 0 ]; then
+            case "$(printf '%s' "$model" | tr '[:upper:]' '[:lower:]')" in
+              ""|none|n/a|na|-|no) fail "AI was used, so name every model and the tool on the 'Model and tool:' line." ;;
+            esac
+          fi
+          echo "AI use is disclosed."

@@ -14,6 +14,16 @@
 - What Plumb did:
 - Design looked at (artifact or file, and what you saw):
 
+## AI use
+
+<!-- Required; a check fails the pull request without it. Tick exactly one box. Using AI is fine: this is so a
+     reviewer knows what they are reading. If AI was used, name every model and the tool it ran in. -->
+
+- [ ] No AI was used for this pull request
+- [ ] AI was used for this pull request
+
+Model and tool: <!-- for example: Claude Opus 5.5 in Claude Code; write "none" if no AI was used -->
+
 ## Checklist
 
 - [ ] `claude plugin validate .` passes
