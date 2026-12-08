@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+// Reports which of the programs Plumb uses are on this machine, one line each, for the setup skill to read.
+// Usage: node doctor.mjs
+import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
+
+import { findBrowser } from "./screenshot.mjs";
+
+const MIN_NODE_MAJOR = 20;
+const TIMEOUT_MS = 8000;
+
+// The first line a command prints, or null when it is absent, fails or hangs.
+export function firstLine(command, args) {
+  try {
+    const result = spawnSync(command, args, { encoding: "utf8", timeout: TIMEOUT_MS, windowsHide: true });
+    if (result.error || result.status !== 0) return null;
+    return `${result.stdout}${result.stderr}`.split(/\r?\n/).find((line) => line.trim() !== "")?.trim() ?? "";
+  } catch {
+    return null;
+  }
+}
+
+export function nodeCheck(version = process.versions.node) {
+  const major = Number(version.split(".")[0]);
+  return major >= MIN_NODE_MAJOR
+    ? { name: "node", ok: true, detail: `Node ${version}` }
+    : { name: "node", ok: false, detail: `Node ${version} is older than ${MIN_NODE_MAJOR}; the hooks and tools need ${MIN_NODE_MAJOR} or newer` };
+}
+
+export function browserCheck(browser = findBrowser()) {
+  return browser
+    ? { name: "browser", ok: true, detail: browser }
+    : { name: "browser", ok: false, detail: "no Chrome, Edge or Chromium found; Plumb cannot take its own screenshots" };
+}
+
+export function githubCheck(version = firstLine("gh", ["--version"]), signedIn = version !== null && firstLine("gh", ["auth", "status"]) !== null) {
+  if (version === null) return { name: "gh", ok: false, detail: "GitHub CLI not found; Plumb can still give an issue link to open by hand" };
+  return signedIn
+    ? { name: "gh", ok: true, detail: `${version}, signed in` }
+    : { name: "gh", ok: false, detail: `${version}, not signed in; run gh auth login to let Plumb post an issue for you` };
+}
+
+export function report(checks) {
+  return checks.map((check) => `${check.ok ? "ok     " : "missing"} ${check.name}: ${check.detail}`).join("\n");
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  process.stdout.write(`${report([nodeCheck(), browserCheck(), githubCheck()])}\n`);
+}
