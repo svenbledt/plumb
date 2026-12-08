@@ -118,7 +118,8 @@ in almost every session.
    rounds, whichever comes first; then stop polishing and let the user see it.
 4. Whenever a subagent tool is available, give the draft to the `plumb:design-critic` agent once, with the purpose,
    the decisions and the paths of the design and its screenshots. It has not sat through the conversation, so it
-   sees what you no longer can. Fix what it finds that matters.
+   sees what you no longer can. Fix what it finds that matters, then render and look once more, so the version the
+   user gets is one you have seen.
 
 Then give the user the link or the file path, and tell them in a few lines what you looked at, what you changed
 because of it, and anything you noticed and left for them to decide. If no way of seeing the page worked, say that
@@ -131,10 +132,12 @@ The process is done when the user is happy with the design, and only then: not w
 after a set number of rounds. After every version, ask what they want changed, and keep asking until they say it is
 right.
 
-- Ask through the question dialog when it is available: an open "what should change?" is always one of the
-  answers, beside two or three specific things you would look at next if it were yours (each a concrete change, the
-  one you would make first marked as recommended) and "nothing, this is it". Offer different things each round,
-  drawn from what you saw in the last render, never a fixed list.
+- Ask through the question dialog when it is available. Its options are two or three specific things you would
+  look at next if it were yours (each a concrete change, the one you would make first marked as recommended) and
+  "nothing, this is it": four at most, which is the dialog's limit. The dialog's own free-text answer is the open
+  "something else", so say in the question that they can describe any change in their own words. Without the
+  dialog, ask openly and mention the same two or three as examples. Offer different things each round, drawn from
+  what you saw in the last render, never a fixed list.
 - The user also reacts in their own words in the conversation, or by commenting on the artifact; when they say they
   have commented, read the comments with the artifacts tools.
 - Do what they asked, all of it, and nothing they did not ask. Say back in a line what you understood before a
@@ -143,8 +146,9 @@ right.
   then do what they decide.
 - A change they asked for outranks a decision made earlier, including one of yours. Do not quietly restore what they
   removed in a later version.
-- After each change, render and look again (step 5, one round), so you never hand back a version you have not seen.
-  Then say what changed, and ask again.
+- After each change, render and look at the part you changed, and fix only what your change broke or left wrong
+  there, so you never hand back a version you have not seen. If you notice something else on the page, do not fix
+  it: mention it, and let the user decide. Then say what changed, and ask again.
 
 Treat a preference ("warmer", "less dense") as input. Treat a dislike of something you recommended or chose as a
 fault of this skill: read `reporting-a-fault.md` and follow it. "This still looks machine-made" is always the second
