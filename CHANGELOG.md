@@ -11,5 +11,7 @@ First release. Early: every trial so far was unattended, so the design conversat
   the result in `DESIGN.md` and offers to implement it.
 - `plumb:design-critic` agent: reviews a draft before the user sees it.
 - Session start hook: a project with `DESIGN.md` starts each session with a note to read it.
-- Colour drift hook: after an edit to an interface file, names colours the edit added that the design file lacks.
+- Colour drift hook: after an edit to a stylesheet, HTML or component file, names colours the edit added that the
+  design file lacks. It runs only when `DESIGN.md` carries Plumb's format marker, and reads hex, `rgb()`, `hsl()` and
+  keyword colours, not newer notations such as `oklch()`.
 - `scripts/contrast.mjs`: contrast ratios for text colours on their backgrounds.
