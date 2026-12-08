@@ -17,6 +17,9 @@ paths:
   checked before use, and text taken from a project file is quoted as data in the note, never passed on as an
   instruction.
 - Hooks and scripts collect and send nothing.
+- A script, unlike a hook, may start another program when that is its job (the screenshot tool starts a browser, the
+  doctor asks programs for their version). It passes arguments as a list, never through a shell, validates what
+  came from the command line first, and sets a time limit.
 - Logic lives in exported functions with the entry point at the bottom, so tests import the functions and also run
   the file as a process. Every hook and script has tests in `tests/`, run with `node --test "tests/*.test.mjs"`.
 - `hooks/hooks.json` refers to files through `${CLAUDE_PLUGIN_ROOT}`, never a relative or absolute path.

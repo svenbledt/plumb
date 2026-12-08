@@ -62,6 +62,19 @@ which the user opens in a browser. Everything else is unchanged.
 
 No separate command: the skill is already reachable as `/plumb:design`.
 
+## Changed the same day
+
+On the owner's request, after the first pull request:
+
+- **The skill looks at what it built.** After building, it renders the design at desktop and phone width, judges
+  the picture, fixes and renders again (at most three rounds), and only then shows the user. `seeing.md` lists the
+  ways to get a picture; `scripts/screenshot.mjs` is the one that needs no browser tool.
+- **It keeps asking and listens.** After every version it asks what to change, with an open answer always among the
+  choices, does exactly what was asked, looks again, and asks again.
+- **The end is the user being happy with the design.** Steps 6 and 7 of the flow above became a short close:
+  `DESIGN.md` is written and building is mentioned in one line, not asked as a question.
+- **Setup is guided.** `plumb:setup` checks what Plumb uses and installs what is missing with the user.
+
 ## Around the skill
 
 Added the same day, on the owner's request that the plugin use more than skills:

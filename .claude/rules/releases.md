@@ -11,8 +11,11 @@
   - major: a breaking change, which here means a renamed or removed skill or command, or a change to the name, place
     or format of the design file the plugin writes into users' projects
 - A release is a commit on `main` that bumps the version, tagged `v<version>`, with a line in `CHANGELOG.md`.
-- The plugin ships no dependencies and runs no install step. A skill that needs a tool the user may not have (a
-  browser tool for screenshots) detects it and degrades with a clear message.
+- The plugin bundles no dependencies and runs no install step of its own. What it uses from the user's machine
+  (Node, a browser, the GitHub CLI) and from their Claude setup (a browser tool, the artifacts connection,
+  Superpowers) is checked by `plumb:setup`, which installs what is missing together with the user, one item at a
+  time and only on their yes (owner decision, 2026-12-08). A skill never leaves the user with a bare error, and never
+  installs anything silently. Every such item stays optional: the skill says what it does instead.
 - Hooks and scripts are plain Node modules (`.mjs`) using only Node's built-in modules, so nothing is installed.
   They need Node 20 or newer on the user's machine; the skills work without it.
 - The plugin never collects or sends anything. It reads and writes only inside the user's project.
