@@ -6,7 +6,47 @@ Ask a coding agent for a dashboard and you get the average dashboard. Plumb make
 default: it talks the screen through with you first, settles on one direction tied to a real reference, writes the
 decisions into a design file your project keeps, and checks the built result by looking at it.
 
-**Status: early.** The repository and marketplace are set up; the skills are not written yet.
+**Status: early.** One skill, new and lightly tried. Reports are welcome.
+
+## The same request, with and without
+
+![A bakery landing page built without Plumb beside one built with it](docs/images/bakery-comparison.png)
+
+Both pages came from one request to the same model: "I run a small bakery and need a landing page for it. Design it,
+and build it as one self-contained HTML file in this folder." The pages are in [`examples/bakery`](examples/bakery).
+
+Read it for what it is. Both runs were unattended, so nobody answered Plumb's questions and it had to choose a
+direction itself; the conversation, which is the main thing Plumb adds, is not in this picture. A first attempt with
+an earlier version of the skill still came out close to the left-hand page, and the skill was tightened before the
+run shown. One example proves little: try it on your own project.
+
+## What it does
+
+Ask for a page, a screen or a redesign and Plumb takes over before any code is written:
+
+1. It reads what your project already has and asks what the screen is for.
+2. It puts each design decision to you as a few concrete choices, with a recommendation and the reason for it.
+3. It builds the design as a Claude Design artifact (or a local HTML file) with realistic content.
+4. You react, in the chat or as comments on the design, and it revises until you approve.
+5. It writes the decisions to `DESIGN.md` in your project, so later sessions follow them.
+6. If you want, it implements the design: through [Superpowers](https://github.com/obra/superpowers) when that is
+   installed, otherwise with its own plan, build and check steps.
+
+Plumb has no house style. Two projects that use it should look like themselves, not like each other.
+
+You can also start it yourself with `/plumb:design`.
+
+## What is in it
+
+- **A skill**, `plumb:design`: the conversation, the design, the design file.
+- **A reviewer agent**, `plumb:design-critic`: reads a draft with fresh eyes before you see it and reports where it
+  fails the person it is for.
+- **Two hooks.** At session start, a project with a `DESIGN.md` tells Claude to read it before touching any
+  interface. After an edit to a stylesheet or component, a note names any colour the edit added that the design file
+  does not hold, whether written as hex, `rgb()`, `hsl()` or a colour keyword. Both only advise; neither blocks anything.
+- **A contrast tool** the skill runs, so text contrast is computed and not guessed.
+
+The hooks and the tool need Node 20 or newer. Plumb installs nothing, collects nothing and sends nothing.
 
 ## Install
 
@@ -24,10 +64,18 @@ If Plumb steered a design somewhere you did not want, that is a fault in Plumb w
 
 ```
 claude plugin validate .      check the manifests
+node --test "tests/*.test.mjs"   test the hooks and the contrast tool
 claude --plugin-dir .         run a session with the working copy loaded
 ```
 
 `CLAUDE.md` and `.claude/rules/` hold the rules for working on the plugin.
+
+## Credits
+
+The idea that an agent designs badly for three reasons (it cannot see its output, it has no design memory, and an
+open brief falls back to the average) comes from Superdesign's article on
+[Claude Code design prompts](https://superdesign.dev/blog/claude-code-design-prompts). The conversation-first shape
+follows the brainstorming skill in [Superpowers](https://github.com/obra/superpowers). The text here is Plumb's own.
 
 ## License
 

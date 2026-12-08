@@ -10,5 +10,9 @@
   Never tick "No AI was used" for work you did.
 - The disclosure belongs in the pull request description only. Commit messages and branch names still carry no AI or
   tool attribution (`commits.md`).
+- CodeRabbit reviews every pull request (owner decision, 2026-12-08). `.coderabbit.yaml` (configuration version 3)
+  holds its settings and `.coderabbit/instructions/` its guidance per area; one invalid document there stops the
+  review, so each keeps valid front matter (`id`, `name`, `paths`) and a body. Its findings
+  are read and each is either fixed or answered with the reason it is not; it never approves or merges.
 - Workflows pass untrusted text (titles, descriptions, branch names) to scripts through `env`, never by expanding it
   inside `run`, and take only the permissions they need.

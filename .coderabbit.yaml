@@ -1,0 +1,27 @@
+version: 3
+language: en-US
+inheritance: false
+reviews:
+  behavior:
+    profile: assertive
+    path_filters:
+      - "!examples/**"
+      - "!docs/images/**"
+    auto_approvals:
+      enabled: false
+    code_guidelines:
+      enabled: true
+      filePatterns:
+        - files: "CLAUDE.md"
+          applyTo: "**"
+        - files: ".claude/rules/*.md"
+          applyTo: "**"
+  auto_review:
+    enabled: true
+    drafts: false
+  output:
+    summary:
+      placement: walkthrough
+fun:
+  in_progress_fortune: false
+  art: false

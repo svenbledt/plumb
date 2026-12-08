@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alder Street Bakery: bread out of the oven from 7</title>
+<meta name="description" content="Alder Street Bakery. Sourdough, croissants and baguettes baked every morning. See what comes out of the oven when, our hours and how to hold a loaf.">
+<style>
+  :root {
+    --paper: #f2f3f0;
+    --ink: #14213a;
+    --ink-soft: #46516a;
+    --cobalt: #1f45c4;
+    --butter: #f6c945;
+    --board: #14213a;
+    --board-line: #2e3b58;
+    --board-text: #f2f3f0;
+    --board-soft: #aeb8cc;
+    --board-dim: #8d98ae;
+    --rule: #c9cdd3;
+
+    --display: "Bahnschrift", "DIN Condensed", "Avenir Next Condensed", "Roboto Condensed",
+               sans-serif-condensed, "Arial Narrow", sans-serif;
+    --text: "Iowan Old Style", "Sitka Text", "Noto Serif", Georgia, serif;
+
+    --edge: clamp(1.25rem, 5vw, 4rem);
+    --measure: 34rem;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--text);
+    font-size: 1.125rem;
+    line-height: 1.55;
+  }
+  h1, h2, h3, p, ol, ul, table { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--cobalt); outline-offset: 3px; }
+  .board :focus-visible, .status :focus-visible { outline-color: var(--butter); }
+
+  .display {
+    font-family: var(--display);
+    font-stretch: 75%;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    line-height: 0.92;
+  }
+  .label {
+    font-family: var(--display);
+    font-stretch: 75%;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 1rem;
+  }
+  .num { font-family: var(--display); font-stretch: 75%; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .hidden {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .skip {
+    position: absolute; left: var(--edge); top: -4rem;
+    background: var(--butter); color: var(--ink); padding: 0.6rem 1rem;
+  }
+  .skip:focus { top: 0.5rem; }
+
+  /* ---------- top bar ---------- */
+  .top {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 0 2rem;
+    padding: 0.6rem var(--edge);
+  }
+  .name { font-size: 1.5rem; letter-spacing: 0.04em; text-decoration: none; padding: 0.5rem 0; }
+  .top nav ul { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+  .top nav a { text-decoration: none; padding: 0.7rem 0; display: inline-block; }
+  .top nav a:hover { color: var(--cobalt); text-decoration: underline; text-underline-offset: 0.3em; }
+
+  .status {
+    padding: 0.7rem var(--edge);
+    background: var(--ink); color: var(--paper);
+    font-size: 1.25rem;
+  }
+
+  /* ---------- opening ---------- */
+  .opening {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
+    gap: 2.5rem clamp(2rem, 6vw, 6rem);
+    padding: clamp(2.5rem, 7vw, 5.5rem) var(--edge) clamp(2.5rem, 6vw, 4.5rem);
+    align-items: end;
+  }
+  .opening h1 { font-size: clamp(4rem, 11vw, 9.5rem); }
+  .opening h1 span { display: block; }
+  .opening h1 .second { color: var(--cobalt); }
+  .lede { max-width: var(--measure); margin-top: 1.75rem; font-size: 1.25rem; }
+
+  .facts { border-top: 2px solid var(--ink); }
+  .facts div { padding: 0.9rem 0; border-bottom: 1px solid var(--rule); font-size: 1.2rem; }
+  .facts a { text-underline-offset: 0.2em; }
+  .facts a:hover { color: var(--cobalt); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+  .button {
+    font-family: var(--display); font-stretch: 75%; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em; font-size: 1.1rem;
+    text-decoration: none; text-align: center;
+    padding: 0.8rem 1.3rem; border: 2px solid var(--ink);
+    flex: 1 1 auto;
+  }
+  .button.main { background: var(--ink); color: var(--paper); }
+  .button.main:hover { background: var(--cobalt); border-color: var(--cobalt); }
+  .button.plain:hover { background: var(--ink); color: var(--paper); }
+
+  /* ---------- the board ---------- */
+  .board {
+    background: var(--board); color: var(--board-text);
+    padding: clamp(2.5rem, 6vw, 4.5rem) var(--edge);
+  }
+  .board-head {
+    display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between;
+    gap: 0.75rem 3rem; margin-bottom: 2rem;
+  }
+  .board h2 { font-size: clamp(2.4rem, 6vw, 4.5rem); }
+  .board-head > p { max-width: 26rem; color: var(--board-soft); }
+  .board-day { color: var(--butter); font-size: 1.25rem; margin-bottom: 0.6rem; }
+
+  .bake {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr) 5rem 13rem;
+    column-gap: 1.5rem; align-items: baseline;
+    padding: 1.05rem 0;
+    border-top: 1px solid var(--board-line);
+  }
+  .bakes li:last-child { border-bottom: 1px solid var(--board-line); }
+  .bake time.out { font-size: 2.4rem; line-height: 1; color: var(--butter); }
+  .bake h3 {
+    font-family: var(--display); font-stretch: 75%; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.02em;
+    font-size: 1.6rem; line-height: 1.1;
+  }
+  .bake .what p { color: var(--board-soft); font-size: 1rem; margin-top: 0.2rem; max-width: 34rem; }
+  .bake .price { font-size: 1.4rem; text-align: right; }
+  .bake .state { color: var(--board-soft); font-size: 1rem; text-align: right; }
+  .bake .state b {
+    font-family: var(--display); font-stretch: 75%; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--ink); background: var(--butter);
+    display: inline-block; padding: 0.1rem 0.6rem; margin-bottom: 0.3rem;
+  }
+  .bake .state span { display: block; }
+
+  .bake.is-next .state { color: var(--butter); }
+  .bake.is-gone time.out, .bake.is-off time.out,
+  .bake.is-gone h3, .bake.is-off h3,
+  .bake.is-gone .price, .bake.is-off .price,
+  .bake.is-gone .what p, .bake.is-off .what p { color: var(--board-dim); }
+
+  .board-foot { margin-top: 1.5rem; color: var(--board-soft); font-size: 1rem; max-width: 44rem; }
+
+  /* ---------- lower sections ---------- */
+  .pair {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3rem clamp(2rem, 6vw, 6rem);
+    padding: clamp(2.5rem, 6vw, 4.5rem) var(--edge);
+  }
+  .pair + .pair { border-top: 2px solid var(--ink); }
+  .pair h2 { font-size: clamp(2.2rem, 5vw, 3.6rem); margin-bottom: 1.25rem; }
+  .pair p { max-width: var(--measure); }
+  .pair p + p, .pair address + p { margin-top: 1rem; }
+  .pair a:hover { color: var(--cobalt); }
+
+  .notice { border-top: 2px solid var(--ink); align-self: end; }
+  .notice li {
+    display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1rem;
+    padding: 0.8rem 0; border-bottom: 1px solid var(--rule);
+  }
+  .notice .label { color: var(--ink-soft); padding-top: 0.2rem; }
+
+  table.hours { width: 100%; border-collapse: collapse; border-top: 2px solid var(--ink); }
+  .hours th, .hours td { padding: 0.65rem 0; border-bottom: 1px solid var(--rule); text-align: left; font-weight: 400; }
+  .hours td { text-align: right; font-size: 1.3rem; }
+  .hours td.shut { font-size: 1.125rem; color: var(--ink-soft); }
+  .hours tr.today th, .hours tr.today td { color: var(--cobalt); font-weight: 700; }
+  .hours tr.today th::after { content: " (today)"; font-weight: 400; }
+
+  address { font-style: normal; font-size: 1.25rem; }
+
+  footer {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem;
+    padding: 1.5rem var(--edge) 2.5rem; border-top: 2px solid var(--ink);
+    color: var(--ink-soft); font-size: 1rem;
+  }
+
+  /* ---------- small screens ---------- */
+  @media (max-width: 52rem) {
+    .opening, .pair { grid-template-columns: minmax(0, 1fr); }
+    .bake {
+      grid-template-columns: 5.2rem minmax(0, 1fr) auto;
+      column-gap: 1rem;
+    }
+    .bake time.out { font-size: 1.9rem; }
+    .bake h3 { font-size: 1.35rem; }
+    .bake .state { grid-column: 2 / -1; text-align: left; margin-top: 0.5rem; }
+    .notice li { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
+
+  @media print {
+    .board, .status { background: none; color: var(--ink); }
+    .bake time.out, .bake .state, .board-head > p, .board-day, .bake .what p, .board-foot { color: var(--ink); }
+    .actions, .top nav, .skip { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<a class="skip" href="#bake">Skip to today's bake</a>
+
+<header class="top">
+  <a class="name display" href="#top">Alder Street Bakery</a>
+  <nav aria-label="On this page">
+    <ul class="label">
+      <li><a href="#bake">Today's bake</a></li>
+      <li><a href="#order">Hold a loaf</a></li>
+      <li><a href="#find">Hours &amp; address</a></li>
+    </ul>
+  </nav>
+</header>
+<p class="status label" id="status-line" role="status">Open Tuesday to Sunday, 7 am to 2 pm</p>
+
+<main id="top">
+
+  <section class="opening" aria-labelledby="headline">
+    <div>
+      <h1 id="headline" class="display">
+        <span>Out at 7.</span>
+        <span class="second">Gone by 2.</span>
+      </h1>
+      <p class="lede">We bake once, in the morning, and sell until it's gone. Below is the order things leave the oven, so you know when to come for what.</p>
+    </div>
+
+    <div>
+      <div class="facts">
+        <div>14 Alder Street, corner of Mill Lane</div>
+        <div><a href="tel:+15555550142">(555) 555-0142</a></div>
+      </div>
+      <div class="actions">
+        <a class="button main" href="https://www.google.com/maps/search/?api=1&amp;query=14+Alder+Street">Get directions</a>
+        <a class="button plain" href="#order">Hold a loaf</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="board" id="bake" aria-labelledby="bake-title">
+    <div class="board-head">
+      <div>
+        <p class="board-day label" id="board-day">Every day we're open</p>
+        <h2 id="bake-title" class="display">Out of the oven</h2>
+      </div>
+      <p>Times are when each bake reaches the counter. Most days the last of it goes between one and two.</p>
+    </div>
+
+    <ol class="bakes">
+      <li class="bake" data-out="07:00" data-gone="13:30">
+        <time class="out num" datetime="07:00">7:00</time>
+        <div class="what">
+          <h3>Country sourdough</h3>
+          <p>Our everyday loaf. Wheat with a little rye, 24 hours from mix to bake.</p>
+        </div>
+        <span class="price num">$8</span>
+        <span class="state">Usually gone by 1:30 pm</span>
+      </li>
+      <li class="bake" data-out="07:00" data-gone="12:00">
+        <time class="out num" datetime="07:00">7:00</time>
+        <div class="what">
+          <h3>Seeded rye with sunflower, flax and toasted caraway</h3>
+          <p>Dense and dark. Keeps a week and slices thin.</p>
+        </div>
+        <span class="price num">$9</span>
+        <span class="state">Usually gone by 12 pm</span>
+      </li>
+      <li class="bake" data-out="07:30" data-gone="10:30">
+        <time class="out num" datetime="07:30">7:30</time>
+        <div class="what">
+          <h3>Croissants and pain au chocolat</h3>
+          <p>One batch of sixty. They go fastest of anything we make.</p>
+        </div>
+        <span class="price num">$4.50</span>
+        <span class="state">Usually gone by 10:30 am</span>
+      </li>
+      <li class="bake" data-out="08:00" data-gone="12:00" data-days="5,6" data-days-text="Fridays and Saturdays only">
+        <time class="out num" datetime="08:00">8:00</time>
+        <div class="what">
+          <h3>Challah</h3>
+          <p>Six-strand, plain or with sesame.</p>
+        </div>
+        <span class="price num">$10</span>
+        <span class="state">Fridays and Saturdays only</span>
+      </li>
+      <li class="bake" data-out="08:30" data-gone="12:30">
+        <time class="out num" datetime="08:30">8:30</time>
+        <div class="what">
+          <h3>Cardamom knots</h3>
+          <p>Soft, sticky, heavy on the cardamom.</p>
+        </div>
+        <span class="price num">$4</span>
+        <span class="state">Usually gone by 12:30 pm</span>
+      </li>
+      <li class="bake" data-out="10:00" data-gone="13:30">
+        <time class="out num" datetime="10:00">10:00</time>
+        <div class="what">
+          <h3>Baguettes</h3>
+          <p>Baked late on purpose, so they're still warm at lunch.</p>
+        </div>
+        <span class="price num">$4</span>
+        <span class="state">Usually gone by 1:30 pm</span>
+      </li>
+      <li class="bake" data-out="11:30" data-gone="14:00">
+        <time class="out num" datetime="11:30">11:30</time>
+        <div class="what">
+          <h3>Focaccia by the slab</h3>
+          <p>Rosemary and sea salt, or whatever the market had. Cut to the size you ask for.</p>
+        </div>
+        <span class="price num">$6</span>
+        <span class="state">Usually gone by 2 pm</span>
+      </li>
+    </ol>
+
+    <p class="board-foot">Everything is made in one room with wheat, rye, eggs, milk, butter, sesame and tree nuts. Ask at the counter about any single bake.</p>
+  </section>
+
+  <section class="pair" id="order" aria-labelledby="order-title">
+    <div>
+      <h2 id="order-title" class="display">Hold a loaf</h2>
+      <p>Can't get here before it sells out? Tell us what you want and we'll put it aside with your name on the bag. Pay when you collect.</p>
+      <div class="actions">
+        <a class="button main" href="tel:+15555550142">Call (555) 555-0142</a>
+        <a class="button plain" href="mailto:hello@alderstreetbakery.example?subject=Please%20hold%20a%20loaf&amp;body=Name%3A%0AWhat%20to%20hold%3A%0ADay%20you%27ll%20collect%3A">Email an order</a>
+      </div>
+    </div>
+    <ul class="notice">
+      <li><span class="label">Bread, pastry</span><span>Ask by 2 pm the day before. We hold it until closing.</span></li>
+      <li><span class="label">Whole cakes</span><span>Three days' notice. Call so we can talk through size and flavour.</span></li>
+      <li><span class="label">Twelve or more</span><span>Offices, parties, cafés: two days' notice and we'll box it for you.</span></li>
+    </ul>
+  </section>
+
+  <section class="pair" id="find" aria-labelledby="find-title">
+    <div>
+      <h2 id="find-title" class="display">Hours</h2>
+      <table class="hours">
+        <caption class="hidden">Opening hours by day</caption>
+        <tbody>
+          <tr data-day="1"><th scope="row">Monday</th><td class="shut">Closed</td></tr>
+          <tr data-day="2"><th scope="row">Tuesday</th><td class="num">7 am to 2 pm</td></tr>
+          <tr data-day="3"><th scope="row">Wednesday</th><td class="num">7 am to 2 pm</td></tr>
+          <tr data-day="4"><th scope="row">Thursday</th><td class="num">7 am to 2 pm</td></tr>
+          <tr data-day="5"><th scope="row">Friday</th><td class="num">7 am to 2 pm</td></tr>
+          <tr data-day="6"><th scope="row">Saturday</th><td class="num">7 am to 2 pm</td></tr>
+          <tr data-day="0"><th scope="row">Sunday</th><td class="num">7 am to 2 pm</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h2 class="display">Find us</h2>
+      <address>
+        14 Alder Street<br>
+        Corner of Mill Lane, across from the library
+      </address>
+      <p>There's a bike rack out front and two-hour street parking on Mill Lane. The door has a level threshold.</p>
+      <p><a href="https://www.google.com/maps/search/?api=1&amp;query=14+Alder+Street">Open in Maps</a></p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <span>Alder Street Bakery</span>
+  <span><a href="mailto:hello@alderstreetbakery.example">hello@alderstreetbakery.example</a></span>
+</footer>
+
+<script>
+(function () {
+  // Opening hours in minutes from midnight, by Date.getDay() (0 = Sunday). null = closed.
+  var OPEN = [7 * 60, 14 * 60];
+  var HOURS = { 0: OPEN, 1: null, 2: OPEN, 3: OPEN, 4: OPEN, 5: OPEN, 6: OPEN };
+  var DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  function toMinutes(hhmm) {
+    var p = hhmm.split(":");
+    return Number(p[0]) * 60 + Number(p[1]);
+  }
+  function clock(mins) {
+    var h = Math.floor(mins / 60), m = mins % 60;
+    var suffix = h < 12 ? "am" : "pm";
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return h12 + (m ? ":" + (m < 10 ? "0" + m : m) : "") + " " + suffix;
+  }
+  function nextOpenDay(day) {
+    for (var i = 1; i <= 7; i++) {
+      if (HOURS[(day + i) % 7]) return { day: (day + i) % 7, ahead: i };
+    }
+    return null;
+  }
+
+  function update() {
+    var now = new Date();
+    var day = now.getDay();
+    var mins = now.getHours() * 60 + now.getMinutes();
+    var today = HOURS[day];
+    var isOpen = !!today && mins >= today[0] && mins < today[1];
+    var beforeOpen = !!today && mins < today[0];
+    var next = nextOpenDay(day);
+
+    var status = document.getElementById("status-line");
+    var text;
+    if (isOpen) text = "Open now until " + clock(today[1]);
+    else if (beforeOpen) text = "Closed now. Opens today at " + clock(today[0]);
+    else if (next) text = "Closed now. Opens " + (next.ahead === 1 ? "tomorrow" : DAY_NAMES[next.day]) + " at " + clock(HOURS[next.day][0]);
+    if (text && status.textContent !== text) status.textContent = text;
+
+    var rows = document.querySelectorAll(".hours tr");
+    for (var r = 0; r < rows.length; r++) {
+      rows[r].classList.toggle("today", Number(rows[r].getAttribute("data-day")) === day);
+    }
+
+    // The board shows today while today still has bread to sell, otherwise the next open day.
+    var live = isOpen || beforeOpen;
+    var boardDay = live ? day : (next ? next.day : day);
+    var hours = HOURS[boardDay];
+    if (!hours) return;
+    document.getElementById("board-day").textContent =
+      live ? "Today, " + DAY_NAMES[day] : "Next bake: " + DAY_NAMES[boardDay];
+
+    var bakes = document.querySelectorAll(".bake");
+    var info = [], earliest = Infinity, i;
+    for (i = 0; i < bakes.length; i++) {
+      var days = bakes[i].getAttribute("data-days");
+      var item = {
+        li: bakes[i],
+        out: Math.max(toMinutes(bakes[i].getAttribute("data-out")), hours[0]),
+        gone: Math.min(toMinutes(bakes[i].getAttribute("data-gone")), hours[1]),
+        baked: !days || days.split(",").indexOf(String(boardDay)) !== -1
+      };
+      if (live && item.baked && mins < item.out && item.out < earliest) earliest = item.out;
+      info.push(item);
+    }
+
+    for (i = 0; i < info.length; i++) {
+      var it = info[i];
+      var state = it.li.querySelector(".state");
+      it.li.classList.remove("is-out", "is-next", "is-gone", "is-off");
+
+      if (!it.baked) {
+        it.li.classList.add("is-off");
+        state.textContent = it.li.getAttribute("data-days-text");
+      } else if (!live || mins < it.out) {
+        if (live && it.out === earliest && mins >= hours[0] - 60) {
+          it.li.classList.add("is-next");
+          state.textContent = "Next out, at " + clock(it.out);
+        } else {
+          state.textContent = "Usually gone by " + clock(it.gone);
+        }
+      } else if (mins < it.gone) {
+        it.li.classList.add("is-out");
+        state.innerHTML = "<b>Out now</b><span>Usually gone by " + clock(it.gone) + "</span>";
+      } else {
+        it.li.classList.add("is-gone");
+        state.textContent = "Probably gone. Call to check";
+      }
+    }
+  }
+
+  update();
+  setInterval(update, 60000);
+})();
+</script>
+</body>
+</html>
