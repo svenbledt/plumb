@@ -21,10 +21,13 @@ each of which the plugin answers:
 
 Owner decisions (2026-12-08): the design is built as a Claude Design artifact the user gives input on; and when the
 user is unhappy with something Plumb guided them to, Plumb recommends opening an issue on this repository (the
-guidance form in `.github/ISSUE_TEMPLATE/`). It never opens one itself.
+guidance form in `.github/ISSUE_TEMPLATE/`) and may post it for them, only after they have approved the exact text.
+Implementing an approved design is the user's choice; it goes through Superpowers when installed, else a similar
+workflow. The design file is `DESIGN.md` at the user's project root.
 
-Status: scaffold only. The manifests are in place; no skill has been written yet. The skill's design is proposed in
-`docs/2026-12-08-design-skill.md`; do not write the skills until the owner has approved it.
+Status: early. One skill exists, `skills/design` (`/plumb:design`), designed in `docs/2026-12-08-design-skill.md`,
+with a reviewer agent, two hooks and a contrast tool around it. What has and has not been tried is at that page's
+end.
 
 ## Layout
 
@@ -33,28 +36,36 @@ The repository root is both the plugin and its marketplace.
 ```
 .claude-plugin/plugin.json        the plugin manifest (name, version, description)
 .claude-plugin/marketplace.json   the marketplace manifest; lists this plugin with source "./"
-skills/<name>/SKILL.md            one folder per skill, with its reference files beside it
+skills/design/SKILL.md            the design skill: the conversation, the design, the design file
+skills/design/*.md                its reference files (design file format, implementing, reporting a fault)
+skills/<name>/SKILL.md            one folder per further skill, with its reference files beside it
+agents/design-critic.md           a reviewer the skill gives a draft to before the user sees it
+hooks/hooks.json                  the hooks: design memory at session start, colour drift after an edit
+hooks/*.mjs                       their code (Node, built-in modules only)
+scripts/contrast.mjs              a contrast ratio tool the skill runs
+tests/                            tests for the hooks and scripts
 commands/                         slash commands, when a skill needs an explicit entry point
-hooks/                            hooks, only when a skill cannot do the job
 docs/                             designs and decisions, as dated pages (docs/YYYY-MM-DD-<topic>.md)
 .github/                          issue forms (guidance, bug, idea) and the pull request template
 .claude/rules/                    the rules for working on this repository; they load automatically
 ```
 
-`skills/`, `commands/`, `hooks/` and `docs/` are created when their first file is.
+`commands/` is created when its first file is.
 
 ## Rules
 
 - `.claude/rules/skills.md`: how a skill file is written
 - `.claude/rules/design-guidance.md`: what the design advice in a skill must hold to
 - `.claude/rules/releases.md`: manifests, versions and what counts as breaking
-- `.claude/rules/commits.md`: commit messages
+- `.claude/rules/hooks.md`: what a hook or script may do, and how it is tested
+- `.claude/rules/commits.md`: commit messages, branches, and that every change goes through a pull request
 - `.claude/rules/pull-requests.md`: pull requests and the required AI use disclosure
 
 ## Commands
 
 ```
 claude plugin validate .            check both manifests and the plugin's files
+node --test "tests/*.test.mjs"      the hook and script tests
 claude --plugin-dir .               start a session with the working copy loaded, no install
 /reload-plugins                     in that session, pick up edits
 ```
@@ -70,7 +81,7 @@ Once the repository is public, a user adds it with `/plugin marketplace add <own
 
 ## Done means
 
-- `claude plugin validate .` passes.
+- `claude plugin validate .` passes, and `node --test "tests/*.test.mjs"` when a hook or script changed.
 - A changed skill has been tried: load the working copy, give it a real design request in a scratch project, and read
   what it does. A skill is prose that runs; reading it is not testing it.
 - A skill that produces UI has had its output opened in a browser and looked at. Say what was looked at.
