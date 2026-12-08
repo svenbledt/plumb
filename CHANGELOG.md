@@ -11,6 +11,9 @@ First release. Early: every trial so far was unattended, so the design conversat
   `DESIGN.md` and can implement it on request.
 - After building, the skill looks at the rendered design at desktop and phone width and fixes what it sees, then
   keeps asking what to change until the user is happy. `scripts/screenshot.mjs` takes the pictures.
+- Techniques and stack: the skill offers current techniques (generative texture, scroll-driven depth, transitions,
+  motion, variable type) that fit the direction and the project's stack, looks libraries and browser features up
+  before recommending them, and guides the choice of a stack in a new project.
 - `plumb:setup` skill: checks what Plumb uses (Node, a browser, a browser tool, the artifacts connection,
   Superpowers, the GitHub CLI) and installs what is missing together with the user.
 - `plumb:design-critic` agent: reviews a draft before the user sees it.

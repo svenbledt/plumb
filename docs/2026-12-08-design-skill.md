@@ -74,6 +74,11 @@ On the owner's request, after the first pull request:
 - **The end is the user being happy with the design.** Steps 6 and 7 of the flow above became a short close:
   `DESIGN.md` is written and building is mentioned in one line, not asked as a question.
 - **Setup is guided.** `plumb:setup` checks what Plumb uses and installs what is missing with the user.
+- **Techniques and stack.** The skill reads the project's stack first (`stack.md`) and offers techniques that fit it
+  and the direction (`techniques.md`), always with "none" as a choice; in a new project it guides the choice of a
+  stack. Because this knowledge dates quickly, the two files name kinds and platform features only, the skill looks
+  specifics up when it recommends them, and a monthly issue asks for the files to be reviewed. This sits beside "no
+  house style" on purpose: a technique is offered for what the direction needs, not because it exists.
 
 ## Around the skill
 

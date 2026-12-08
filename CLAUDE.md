@@ -41,7 +41,8 @@ The repository root is both the plugin and its marketplace.
 .claude-plugin/plugin.json        the plugin manifest (name, version, description)
 .claude-plugin/marketplace.json   the marketplace manifest; lists this plugin with source "./"
 skills/design/SKILL.md            the design skill: the conversation, the design, the design file
-skills/design/*.md                its reference files (design file format, implementing, reporting a fault)
+skills/design/*.md                its reference files (seeing, unchosen parts, techniques, stack, design file,
+                                  implementing, reporting a fault)
 skills/<name>/SKILL.md            one folder per further skill, with its reference files beside it
 agents/design-critic.md           a reviewer the skill gives a draft to before the user sees it
 hooks/hooks.json                  the hooks: design memory at session start, colour drift after an edit

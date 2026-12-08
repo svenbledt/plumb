@@ -1,0 +1,36 @@
+name: techniques review
+
+on:
+  schedule:
+    - cron: "0 7 1 * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  open-issue:
+    name: Open the monthly review issue
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open an issue unless one is already open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title="Review techniques.md and stack.md ($(date -u +%Y-%m))"
+          open=$(gh issue list --state open --search "in:title \"Review techniques.md and stack.md\"" --json number --jq 'length')
+          if [ "$open" -gt 0 ]; then
+            echo "A review issue is already open."
+            exit 0
+          fi
+          gh issue create --title "$title" --label documentation --body "$(cat <<'BODY'
+          The monthly review of `skills/design/techniques.md` and `skills/design/stack.md` is due (`.claude/rules/releases.md`).
+
+          - [ ] Look up every kind of technique and platform feature the files name: current browser support and current recommended usage
+          - [ ] Add what is new and worth offering; remove or correct what is superseded
+          - [ ] Check the stack guidance against the current way to start a project in the common frameworks
+          - [ ] Set the "Last reviewed" date in both files, also when nothing changed
+          - [ ] Add a changelog line and bump the version (patch for corrections, minor for a new kind)
+          BODY
+          )"
