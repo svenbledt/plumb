@@ -1,45 +1,27 @@
-# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-language: "en-US"
-early_access: false
+version: 3
+language: en-US
+inheritance: false
 reviews:
-  profile: "chill"
-  auto_approvals:
-    enabled: false
-  high_level_summary: true
-  poem: false
-  review_status: true
+  behavior:
+    profile: assertive
+    path_filters:
+      - "!examples/**"
+      - "!docs/images/**"
+    auto_approvals:
+      enabled: false
+    code_guidelines:
+      enabled: true
+      filePatterns:
+        - files: "CLAUDE.md"
+          applyTo: "**"
+        - files: ".claude/rules/*.md"
+          applyTo: "**"
   auto_review:
     enabled: true
     drafts: false
-  path_instructions:
-    - path: "skills/**/*.md"
-      instructions: |
-        These files are instructions a language model follows, not documentation. Review them as prose that runs:
-          - Flag advice that would give every project the same look (a favourite typeface, palette or layout).
-          - Flag a rule stated without its reason, a banned pattern with no alternative, and emphasis by capitals.
-          - Flag steps that contradict each other or another file in the same skill folder.
-          - Flag any path that would only exist on the author's machine.
-        Do not suggest making the text longer or adding examples for their own sake.
-    - path: "agents/**/*.md"
-      instructions: |
-        This is a subagent's system prompt. Check that it asks for located, specific findings and that its tool
-        list stays read-only.
-    - path: "hooks/**"
-      instructions: |
-        Hooks run in every session of every user. Check that a hook never blocks a tool call or exits non-zero on
-        bad input, reads only its own input and DESIGN.md, caps sizes before reading, uses no network and no
-        subprocess, and uses only Node's built-in modules. Every change needs a test in tests/.
-    - path: "scripts/**"
-      instructions: |
-        Scripts use only Node's built-in modules and have tests in tests/.
-    - path: ".github/workflows/**"
-      instructions: |
-        Untrusted text (pull request titles, descriptions, branch names) must reach scripts through env, never by
-        expansion inside run. Permissions stay minimal.
-knowledge_base:
-  code_guidelines:
-    filePatterns:
-      - "CLAUDE.md"
-      - ".claude/rules/*.md"
-chat:
-  auto_reply: true
+  output:
+    summary:
+      placement: walkthrough
+fun:
+  in_progress_fortune: false
+  art: false

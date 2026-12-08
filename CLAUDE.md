@@ -47,6 +47,8 @@ tests/                            tests for the hooks and scripts
 commands/                         slash commands, when a skill needs an explicit entry point
 docs/                             designs and decisions, as dated pages (docs/YYYY-MM-DD-<topic>.md)
 .github/                          issue forms (guidance, bug, idea) and the pull request template
+.coderabbit.yaml, .coderabbit/    the review bot's settings and its guidance per area
+examples/                         pages built with and without the plugin, for the README
 .claude/rules/                    the rules for working on this repository; they load automatically
 ```
 
