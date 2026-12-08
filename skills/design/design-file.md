@@ -35,7 +35,8 @@ The spacing scale, content widths, the grid, breakpoints.
 ### Shape and depth
 Radii, border widths, shadows or other elevation.
 ### Motion
-Durations, easings, what moves and what does not, and the reduced-motion behaviour.
+Durations, easings, what moves and what does not, and the reduced-motion behaviour. Each chosen technique (a
+texture, a scroll effect, a transition): where it is used, its parameters, and why it was chosen.
 
 ## Components
 The patterns decided so far (buttons, inputs, cards, navigation, tables): what each looks like in terms of the

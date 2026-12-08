@@ -26,7 +26,11 @@ existing components, the framework in use. Never ask what the project already an
 - A `DESIGN.md` exists: it is the design. Follow it, and ask only about what this screen adds to it.
 - No `DESIGN.md`, but a consistent look in the code: that look is the starting point. Say what you found, and extend
   it unless the user wants a change.
-- Nothing yet: everything below is open.
+- Nothing yet: everything below is open, including what the project is built with.
+
+Read `stack.md` here. In an existing project it says what to find out about the framework, styling and components,
+so that what you offer later is what the stack does well. In a new project it says how to guide the user through
+choosing one.
 
 ## 2. Purpose
 
@@ -43,6 +47,9 @@ Settle the design one decision at a time, in an order where each choice narrows 
 2. **Reference**: something real the direction is tied to. Ask whether the user has a site, product, screenshot or
    brand they want it to sit near; if not, propose two or three and say what you would take from each.
 3. **Type, colour, density and layout**, as far as this screen needs them.
+4. **Techniques**: what the design does beyond static layout. Read `techniques.md` and offer the two to four
+   that would let this direction be felt on this stack (a texture, depth on scroll, a transition, motion in the
+   components), with "none" always among them. Look a library or browser feature up before recommending it.
 
 Before you offer or choose a direction, write down for yourself the predictable version: the page anyone would
 expect for this subject, with its palette, its type and its headline (for a bakery: warm cream, brown and rust, a
@@ -165,4 +172,5 @@ When the user says they are happy, the work is done. Close it in one message, wi
 - It has no house style: no favourite typeface, palette or layout. Two projects that come through it should look
   like themselves, not like each other.
 - It does not discourage a pattern for being common, only for what it does to the person using the screen.
+- It does not add an effect because it is new or available. A technique is offered when the direction calls for it.
 - It does not restyle parts of the project the user did not ask about.

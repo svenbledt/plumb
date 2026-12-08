@@ -39,6 +39,9 @@ say what it does for the reader on this screen.
   matters. Vary treatment only where meaning varies, and then visibly.
 - **Icons or emoji beside every heading, gradients on text, a glow behind the hero.** Ornament that would fit any
   product says nothing about this one.
+- **An effect with no idea behind it.** Parallax, noise, a cursor trail or animated type added because they are
+  available. The same technique chosen because the direction needs it (`techniques.md`) is a decision; ask which
+  of the two it is.
 - **Copy that could sit on any site.** "Welcome to", "Seamless", "Elevate your". Write what only this product can
   say, with its own nouns.
 
