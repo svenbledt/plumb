@@ -66,6 +66,7 @@ you through adding it.
 | A browser tool in Claude | checking hover, focus and other states |
 | The Claude artifacts connection | designs as Claude Design artifacts instead of local files |
 | Superpowers | implementing a finished design |
+| A documentation or search tool in Claude | checking that a recommended library or feature is current |
 | GitHub CLI | posting a feedback issue for you |
 
 Plumb collects nothing and sends nothing.

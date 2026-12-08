@@ -54,8 +54,9 @@ not pick silently and do not hand them a comparison table. Guide it like any oth
    and CSS" is a serious option for a small site and should be offered when it fits.
 4. Before naming versions, commands or libraries, look them up (a documentation or search tool): the current
    stable version, the current way to start a project, whether the pieces you are combining work together today.
-   Say when you could not check.
-5. Settle the smaller pieces the same way, only as far as the design needs them now: styling approach, component
+   When the session has nothing to look them up with, you may still recommend from memory: say that it is from
+   memory and may be dated, and leave exact versions and commands to be checked when the project is set up.
+5. Settle the smaller pieces the same way, with the same lookup rule and the same fallback, only as far as the design needs them now: styling approach, component
    library or none, how fonts are loaded. Leave the rest for when it is built.
 
 If the user has said to skip the questions or cannot answer them, do not ask: choose the stack yourself from what

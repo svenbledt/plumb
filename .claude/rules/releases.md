@@ -13,7 +13,7 @@
 - A release is a commit on `main` that bumps the version, tagged `v<version>`, with a line in `CHANGELOG.md`.
 - The plugin bundles no dependencies and runs no install step of its own. What it uses from the user's machine
   (Node, a browser, the GitHub CLI) and from their Claude setup (a browser tool, the artifacts connection,
-  Superpowers) is checked by `plumb:setup`, which installs what is missing together with the user, one item at a
+  a documentation or search tool, Superpowers) is checked by `plumb:setup`, which installs what is missing together with the user, one item at a
   time and only on their yes (owner decision, 2026-12-08). A skill never leaves the user with a bare error, and never
   installs anything silently. Every such item stays optional: the skill says what it does instead.
 - Hooks and scripts are plain Node modules (`.mjs`) using only Node's built-in modules, so nothing is installed.

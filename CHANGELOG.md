@@ -9,8 +9,8 @@ Releases follow semantic versioning; `.claude/rules/releases.md` says what count
 - Techniques and stack: the skill offers current techniques (generative texture, scroll-driven depth, transitions,
   motion, variable type) that fit the direction and the project's stack, looks libraries and browser features up
   before recommending them (or says a suggestion is from memory when nothing can look it up), and guides the choice of a stack in a new project.
-- `plumb:setup` skill: checks what Plumb uses (Node, a browser, a browser tool, the artifacts connection,
-  Superpowers, the GitHub CLI) and installs what is missing together with the user.
+- `plumb:setup` skill: checks what Plumb uses (Node, a browser, a browser tool, the artifacts connection, a
+  documentation or search tool, Superpowers, the GitHub CLI) and installs what is missing together with the user.
 - `scripts/screenshot.mjs` shows a width under 500 pixels at its true width, and `scripts/doctor.mjs` reports which
   programs are present.
 - A monthly issue asks for `techniques.md` and `stack.md` to be reviewed.
