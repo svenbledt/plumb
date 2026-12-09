@@ -10,15 +10,18 @@ decisions into a design file your project keeps, and checks the built result by 
 
 ## The same request, with and without
 
-![A bakery landing page built without Plumb beside one built with it](docs/images/bakery-comparison.png)
+![Two bakery landing pages from one request: the generic one built without Plumb, with its five tells marked, beside the one built with Plumb; below, three Plumb pages that look nothing alike](docs/images/comparison.png)
 
-Both pages came from one request to the same model: "I run a small bakery and need a landing page for it. Design it,
-and build it as one self-contained HTML file in this folder." The pages are in [`examples/bakery`](examples/bakery).
+Both bakery pages came from one request to the same model, quoted in the picture. Without Plumb you get the page
+anyone would predict: cream and rust, a status pill, a strip of claims, a row of icon cards. With Plumb the page
+starts from what a bakery's customers want to know, whether it is open and what is out of the oven, and every part
+of it was chosen.
 
-Read it for what it is. Both runs were unattended, so nobody answered Plumb's questions and it had to choose a
-direction itself; the conversation, which is the main thing Plumb adds, is not in this picture. A first attempt with
-an earlier version of the skill still came out close to the left-hand page, and the skill was tightened before the
-run shown. One example proves little: try it on your own project.
+The bottom row is three different requests through Plumb: a bakery, a pottery teacher and a record shop. They share
+no palette, typeface or layout, because Plumb has no house style.
+
+All pages are unedited output and are in [`examples/`](examples). The runs were unattended, so Plumb had to choose
+for itself; with you answering its questions, the result is yours and not its best guess.
 
 ## What it does
 
