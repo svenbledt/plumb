@@ -19,6 +19,7 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
+    incremental_review: false
   output:
     summary:
       placement: walkthrough
