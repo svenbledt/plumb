@@ -164,3 +164,8 @@ boxes and the pulsing dot. It reported what it had assumed the owner wants to ke
 at 1280 pixels: the same product, tidied; a long server name clamps to two lines. Gap: it described the habits
 without counts; `rework.md` now asks for the counts in the report too. Not tried: the keep question with a person
 answering, and `scripts/tokens.mjs` (it read the small stylesheet directly).
+
+**2026-12-09, the README comparison redone** with version 0.3.0: the bakery request run again unattended (a page
+whose headline is the shop's status by the clock, with the day's bake in oven order), set beside the unchanged page
+built without the plugin, with the pottery and record shop pages from the trials above as a second row. The picture
+is a screenshot of a layout page built for it; the pages themselves are unedited and in `examples/`.

@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fold Street Pottery: classes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* colour: cobalt and iron, the two oxides painted on white ware */
+  --porcelain: #F3F4EF;
+  --ink: #16224F;
+  --cobalt: #1E3FA6;
+  --slip: #555B6B;
+  --wash: #E2E7F1;
+  --iron: #9C3A1B;
+  --rule: #C3C9D6;
+
+  /* type */
+  --display: "Bricolage Grotesque", "Arial Narrow", sans-serif;
+  --text: "Newsreader", Georgia, serif;
+
+  /* space */
+  --s1: 0.5rem;
+  --s2: 1rem;
+  --s3: 1.5rem;
+  --s4: 2.5rem;
+  --s5: 4rem;
+  --s6: 6.5rem;
+  --page: 66rem;
+  --measure: 34rem;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--porcelain);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  font-optical-sizing: auto;
+}
+.page { max-width: var(--page); margin: 0 auto; padding: 0 var(--s3); }
+a { color: var(--cobalt); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 3px; }
+h1, h2, h3, p { margin: 0; }
+.skip { position: absolute; left: -999rem; }
+.skip:focus { left: var(--s2); top: var(--s2); background: var(--porcelain); padding: var(--s1) var(--s2); }
+
+/* masthead */
+.mast { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); padding: var(--s3) 0; flex-wrap: wrap; }
+.name { font-family: var(--display); font-weight: 700; font-stretch: 80%; font-size: 1.3125rem; letter-spacing: 0.005em; color: var(--ink); text-decoration: none; }
+.mast nav { display: flex; gap: var(--s3); font-size: 1.0625rem; }
+
+/* opening */
+.open { display: grid; grid-template-columns: minmax(0, 1fr) 11rem; gap: var(--s5); align-items: end; padding: var(--s3) 0 var(--s4); }
+h1 { font-family: var(--display); font-weight: 650; font-stretch: 78%; font-size: clamp(2.5rem, 6.2vw, 4.5rem); line-height: 0.98; letter-spacing: -0.012em; max-width: 19ch; }
+.open .lede { margin-top: var(--s2); max-width: 40rem; font-size: 1.3125rem; line-height: 1.4; }
+.pot { margin: 0; }
+.pot svg { display: block; width: 100%; height: auto; }
+.pot figcaption { margin-top: var(--s1); font-style: italic; font-size: 1.0625rem; line-height: 1.35; color: var(--slip); }
+.draw { fill: none; stroke: var(--cobalt); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.draw-fill { fill: var(--cobalt); stroke: var(--cobalt); stroke-width: 1.6; stroke-linejoin: round; }
+.draw-thin { fill: none; stroke: var(--cobalt); stroke-width: 0.8; }
+.draw-centre { fill: none; stroke: var(--cobalt); stroke-width: 0.8; stroke-dasharray: 7 3 1.5 3; }
+.draw-text { font-family: var(--text); font-style: italic; font-size: 13px; fill: var(--cobalt); }
+
+/* the sheet */
+h2 { font-family: var(--display); font-weight: 650; font-stretch: 80%; font-size: clamp(1.75rem, 3.4vw, 2.5rem); line-height: 1.05; letter-spacing: -0.008em; }
+.sheet-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); flex-wrap: wrap; padding-bottom: var(--s2); border-bottom: 2px solid var(--ink); }
+.sheet-head p { color: var(--slip); font-size: 1.0625rem; }
+.month { font-family: var(--display); font-weight: 600; font-stretch: 80%; font-size: 1.125rem; padding: var(--s4) 0 var(--s1); }
+.classes { list-style: none; margin: 0; padding: 0; }
+.class { border-top: 1px solid var(--rule); }
+.class:last-child { border-bottom: 1px solid var(--rule); }
+.row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 6.5rem 11.5rem 10.5rem; column-gap: var(--s3); align-items: center; padding: var(--s3) 0; }
+.date { font-family: var(--display); font-stretch: 78%; line-height: 1; }
+.date .wd { display: block; font-weight: 500; font-size: 1.0625rem; }
+.date .dn { display: block; font-weight: 650; font-size: 3.25rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 0.1em; }
+.what h3 { font-family: var(--display); font-weight: 600; font-stretch: 84%; font-size: 1.5rem; line-height: 1.15; }
+.what p { margin-top: 0.3rem; color: var(--slip); font-size: 1.0625rem; line-height: 1.4; }
+.date .to { display: block; font-weight: 500; font-size: 1.0625rem; margin-top: 0.2em; }
+.what .open-to { color: var(--ink); }
+.price { font-family: var(--display); font-stretch: 84%; font-weight: 600; font-size: 1.5rem; line-height: 1.15; }
+.price span { display: block; font-family: var(--text); font-weight: 400; font-size: 1.0625rem; color: var(--slip); }
+.left { font-size: 1.0625rem; line-height: 1.3; }
+[data-open][aria-expanded] { visibility: hidden; }
+.left strong { font-weight: 600; }
+.left .none { color: var(--slip); }
+.seats { display: flex; gap: 5px; margin-bottom: 0.45rem; }
+.seats i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--cobalt); }
+.seats i.taken { background: var(--cobalt); }
+.act { justify-self: end; }
+
+button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
+.book { font-family: var(--display); font-weight: 600; font-stretch: 84%; font-size: 1.0625rem; background: var(--cobalt); color: var(--porcelain); border: 2px solid var(--cobalt); padding: 0.7rem 1.15rem; min-height: 3rem; white-space: nowrap; }
+.book:hover { background: var(--ink); border-color: var(--ink); }
+.book:active { transform: translateY(1px); }
+.quiet { font-family: var(--display); font-weight: 600; font-stretch: 84%; font-size: 1.0625rem; background: none; border: 2px solid var(--cobalt); color: var(--cobalt); padding: 0.7rem 1.15rem; min-height: 3rem; white-space: nowrap; }
+.quiet:hover { background: var(--wash); }
+.quiet-link { padding: 0.6rem 0; }
+.linkish { background: none; border: 0; padding: 0.6rem 0; color: var(--cobalt); text-decoration: underline; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+
+.closed { padding: var(--s3) 0 0 calc(5.5rem + var(--s3)); max-width: calc(5.5rem + var(--s3) + var(--measure)); font-style: italic; color: var(--slip); }
+
+/* booking, opened under its row: one separate object, so it gets a ground */
+.booking { background: var(--wash); padding: var(--s3) var(--s3) var(--s4) calc(5.5rem + var(--s3)); margin-bottom: var(--s3); }
+.booking h4 { margin: 0; font-family: var(--display); font-weight: 600; font-stretch: 84%; font-size: 1.3125rem; }
+.booking .sum { margin-top: 0.25rem; color: var(--slip); font-size: 1.0625rem; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); margin-top: var(--s3); max-width: 40rem; }
+.field { display: flex; flex-direction: column; gap: 0.3rem; }
+.field.wide { grid-column: 1 / -1; }
+.field label { font-size: 1.0625rem; }
+.field .hint { color: var(--slip); font-size: 1.0625rem; }
+input, select, textarea { font: inherit; font-size: 1.1875rem; color: var(--ink); background: var(--porcelain); border: 1.5px solid var(--ink); border-radius: 0; padding: 0.6rem 0.7rem; min-height: 3rem; width: 100%; }
+textarea { min-height: 4.5rem; resize: vertical; }
+.field.bad input { border-color: var(--iron); border-width: 2.5px; }
+.err { color: var(--iron); font-size: 1.0625rem; font-weight: 600; }
+.go { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-top: var(--s3); }
+.go p { color: var(--slip); font-size: 1.0625rem; max-width: 22rem; line-height: 1.35; }
+
+.done:focus { outline: none; }
+.done h4 { font-size: 1.75rem; font-stretch: 80%; font-weight: 650; }
+.done p { margin-top: var(--s2); max-width: var(--measure); }
+.done .next { display: flex; gap: var(--s3); flex-wrap: wrap; margin-top: var(--s3); }
+
+.empty { padding: var(--s4) 0; max-width: var(--measure); }
+.empty .fields { grid-template-columns: 1fr auto; align-items: end; }
+
+/* kinds of class */
+section { padding-top: var(--s6); }
+.kinds { list-style: none; margin: var(--s4) 0 0; padding: 0; display: grid; gap: var(--s4); }
+.kinds li { display: grid; grid-template-columns: 5.5rem minmax(0, var(--measure)); column-gap: var(--s3); align-items: start; }
+.kinds svg { width: 5.5rem; height: auto; display: block; margin-top: 0.3rem; }
+.kinds h3 { font-family: var(--display); font-weight: 600; font-stretch: 84%; font-size: 1.5rem; line-height: 1.15; }
+.kinds p { margin-top: 0.35rem; }
+.after { margin: var(--s4) 0 0 calc(5.5rem + var(--s3)); max-width: var(--measure); }
+
+/* before you book */
+.qa { margin: var(--s4) 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4) var(--s5); }
+.qa dt { font-family: var(--display); font-weight: 600; font-stretch: 84%; font-size: 1.3125rem; line-height: 1.2; }
+.qa dd { margin: 0.4rem 0 0; max-width: var(--measure); }
+
+/* find */
+.find { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4) var(--s5); margin-top: var(--s4); }
+.find address { font-style: normal; font-family: var(--display); font-stretch: 80%; font-weight: 600; font-size: 1.75rem; line-height: 1.15; }
+.find p + p { margin-top: var(--s2); }
+footer { margin-top: var(--s6); padding: var(--s3) 0 var(--s4); border-top: 2px solid var(--ink); color: var(--slip); font-size: 1.0625rem; display: flex; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+  body { font-size: 1.125rem; }
+  .page { padding: 0 1.125rem; }
+  .mast nav { gap: var(--s2); }
+  .open { grid-template-columns: 1fr; gap: var(--s4); padding: var(--s4) 0; }
+  .draw-text { font-size: 18px; }
+  .pot { display: grid; grid-template-columns: 9.5rem 1fr; gap: var(--s2); align-items: end; }
+  .row { grid-template-columns: 3.5rem minmax(0, 1fr); column-gap: var(--s2); row-gap: var(--s2); align-items: start; padding: 1.25rem 0; }
+  .date .dn { font-size: 2.4rem; }
+  .date .wd { font-size: 1rem; }
+  .what h3 { font-size: 1.3125rem; }
+  .row { grid-template-columns: 3.5rem minmax(0, 1fr) auto; }
+  .what { grid-column: 2 / -1; }
+  .price { grid-column: 2 / -1; font-size: 1.3125rem; }
+  .price span { display: inline; }
+  .left { grid-column: 2; align-self: center; }
+  .act { grid-column: 3; align-self: center; }
+  .date .to { font-size: 0.9375rem; }
+  .seats { flex-wrap: wrap; }
+  .closed, .after { padding-left: 0; margin-left: 0; }
+  .booking { padding: 1.25rem 1.125rem var(--s3); margin-left: -1.125rem; margin-right: -1.125rem; }
+  .fields, .qa, .find { grid-template-columns: 1fr; }
+  .empty .fields { grid-template-columns: 1fr; }
+  .go .book { width: 100%; }
+  .kinds li { grid-template-columns: 4rem minmax(0, 1fr); column-gap: var(--s2); }
+  .kinds svg { width: 4rem; }
+  section { padding-top: var(--s5); }
+  .find address { font-size: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .book:active { transform: none; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#classes">Skip to the classes</a>
+<div class="page">
+
+<header class="mast">
+  <a class="name" href="#top" id="top">Fold Street Pottery</a>
+  <nav aria-label="On this page">
+    <a href="#classes">Classes</a>
+    <a href="#before">Before you book</a>
+    <a href="#find">Find the studio</a>
+  </nav>
+</header>
+
+<main>
+<div class="open">
+  <div>
+    <h1>Eight wheels, so eight people a class.</h1>
+    <p class="lede">I teach pottery from a small studio behind Fold Street. Most people who come have never touched clay. You leave with pots that I fire and glaze for you, and you collect them three weeks later.</p>
+  </div>
+  <figure class="pot">
+    <svg viewBox="0 0 220 236" role="img" aria-label="A potter's section drawing of a plain cylinder, 9 centimetres tall and 8 wide">
+      <path class="draw-centre" d="M92 14V222"/>
+      <path class="draw-fill" d="M37 30h8l5 156q0 4 4 4h38v10H44z"/>
+      <path class="draw" d="M37 30h110l-7 170H92"/>
+      <path class="draw-thin" d="M92 72h53M92 112h52M92 152h50"/>
+      <path class="draw-thin" d="M166 30v170M160 30h12M160 200h12"/>
+      <text class="draw-text" x="176" y="120">9 cm</text>
+      <path class="draw-thin" d="M44 216h96M44 210v12M140 210v12"/>
+      <text class="draw-text" x="150" y="221">8 cm</text>
+    </svg>
+    <figcaption>What you throw in a first class. Yours will lean. It gets fired anyway.</figcaption>
+  </figure>
+</div>
+
+<div id="classes">
+  <div class="sheet-head">
+    <h2>Upcoming classes</h2>
+    <p>Every price includes clay, glaze and firing.</p>
+  </div>
+  <div id="sheet"></div>
+</div>
+
+<section id="kinds">
+  <h2>What the classes are</h2>
+  <ul class="kinds">
+    <li>
+      <svg viewBox="0 0 120 100" aria-hidden="true">
+        <path class="draw-centre" d="M60 6V96"/>
+        <path class="draw-fill" d="M30 16h5l3 66q0 2 2 2h20v6H33z"/>
+        <path class="draw" d="M30 16h60l-3 74H60"/>
+      </svg>
+      <div>
+        <h3>First time at the wheel</h3>
+        <p>Two and a half hours. I show you centring, opening and pulling up a wall, then you throw for the rest of the time with me beside you. Expect two or three small pots; you pick the best one to keep.</p>
+      </div>
+    </li>
+    <li>
+      <svg viewBox="0 0 120 100" aria-hidden="true">
+        <path class="draw-centre" d="M60 4V96"/>
+        <path class="draw-fill" d="M33 36Q16 62 34 90h26v-6H40Q25 62 39 36z"/>
+        <path class="draw" d="M33 36h54Q104 62 86 90H60"/>
+        <path class="draw-fill" d="M29 32h31v-7l-26 2zM60 25h-6l-2-11h8z"/>
+        <path class="draw" d="M60 32h31l-5-5-26-2M60 14h8l-2 11"/>
+      </svg>
+      <div>
+        <h3>Handbuilding</h3>
+        <p>No wheel. Pinching, coiling and slabs at the big table, which suits anyone who would rather go slowly or who finds the wheel hard on the wrists. You make a lidded jar.</p>
+      </div>
+    </li>
+    <li>
+      <svg viewBox="0 0 120 100" aria-hidden="true">
+        <path class="draw-centre" d="M60 14V92"/>
+        <path class="draw-fill" d="M8 26Q12 72 44 78v6h16V74Q20 72 14 26z"/>
+        <path class="draw" d="M8 26h104Q108 72 76 78v6H60"/>
+      </svg>
+      <div>
+        <h3>Six Tuesday evenings</h3>
+        <p>The course for people who want to get good at it. The same eight people each week: cylinders, then bowls, then trimming a foot, handles and glazing your own work. Come after a first class, or come cold.</p>
+      </div>
+    </li>
+  </ul>
+  <p class="after">Glazing evenings are for anyone with fired pots waiting on the shelf, and Saturday family sessions are booked as a pair: one adult, one child of seven or older.</p>
+</section>
+
+<section id="before">
+  <h2>Before you book</h2>
+  <dl class="qa">
+    <div><dt>What should I wear?</dt><dd>Clothes that can take wet clay, and short nails if you are throwing. Aprons and towels are here. Clay washes out; long sleeves get in the way.</dd></div>
+    <div><dt>When do I get my pots?</dt><dd>Three weeks after the class. They dry for a week, get a first firing, are glazed and then fired again. I email you when they are on the collection shelf.</dd></div>
+    <div><dt>What if I can't come?</dt><dd>Tell me four days ahead and I move you to another date or refund you in full. Later than that, the place is yours to give to a friend.</dd></div>
+    <div><dt>I'm left-handed.</dt><dd>Say so when you book. Two of the wheels run in reverse and I will keep one for you.</dd></div>
+    <div><dt>Is the studio step-free?</dt><dd>Yes from the yard, with one wide door. The wheels are low stools; tell me if a chair with a back would be better and it will be there.</dd></div>
+    <div><dt>Can I book the whole studio?</dt><dd>For eight people or fewer, on a Friday evening or a Sunday morning. <a href="mailto:hello@foldstreetpottery.example">Write to me</a> with a date.</dd></div>
+  </dl>
+</section>
+
+<section id="find">
+  <h2>Find the studio</h2>
+  <div class="find">
+    <address>Unit 3, The Old Dairy Yard<br>14 Fold Street<br>Bristol BS3 4QT</address>
+    <div>
+      <p>Go through the green gate beside the bike shop and cross the yard; the studio is the door with the kiln chimney above it. Ten minutes on foot from Bedminster station. There is no parking in the yard, but Fold Street is free after six and at weekends.</p>
+      <p><a href="mailto:hello@foldstreetpottery.example">hello@foldstreetpottery.example</a><br><a href="tel:+441174960127">0117 496 0127</a>. I can't pick up while teaching, so a text is quicker.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <span>Fold Street Pottery is Ines Marlow, teaching since 2015.</span>
+  <span><a href="#classes">Back to the classes</a></span>
+</footer>
+</div>
+
+<script>
+const CLASSES = [
+  { id: "w1212", month: "December", wd: "Sat", dn: 12, full: "Saturday 12 December", name: "First time at the wheel", time: "10:00 am to 12:30 pm", openTo: "No experience needed.", price: 48, cap: 8, taken: 8 },
+  { id: "h1213", month: "December", wd: "Sun", dn: 13, full: "Sunday 13 December", name: "Handbuilding: a lidded jar", time: "2:00 to 4:30 pm", openTo: "No experience needed.", price: 44, cap: 10, taken: 8 },
+  { id: "g1217", month: "December", wd: "Thu", dn: 17, full: "Thursday 17 December", name: "Glazing evening", time: "6:30 to 8:30 pm", price: 22, cap: 10, taken: 5, extra: "For pots you made here that have had their first firing." },
+  { id: "w1219", month: "December", wd: "Sat", dn: 19, full: "Saturday 19 December", name: "First time at the wheel", time: "10:00 am to 12:30 pm", openTo: "No experience needed.", price: 48, cap: 8, taken: 5, after: "The studio is closed from 20 December to 4 January. The kiln is not: pots from December classes will be on the collection shelf from Tuesday 5 January." },
+  { id: "w0109", month: "January 2027", wd: "Sat", dn: 9, full: "Saturday 9 January", name: "First time at the wheel", time: "10:00 am to 12:30 pm", openTo: "No experience needed.", price: 48, cap: 8, taken: 0 },
+  { id: "c0112", month: "January 2027", wd: "Tue", dn: 12, full: "Tuesday 12 January", name: "Six Tuesday evenings: learning to throw, from cylinders to a trimmed bowl", time: "6:30 to 9:00 pm, six Tuesdays running", to: "to 16 Feb", openTo: "Beginners welcome.", per: "six weeks", price: 245, cap: 8, taken: 4, maxEach: 2 },
+  { id: "f0116", month: "January 2027", wd: "Sat", dn: 16, full: "Saturday 16 January", name: "Family handbuilding", time: "10:00 to 11:30 am", price: 52, cap: 5, taken: 2, unit: "pair", openTo: "No experience needed.", per: "a pair", extra: "One adult and one child aged seven or older." }
+];
+
+const sheet = document.getElementById("sheet");
+const state = new URLSearchParams(location.search).get("state") || (location.pathname.match(/state-(\w+)\.html$/) || [])[1];
+const money = n => "£" + n;
+const plural = (n, u) => n + " " + u + (n === 1 ? "" : "s");
+
+function leftText(c) {
+  const left = c.cap - c.taken, u = c.unit || "place";
+  if (left === 0) return '<span class="none">Full</span>';
+  if (left === c.cap) return "All " + plural(c.cap, u) + " free";
+  if (left <= 3) return "<strong>" + plural(left, u) + " left</strong>";
+  return plural(left, u) + " left";
+}
+function seats(c) {
+  let s = "";
+  for (let i = 0; i < c.cap; i++) s += '<i class="' + (i < c.taken ? "taken" : "") + '"></i>';
+  return '<div class="seats" aria-hidden="true">' + s + "</div>";
+}
+function rowHtml(c) {
+  const left = c.cap - c.taken;
+  const btn = left
+    ? '<button class="book" data-open="' + c.id + '">Book a place</button>'
+    : '<button class="quiet" data-open="' + c.id + '">Join the waiting list</button>';
+  return '<li class="class" id="' + c.id + '"><div class="row">' +
+    '<div class="date"><span class="wd">' + c.wd + '</span><span class="dn">' + c.dn + "</span>" + (c.to ? '<span class="to">' + c.to + "</span>" : "") + "</div>" +
+    '<div class="what"><h3>' + c.name + "</h3><p>" + c.time + "." + (c.extra ? " " + c.extra : "") + (c.openTo ? ' <span class="open-to">' + c.openTo + "</span>" : "") + "</p></div>" +
+    '<div class="price">' + money(c.price) + " <span>" + (c.per || "each") + "</span></div>" +
+    '<div class="left">' + seats(c) + leftText(c) + "</div>" +
+    '<div class="act">' + btn + "</div></div></li>";
+}
+
+function render() {
+  if (state === "empty") {
+    sheet.innerHTML = '<div class="empty"><p>There are no dates on the sheet at the moment. I put up the next two months on the first of each month. Leave your email and I will write to you the morning they go up, and not otherwise.</p>' +
+      '<form class="fields" onsubmit="return false"><div class="field"><label for="tell">Email</label><input id="tell" type="email" autocomplete="email"></div><button class="book">Tell me</button></form></div>';
+    return;
+  }
+  let html = "", month = "";
+  CLASSES.forEach(c => {
+    if (c.month !== month) { if (month) html += "</ul>"; month = c.month; html += '<h3 class="month">' + month + '</h3><ul class="classes">'; }
+    html += rowHtml(c);
+    if (c.after) html += '</ul><p class="closed">' + c.after + '</p><ul class="classes" hidden>';
+  });
+  sheet.innerHTML = html + "</ul>";
+}
+
+function formHtml(c) {
+  const left = c.cap - c.taken, u = c.unit || "place";
+  const wait = left === 0;
+  const max = Math.min(left, c.maxEach || 4);
+  let opts = "";
+  for (let i = 1; i <= max; i++) opts += "<option value=" + i + ">" + plural(i, u) + ", " + money(i * c.price) + "</option>";
+  return '<form class="booking" novalidate aria-labelledby="bk-title">' +
+    '<h4 id="bk-title">' + (wait ? "Waiting list for " : "Booking for ") + c.full + "</h4>" +
+    '<p class="sum">' + c.name + ", " + c.time + "." + (wait ? " If a place comes free I email everyone on the list at once, and the first to answer has it." : "") + "</p>" +
+    '<div class="fields">' +
+    '<div class="field" id="f-name"><label for="bk-name">Your name</label><input id="bk-name" autocomplete="name" aria-describedby="bk-name-err"><span class="err" id="bk-name-err" role="alert" hidden></span></div>' +
+    '<div class="field" id="f-email"><label for="bk-email">Email</label><input id="bk-email" type="email" autocomplete="email" aria-describedby="bk-email-err"><span class="err" id="bk-email-err" role="alert" hidden></span></div>' +
+    (wait ? "" :
+    '<div class="field"><label for="bk-n">How many</label><select id="bk-n">' + opts + "</select>" + (left <= 3 ? '<span class="hint">' + plural(left, u) + " left on this date.</span>" : "") + "</div>" +
+    '<div class="field"><label for="bk-phone">Mobile <span class="hint">(optional, used only if a class has to move)</span></label><input id="bk-phone" type="tel" autocomplete="tel"></div>' +
+    '<div class="field wide"><label for="bk-note">Anything I should know? <span class="hint">Left-handed, a bad wrist, a chair with a back.</span></label><textarea id="bk-note" rows="2"></textarea></div>') +
+    "</div>" +
+    '<div class="go"><button class="book" type="submit" id="bk-go">' + (wait ? "Put me on the list" : "Pay " + money(c.price) + " and book") + "</button>" +
+    (wait ? "" : "<p>Card payment opens next. Your place is held for ten minutes while you pay.</p>") +
+    '<button class="linkish" type="button" data-close>Not now</button></div></form>';
+}
+
+let typed = {};
+function keep() {
+  document.querySelectorAll(".booking input, .booking textarea").forEach(i => { if (i.value) typed[i.id] = i.value; });
+}
+function openForm(id, focus) {
+  keep();
+  closeForm();
+  const c = CLASSES.find(x => x.id === id), li = document.getElementById(id);
+  li.insertAdjacentHTML("beforeend", formHtml(c));
+  li.querySelector("[data-open]").setAttribute("aria-expanded", "true");
+  const f = li.querySelector("form"), n = f.querySelector("#bk-n"), go = f.querySelector("#bk-go");
+  if (n) n.addEventListener("change", () => { go.textContent = "Pay " + money(n.value * c.price) + " and book"; });
+  f.addEventListener("submit", e => {
+    e.preventDefault();
+    const nm = f.querySelector("#bk-name"), nerr = f.querySelector("#bk-name-err"), nbox = f.querySelector("#f-name");
+    const noName = !nm.value.trim();
+    nbox.classList.toggle("bad", noName); nerr.hidden = !noName;
+    nerr.textContent = noName ? "I need a name for the sheet." : "";
+    const em = f.querySelector("#bk-email"), err = f.querySelector("#bk-email-err"), box = f.querySelector("#f-email");
+    const badMail = !/^\S+@\S+\.\S+$/.test(em.value);
+    if (!badMail) { box.classList.remove("bad"); err.hidden = true; }
+    if (noName && !badMail) { nm.focus(); return; }
+    if (badMail) {
+      box.classList.add("bad");
+      err.hidden = false;
+      err.textContent = em.value ? "That address is missing something. It should look like name@example.com." : "I need an email to send your confirmation to.";
+      (noName ? nm : em).focus();
+      return;
+    }
+    done(c, f);
+  });
+  f.querySelectorAll("input, textarea").forEach(i => { if (typed[i.id]) i.value = typed[i.id]; });
+  if (focus) f.querySelector("#bk-name").focus();
+}
+function closeForm() {
+  document.querySelectorAll(".booking").forEach(b => b.remove());
+  document.querySelectorAll("[aria-expanded]").forEach(b => b.removeAttribute("aria-expanded"));
+}
+function done(c, f) {
+  typed = {};
+  const u = c.unit || "place", wait = c.cap === c.taken;
+  const n = wait ? 0 : +f.querySelector("#bk-n").value;
+  const first = (f.querySelector("#bk-name").value.trim().split(" ")[0]) || "";
+  const email = f.querySelector("#bk-email").value;
+  const box = document.createElement("div");
+  box.className = "booking done"; box.tabIndex = -1; box.setAttribute("role", "status");
+  box.innerHTML = wait
+    ? "<h4>You are on the list" + (first ? ", " + first : "") + ".</h4><p>If a place comes free on " + c.full + " I will write to " + email + ". Nothing is charged unless you take it.</p>"
+    : "<h4>" + (n === 1 ? "Your place is" : "Your " + n + " " + u + "s are") + " booked" + (first ? ", " + first : "") + ".</h4>" +
+      "<p>" + c.full + ", " + c.time + ". A receipt for " + money(n * c.price) + " and directions through the yard are on their way to " + email + ".</p>" +
+      '<div class="next"><a class="quiet-link" href="#" download="pottery-class.ics">Add to my calendar</a><button class="linkish" type="button" data-close>Back to the classes</button></div>';
+  f.replaceWith(box);
+  c.taken += wait ? 0 : n;
+  const li = document.getElementById(c.id);
+  li.querySelector(".left").innerHTML = seats(c) + leftText(c);
+  if (c.cap === c.taken) li.querySelector(".act").innerHTML = '<button class="quiet" data-open="' + c.id + '">Join the waiting list</button>';
+  box.focus();
+}
+
+document.addEventListener("click", e => {
+  const o = e.target.closest("[data-open]");
+  if (o) { o.getAttribute("aria-expanded") ? closeForm() : openForm(o.dataset.open, true); return; }
+  if (e.target.closest("[data-close]")) closeForm();
+});
+
+render();
+
+/* states for looking at the design: ?state=form | error | done | waitlist | empty */
+if (state === "form" || state === "error" || state === "done") {
+  openForm("h1213");
+  const f = document.querySelector(".booking");
+  f.querySelector("#bk-name").value = "Hana Okonkwo-Whitfield";
+  f.querySelector("#bk-n").value = 2; f.querySelector("#bk-n").dispatchEvent(new Event("change"));
+  f.querySelector("#bk-email").value = state === "error" ? "hana.ow@gmail" : "hana.ow@example.com";
+  if (state !== "form") f.querySelector("#bk-go").click();
+}
+if (state === "waitlist") openForm("w1212");
+if (state && state !== "empty") document.getElementById(state === "waitlist" ? "w1212" : "h1213").scrollIntoView();
+</script>
+</body>
+</html>

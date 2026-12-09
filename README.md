@@ -10,15 +10,41 @@ decisions into a design file your project keeps, and checks the built result by 
 
 ## The same request, with and without
 
-![A bakery landing page built without Plumb beside one built with it](docs/images/bakery-comparison.png)
+![Two bakery landing pages from one request: the generic one built without Plumb, with its five tells marked, beside the one built with Plumb; below, three Plumb pages that look nothing alike](docs/images/comparison.png)
 
-Both pages came from one request to the same model: "I run a small bakery and need a landing page for it. Design it,
-and build it as one self-contained HTML file in this folder." The pages are in [`examples/bakery`](examples/bakery).
+Both bakery pages came from one request to the same model: "I run a small bakery and need a landing page for it.
+Design it, and build it as one self-contained HTML file in this folder." Without Plumb you get the page
+anyone would predict: cream and rust, a status pill, a strip of claims, a row of icon cards. With Plumb the page
+starts from what a bakery's customers want to know, whether it is open and what is out of the oven, and every part
+of it was chosen.
 
-Read it for what it is. Both runs were unattended, so nobody answered Plumb's questions and it had to choose a
-direction itself; the conversation, which is the main thing Plumb adds, is not in this picture. A first attempt with
-an earlier version of the skill still came out close to the left-hand page, and the skill was tightened before the
-run shown. One example proves little: try it on your own project.
+<details>
+<summary>What the picture marks, as text</summary>
+
+Without Plumb:
+
+1. A status pill with a dot
+2. Cream, brown and rust, with an italic accent word
+3. A dark strip of three claims any bakery could make
+4. A small capital label over the heading
+5. Rounded cards in a row, an icon tile in each
+
+With Plumb:
+
+1. The headline is the shop's status, read from the clock
+2. What comes out of the oven first, and when
+3. A line across the day's bake at the time it is now
+4. Every loaf says whether it is out yet
+5. Cobalt and flour white, in oven order: no cards, no icon tiles
+
+</details>
+
+The bottom row is three different requests through Plumb: a bakery, a pottery teacher and a record shop. Each has
+its own idea, palette and layout, taken from its subject. Two of the three did pick the same heading typeface, which
+is the kind of repeat Plumb is meant to avoid and is being worked on.
+
+All pages are unedited output and are in [`examples/`](examples). The runs were unattended, so Plumb had to choose
+for itself; with you answering its questions, the result is yours and not its best guess.
 
 ## What it does
 
