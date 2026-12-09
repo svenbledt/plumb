@@ -25,7 +25,10 @@ run shown. One example proves little: try it on your own project.
 Ask for a page, a screen or a redesign and Plumb takes over before any code is written:
 
 1. It reads what your project already has and asks what the screen is for.
-2. It puts each design decision to you as a few concrete choices, with a recommendation and the reason for it.
+2. It puts each design decision to you as a few concrete choices, with a recommendation and the reason for it:
+   the direction, typefaces, colour, and the techniques that would bring it to life on your stack (texture, depth
+   on scroll, transitions, motion), looked up at the time when a documentation or search tool is there, and marked as from memory when not. In a new project it also guides you through
+   choosing what to build it with.
 3. It builds the design as a Claude Design artifact (or a local HTML file) with realistic content.
 4. It looks at the rendered page itself, at desktop and phone width, and fixes what it sees before showing you.
 5. It asks what you want changed, does that, looks again, and asks again. It is done when you are happy, not before.
@@ -63,6 +66,7 @@ you through adding it.
 | A browser tool in Claude | checking hover, focus and other states |
 | The Claude artifacts connection | designs as Claude Design artifacts instead of local files |
 | Superpowers | implementing a finished design |
+| A documentation or search tool in Claude | checking that a recommended library or feature is current |
 | GitHub CLI | posting a feedback issue for you |
 
 Plumb collects nothing and sends nothing.

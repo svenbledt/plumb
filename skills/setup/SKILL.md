@@ -20,6 +20,7 @@ Check quietly, then show the user one short table: what Plumb uses, whether it i
 | Chrome, Edge or Chromium | the doctor script below | Plumb looking at its own designs | Plumb asks the user to be its eyes |
 | A browser tool in the session | your tool list (Claude in Chrome, a built-in browser, Playwright) | checking hover, focus and other states | still images only |
 | The Claude artifacts connection | your tool list (an artifacts `guide` tool) | building the design as a Claude Design artifact | the design is a local HTML file |
+| A documentation or search tool | your tool list (a documentation lookup such as Context7, web search, a fetch tool) | checking that a recommended library or browser feature is current | suggestions from memory, marked as possibly dated |
 | Superpowers | your skill list (`superpowers:writing-plans`) | implementing an approved design with plans and reviews | Plumb's own shorter plan, build and check steps |
 | GitHub CLI, signed in | the doctor script below | posting a feedback issue for the user | Plumb gives a link to open by hand |
 
@@ -57,6 +58,8 @@ What each one takes:
   where; you cannot enable it for them.
 - **The artifacts connection**: likewise a connection in the user's Claude settings. Say that the design will be a
   local file until it is there.
+- **A documentation or search tool**: a connection or plugin the user adds in their own Claude settings (a
+  documentation lookup, or web search where their plan has it). Tell them where; you cannot enable it for them.
 - **Superpowers**: a Claude Code plugin. The user installs it with `/plugin install superpowers@claude-plugins-official`
   (adding that marketplace first if it is not listed), then starts a new session.
 - **GitHub CLI**: the package manager (`winget install GitHub.cli`, `brew install gh`), then `gh auth login`, which

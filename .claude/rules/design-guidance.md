@@ -28,6 +28,13 @@ What the design advice inside a skill must hold to. This is about the plugin's c
   to the average (found in the first trial, 2026-12-08: a card with an accent bar, stacked capital labels and a status
   dot). A skill makes each part answer what it is for, and takes its form from the subject, not from a kit. A habit
   is listed with what it costs the reader and what to do instead, never as a bare ban.
+- **Current practice, offered with judgement** (owner decision, 2026-12-08). A skill offers what the web can do now
+  (generative texture, scroll-driven depth, view transitions, motion, variable type) and components that fit the
+  project's stack, and guides the choice of a stack in a new project. Each is offered for what it does for this
+  direction, with its cost and a "none" beside it, never as a menu of effects.
+- **Dated knowledge is marked and checked.** `techniques.md` and `stack.md` carry a "Last reviewed" date and name
+  kinds of technique and platform features, not library versions or API details, which a skill looks up at the time
+  it recommends them. Both files are reviewed at least once a month (`releases.md`).
 - **Reasons, not fashion.** A pattern is discouraged because of what it does to the reader (hides hierarchy, lowers
   contrast, adds decoration with no meaning), not because it is common this year. Advice should still be right in
   three years.
