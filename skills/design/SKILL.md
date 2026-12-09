@@ -15,7 +15,8 @@ Nothing is built in the project's code until the user is happy with a design, an
 ## Before you start
 
 The first time this skill runs in a project, and whenever a step below cannot do its job because a program or a
-connection is missing, use the `plumb:setup` skill. It checks what is there and installs what is missing together
+connection is missing, use Plumb's setup skill: `plumb:setup` in Claude Code, `setup` in other agents, and
+`../setup/SKILL.md` from this folder if your session lists neither. It checks what is there and installs what is missing together
 with the user. Do not carry on silently without something, and do not hand the user an error to solve alone.
 
 Plumb runs in more than one coding agent, so this skill names what a step needs and not one product's tool for
