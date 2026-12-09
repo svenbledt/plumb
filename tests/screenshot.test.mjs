@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { browserArguments, browserCandidates, cropPngWidth, findBrowser, framePage, parseSize, targetUrl } from "../scripts/screenshot.mjs";
+import { browserArguments, browserCandidates, cropPngWidth, findBrowser, framePage, parseName, parseSize, targetUrl } from "../scripts/screenshot.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "screenshot.mjs");
 const run = (args, env = process.env) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env });
@@ -17,6 +17,13 @@ test("sizes parse only as two whole numbers within the limits", () => {
   for (const bad of ["1280", "1280x", "99x500", "9000x500", "12.5x300", "1280x1600; rm", "-100x200", ""]) {
     assert.equal(parseSize(bad), null, bad);
   }
+});
+
+test("an output name is a plain file name stem", () => {
+  assert.equal(parseName("servers-list"), "servers-list");
+  assert.equal(parseName("v2.dark_mode"), "v2.dark_mode");
+  for (const bad of ["", "../x", "a/b", "a\\b", "..", "a..b", ".hidden", "x".repeat(65), "a b"]) assert.equal(parseName(bad), null, bad);
+  assert.equal(run([script, tmpdir(), "--name", "../x"]).status, 1);
 });
 
 test("a target is a web address or an existing file", () => {
@@ -84,8 +91,9 @@ test("a real browser writes a PNG of the asked size", { skip: findBrowser() === 
   try {
     const page = join(dir, "page.html");
     writeFileSync(page, "<!doctype html><title>t</title><body style='margin:0;background:#1f44c7'><h1>Plumb</h1>");
-    const result = run([page, join(dir, "out"), "400x300"]);
+    const result = run([page, join(dir, "out"), "--name", "home", "400x300"]);
     assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout.trim(), /home-400x300\.png$/);
     const png = readFileSync(result.stdout.trim());
     assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
     assert.equal(png.readUInt32BE(16), 400, "width");

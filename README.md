@@ -41,6 +41,13 @@ Plumb has no house style. Two projects that use it should look like themselves, 
 
 You can also start it yourself with `/plumb:design`.
 
+## Reworking a product you already have
+
+Asked to make an existing interface "more professional" or "less sloppy", Plumb does not start from a blank page.
+It lists what your interface is known by and asks what you want to keep; what you keep is improved, never replaced.
+It shows counts and screenshots of the habits it found in your code and asks whether that is what you mean, and it
+tells you what it would remove before it builds anything.
+
 ## What is in it
 
 - **A skill**, `plumb:design`: the conversation, the design, the design file.
@@ -49,8 +56,9 @@ You can also start it yourself with `/plumb:design`.
 - **Two hooks.** At session start, a project with a `DESIGN.md` tells Claude to read it before touching any
   interface. After an edit to a stylesheet or component, a note names any colour the edit added that the design file
   does not hold, whether written as hex, `rgb()`, `hsl()` or a colour keyword. Both only advise; neither blocks anything.
-- **Three small tools** the skills run: contrast ratios, so text contrast is computed and not guessed; screenshots
-  through a browser already on your machine, so Plumb sees what it built; and a check of what is installed.
+- **Four small tools** the skills run: contrast ratios, so text contrast is computed and not guessed; screenshots
+  through a browser already on your machine, so Plumb sees what it built; your stylesheet's real token values; and
+  a check of what is installed.
 - **A setup skill**, `plumb:setup`: checks what Plumb can use on your machine and installs what is missing together
   with you, one item at a time and only when you say yes.
 

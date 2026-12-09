@@ -1,7 +1,7 @@
 {
   "name": "plumb",
   "description": "Design the interface before building it: a guided design conversation, a persistent design file and a visual check, so UI comes out deliberate instead of default.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": {
     "name": "Sven Bledt"
   },

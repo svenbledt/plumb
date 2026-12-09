@@ -2,6 +2,22 @@
 
 Releases follow semantic versioning; `.claude/rules/releases.md` says what counts as patch, minor and major.
 
+## 0.3.0 - 2026-12-09
+
+From the first real session, a rework of an existing product, where two rounds were lost to guidance that treated
+it as a new design.
+
+- Rework path (`skills/design/rework.md`): for an existing look the skill first lists what the interface is known
+  by and asks what to keep, shows counts and screenshots of the habits it found and asks whether that is what the
+  user means, says what it would remove before building, and starts with the densest screen.
+- The inventory pass no longer removes anything already in a product without asking, and never what the user kept.
+- `scripts/tokens.mjs` prints a stylesheet's custom properties, so designs use the project's real values.
+- The reviewer agent runs on a version the user has reacted to when the first draft is still a guess.
+- `scripts/screenshot.mjs` takes `--name`, so two pages at one size no longer overwrite each other, and gives a
+  framed narrow page longer to load.
+- `seeing.md` covers design-canvas artboards and checking the live artifact version before publishing; the skill
+  covers users who watch live; `implementing.md` covers comparing a built page behind a login.
+
 ## 0.2.0 - 2026-12-09
 
 - After building, the skill looks at the rendered design at desktop and phone width and fixes what it sees, then

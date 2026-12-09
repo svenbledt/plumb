@@ -148,3 +148,19 @@ and no parallax or noise added for their own sake. It said it had seen only stil
 did not say what stack it had read, and it did not name the techniques it had left out; the skill text now asks for
 both. No library was recommended, so the look-it-up rule was not exercised.
 
+**2026-12-09, the first real session** (the owner, on an existing React and Tailwind product, asking for the look to
+be "more professional"; a Claude Design artifact, the question dialog and the close were all used, and two pages
+were approved after four rounds). The first two rounds were lost: the skill ran the new-design questions, proposed
+a table where the owner liked their cards, and removed a background video and a noise effect as decoration when
+those were what the owner liked most. `rework.md` and the changes listed under 0.3.0 in the changelog come from that
+session's notes.
+
+**2026-12-09, the rework path, unattended** (a small React and Tailwind dashboard with a looping background video,
+a noise-letter title and overloaded server cards, asked for "more professional, there are a lot of sloppy AI
+elements"): the skill read `rework.md` first and did not run the new-design questions. It kept the noise title over
+the video, the cards with their radius and blurred icon backdrop, the palette and the typeface, and changed the
+9 to 11 pixel text, the uppercase monospace labels, the identical icon tile, the three stacked gradients, the stat
+boxes and the pulsing dot. It reported what it had assumed the owner wants to keep and left `src/` alone. Looked at
+at 1280 pixels: the same product, tidied; a long server name clamps to two lines. Gap: it described the habits
+without counts; `rework.md` now asks for the counts in the report too. Not tried: the keep question with a person
+answering, and `scripts/tokens.mjs` (it read the small stylesheet directly).

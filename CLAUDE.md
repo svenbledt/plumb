@@ -41,7 +41,7 @@ The repository root is both the plugin and its marketplace.
 .claude-plugin/plugin.json        the plugin manifest (name, version, description)
 .claude-plugin/marketplace.json   the marketplace manifest; lists this plugin with source "./"
 skills/design/SKILL.md            the design skill: the conversation, the design, the design file
-skills/design/*.md                its reference files (seeing, unchosen parts, techniques, stack, design file,
+skills/design/*.md                its reference files (rework, seeing, unchosen parts, techniques, stack, design file,
                                   implementing, reporting a fault)
 skills/<name>/SKILL.md            one folder per further skill, with its reference files beside it
 agents/design-critic.md           a reviewer the skill gives a draft to before the user sees it
@@ -51,6 +51,7 @@ skills/setup/SKILL.md             checks what Plumb uses and installs what is mi
 scripts/contrast.mjs              a contrast ratio tool the skill runs
 scripts/screenshot.mjs            screenshots of a design, so the skill can look at what it built
 scripts/doctor.mjs                reports which programs Plumb uses are present
+scripts/tokens.mjs                prints a stylesheet's custom properties, to build a design from real values
 tests/                            tests for the hooks and scripts
 commands/                         slash commands, when a skill needs an explicit entry point
 docs/                             designs and decisions, as dated pages (docs/YYYY-MM-DD-<topic>.md)
