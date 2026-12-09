@@ -148,3 +148,9 @@ and no parallax or noise added for their own sake. It said it had seen only stil
 did not say what stack it had read, and it did not name the techniques it had left out; the skill text now asks for
 both. No library was recommended, so the look-it-up rule was not exercised.
 
+**2026-12-09, the first real session** (the owner, on an existing React and Tailwind product, asking for the look to
+be "more professional"; a Claude Design artifact, the question dialog and the close were all used, and two pages
+were approved after four rounds). The first two rounds were lost: the skill ran the new-design questions, proposed
+a table where the owner liked their cards, and removed a background video and a noise effect as decoration when
+those were what the owner liked most. `rework.md` and the changes listed under 0.3.0 in the changelog come from that
+session's notes. Not yet tried again after the change.
