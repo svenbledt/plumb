@@ -17,19 +17,29 @@ const css = `/* --not: a token; */
 @media (prefers-color-scheme: dark) { .dark, [data-theme="dark"] { --ink: #eee } }
 --loose: 1;`;
 
-test("custom properties are found with their block, values kept as written", () => {
+test("custom properties are found with every block that holds them, values kept as written", () => {
   const found = customProperties(css);
-  assert.deepEqual(found.map((p) => `${p.block}|${p.name}|${p.value}`), [
+  assert.deepEqual(found.map((p) => `${p.blocks.join(" > ")}|${p.name}|${p.value}`), [
     ":root|--ink|#111",
     ":root|--border-subtle|rgb(255 255 255 / 0.08)",
     '@theme|--font-display|"Bricolage Grotesque", sans-serif',
-    '.dark, [data-theme="dark"]|--ink|#eee',
+    '@media (prefers-color-scheme: dark) > .dark, [data-theme="dark"]|--ink|#eee',
   ]);
 });
 
-test("the report is CSS that can be pasted, one block per group", () => {
-  assert.equal(report(customProperties(":root{--a:1;--b:2}.x{--a:3}")), ":root {\n  --a: 1;\n  --b: 2;\n}\n.x {\n  --a: 3;\n}");
+test("a value set under a condition is printed under that condition", () => {
+  const text = report(customProperties(":root{--ink:#111}@media (prefers-color-scheme:dark){:root{--ink:#eee;--a:1}}"));
+  assert.equal(text, ":root {\n  --ink: #111;\n}\n@media (prefers-color-scheme:dark) {\n  :root {\n    --ink: #eee;\n    --a: 1;\n  }\n}");
   assert.equal(report([]), "");
+});
+
+test("semicolons and braces inside strings, urls and comments do not end a value", () => {
+  const found = customProperties(`:root{--icon:url("data:image/svg+xml;base64,PHN2Zy8+");--q:"a;}b\\"c";/* } --no: 1; */--u:url(data:x;y)}`);
+  assert.deepEqual(found.map((p) => `${p.name}=${p.value}`), [
+    '--icon=url("data:image/svg+xml;base64,PHN2Zy8+")',
+    '--q="a;}b\\"c"',
+    "--u=url(data:x;y)",
+  ]);
 });
 
 test("the command prints the properties, and refuses no file or an unreadable one", () => {
