@@ -12,20 +12,25 @@ installed on their machine without their yes.
 
 ## 1. Find out what is there
 
+Plumb runs in several coding agents (Claude Code, Codex, Antigravity). Work out which one this session
+is from your own tools and instructions, leave out rows that do not exist there, and give install steps for that
+agent only.
+
 Check quietly, then show the user one short table: what Plumb uses, whether it is present, and what it is for.
 
 | What | How to check | What it is for | Without it |
 | --- | --- | --- | --- |
-| Node 20 or newer | `node --version` | the two hooks, the contrast tool, the screenshot tool | no design reminder at session start, no colour notes, contrast and screenshots by other means |
+| Node 20 or newer | `node --version` | the contrast, screenshot and token tools, and in Claude Code the two hooks | contrast and screenshots by other means; in Claude Code, no design reminder at session start and no colour notes |
 | Chrome, Edge or Chromium | the doctor script below | Plumb looking at its own designs | Plumb asks the user to be its eyes |
-| A browser tool in the session | your tool list (Claude in Chrome, a built-in browser, Playwright) | checking hover, focus and other states | still images only |
-| The Claude artifacts connection | your tool list (an artifacts `guide` tool) | building the design as a Claude Design artifact | the design is a local HTML file |
+| A browser tool in the session | your tool list (a browser extension or built-in browser, Playwright) | checking hover, focus and other states | still images only |
+| The Claude artifacts connection (Claude only) | your tool list (an artifacts `guide` tool) | building the design as a Claude Design artifact | the design is a local HTML file, as it always is in other agents |
 | A documentation or search tool | your tool list (a documentation lookup such as Context7, web search, a fetch tool) | checking that a recommended library or browser feature is current | suggestions from memory, marked as possibly dated |
-| Superpowers | your skill list (`superpowers:writing-plans`) | implementing an approved design with plans and reviews | Plumb's own shorter plan, build and check steps |
+| Superpowers | your skill list (a `writing-plans` skill) | implementing an approved design with plans and reviews | Plumb's own shorter plan, build and check steps |
 | GitHub CLI, signed in | the doctor script below | posting a feedback issue for the user | Plumb gives a link to open by hand |
 
 With Node present, one command covers the programs:
-`node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs"`. Without Node, check the others yourself with the commands the
+`node "<scripts>/doctor.mjs"`, where `<scripts>` is the plugin's `scripts` folder, `../../scripts` from the folder this file
+is in. Without Node, check the others yourself with the commands the
 platform has.
 
 If everything the user's task needs is present, say so in one line and stop. Do not walk someone through setup they
@@ -50,18 +55,20 @@ Take the missing items one at a time, the one that matters most for what the use
 What each one takes:
 
 - **Node**: the system's package manager (`winget install OpenJS.NodeJS.LTS`, `brew install node`, the
-  distribution's own package, or the installer from nodejs.org). A new terminal, and a restart of Claude Code, may
+  distribution's own package, or the installer from nodejs.org). A new terminal, and a restart of the agent, may
   be needed before `node` is found; say so.
 - **A browser**: almost every machine has one of the three. If the doctor finds none but the user has one in an
   unusual place, set `PLUMB_BROWSER` to its path. Otherwise the package manager installs Chromium or Chrome.
-- **A browser tool**: this is a Claude extension or connection the user enables in their own settings. Tell them
+- **A browser tool**: this is an extension or connection the user enables in their agent's own settings. Tell them
   where; you cannot enable it for them.
-- **The artifacts connection**: likewise a connection in the user's Claude settings. Say that the design will be a
-  local file until it is there.
-- **A documentation or search tool**: a connection or plugin the user adds in their own Claude settings (a
+- **The artifacts connection**: in Claude, likewise a connection in the user's settings; say that the design will
+  be a local file until it is there. In another agent there is nothing to install: do not list it as missing.
+- **A documentation or search tool**: a connection or plugin the user adds in their agent's own settings (a
   documentation lookup, or web search where their plan has it). Tell them where; you cannot enable it for them.
-- **Superpowers**: a Claude Code plugin. The user installs it with `/plugin install superpowers@claude-plugins-official`
-  (adding that marketplace first if it is not listed), then starts a new session.
+- **Superpowers**: a plugin with its own install step per agent. In Claude Code the user runs
+  `/plugin install superpowers@claude-plugins-official` (adding that marketplace first if it is not listed); in
+  Antigravity, `agy plugin install https://github.com/obra/superpowers`; in Codex, they find it under `/plugins`. Then
+  they start a new session.
 - **GitHub CLI**: the package manager (`winget install GitHub.cli`, `brew install gh`), then `gh auth login`, which
   the user completes in their browser.
 

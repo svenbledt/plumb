@@ -58,7 +58,7 @@ before you call the language settled. Say this as the plan; do not leave it to c
 ## 5. Build from the project's real values
 
 Take colours, spacing, radii and type from the project's token file, not from memory of it:
-`node "${CLAUDE_PLUGIN_ROOT}/scripts/tokens.mjs" <css file> [...]` prints its custom properties. Put them into the
+`node "<scripts>/tokens.mjs" <css file> [...]` (`<scripts>` as `SKILL.md` gives it) prints its custom properties. Put them into the
 design unchanged, add any new ones below a marked line, and list the additions for the user. `DESIGN.md` then
 records real values only.
 

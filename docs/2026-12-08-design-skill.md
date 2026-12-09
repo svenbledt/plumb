@@ -84,7 +84,7 @@ On the owner's request, after the first pull request:
 
 Added the same day, on the owner's request that the plugin use more than skills:
 
-- **A reviewer agent** (`agents/design-critic.md`), given each draft once before the user sees it. It has not sat
+- **A reviewer agent** (`claude-code/agents/design-critic.md`), given each draft once before the user sees it. It has not sat
   through the conversation, so it is not anchored on the choices made there.
 - **A session start hook**: a project with `DESIGN.md` starts every session with a note to read it. This is the
   design memory working when no skill is loaded.
@@ -169,3 +169,35 @@ answering, and `scripts/tokens.mjs` (it read the small stylesheet directly).
 whose headline is the shop's status by the clock, with the day's bake in oven order), set beside the unchanged page
 built without the plugin, with the pottery and record shop pages from the trials above as a second row. The picture
 is a screenshot of a layout page built for it; the pages themselves are unedited and in `examples/`.
+
+**2026-12-09, more than one agent.** Plumb ships to Claude Code, Codex and Antigravity from this one
+folder, with a manifest for each and one shared copy of the skills. Considered and left out: a generated copy of
+the skills per agent (three texts to keep in step), and wiring the hooks to every agent at once (Codex
+was not installed to run them on, and a hook runs in every session of every user). So the hooks stay Claude
+Code only, in `hooks/claude-code.json`; Antigravity gets `rules/design-memory.md` in their place;
+Codex gets neither. The skills find the scripts as `../../scripts` from their own folder, and name the question
+dialog and the reviewer by what they do.
+
+- **Tried in Antigravity** (`agy` 1.5.24, the working copy installed with `agy plugin install`, headless, the
+  bakery request with the user unable to answer): the skill loaded, ran `doctor.mjs`, `contrast.mjs` and
+  `screenshot.mjs` from the installed folder, read its screenshots, fixed a wrapped line and a clipped form, and
+  held the reviewer back for a first guess as the skill says; it named `ask_question` as the dialog and
+  `design-critic` as an agent it could start. The page was looked at at 1280 wide: a bake sheet in blue on paper,
+  nothing cut off. In a second folder holding a `DESIGN.md`, a plain request to restyle a button read the file
+  first, named the rule as the reason, and used the file's accent colour.
+- **Tried in Claude Code** (headless, same request, working copy loaded): the scripts were found without
+  `${CLAUDE_PLUGIN_ROOT}`, `plumb:design-critic` ran and its findings were fixed, and the page was looked at at
+  1280 wide. A fresh session in the folder with `DESIGN.md` quoted the session start note, so the moved hooks file
+  loads. The run also showed that `screenshot.mjs` refuses a `file://` address with a query string; not changed
+  here.
+- **Not yet tried**: anything in Codex (not installed), whose manifest follows its documentation only, and the
+  reviewer and the question dialog actually being used in Antigravity.
+- **Gemini CLI** was built first and then dropped by the owner the same day: its documentation says Antigravity
+  replaced it on 2026-06-18.
+- **2026-12-10, the reviewer in Antigravity.** The review of this change said Antigravity does not know the
+  reviewer's tool names. Run there, the `design-critic` agent failed before its first turn: `tool "Read" not found
+  in registry`. The file moved to `claude-code/agents/`, where only the Claude manifest loads it as an agent, and
+  the skill now gives its text to a read-only subagent elsewhere. Run again in Antigravity on the bakery page and
+  its screenshot: the skill read the file, started the built-in `research` type with it, and got located findings
+  back (the primary button pulling towards tomorrow, items that differ between the timetable and the bake list,
+  unused spacing values); that subagent had no tool that writes or edits files.

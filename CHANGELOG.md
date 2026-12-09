@@ -2,6 +2,21 @@
 
 Releases follow semantic versioning; `.claude/rules/releases.md` says what counts as patch, minor and major.
 
+## 0.4.0 - 2026-12-09
+
+Plumb installs in Codex and Antigravity as well as Claude Code. Codex is untried so far.
+
+- A manifest for each: `.codex-plugin/plugin.json` with `.agents/plugins/marketplace.json`, and
+  `.antigravity-plugin/plugin.json`. All carry one version.
+- The skills no longer depend on Claude Code: they find the scripts from their own folder, name the question
+  dialog and the reviewer by what they do, and build the design as a local HTML file wherever Claude's artifacts
+  tools are absent. `plumb:setup` gives install steps for the agent it runs in.
+- `rules/design-memory.md` tells Antigravity to read `DESIGN.md` before interface work. The two
+  hooks stay Claude Code only; Codex has neither the hooks nor the rule.
+- The hooks configuration moved to `hooks/claude-code.json`, so no other agent reads it as its own format.
+- The reviewer moved to `claude-code/agents/design-critic.md`. It is an agent in Claude Code only; elsewhere the
+  skill gives its text to a read-only subagent, because Antigravity refuses an agent that names Claude's tools.
+
 ## 0.3.0 - 2026-12-09
 
 From the first real session, a rework of an existing product, where two rounds were lost to guidance that treated

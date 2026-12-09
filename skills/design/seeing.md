@@ -27,7 +27,7 @@ live version; if it is not the one you published last, tell the user and ask bef
    open the local file or the artifact link in it, set the window to the width you want, and take a screenshot. This
    is the only way that also lets you hover, focus and click, so prefer it when the design has states worth checking.
 2. **The screenshot script.** With Node and Chrome, Edge or Chromium installed:
-   `node "${CLAUDE_PLUGIN_ROOT}/scripts/screenshot.mjs" <file or URL> <output folder> [--name <stem>] [<width>x<height> ...]`.
+   `node "<scripts>/screenshot.mjs" <file or URL> <output folder> [--name <stem>] [<width>x<height> ...]`.
    It writes one PNG per size, named `<stem>-<width>x<height>.png` (`screen` without `--name`; give each page its
    own name, or two pages at one size overwrite each other), and prints their paths; with no sizes it takes 1280x1600 and 390x1600. Read each
    image. A width under 500 is shown in a frame of that width and cut to it, because a headless browser window is

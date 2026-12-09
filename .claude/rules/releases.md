@@ -2,9 +2,18 @@
 
 - `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` stay valid: run `claude plugin validate .` after
   any change to them or to the folder layout.
+- Plumb ships to three coding agents from this one folder, each through its own manifest: Claude Code
+  (`.claude-plugin/`), Codex (`.codex-plugin/plugin.json`, listed by `.agents/plugins/marketplace.json`),
+  and Antigravity (`.antigravity-plugin/plugin.json`; check it with `agy plugin validate .`). Gemini CLI is not a
+  target (owner decision, 2026-12-09): its documentation says Antigravity replaced it. The skills are one shared copy: nothing in `skills/` names a tool, path
+  or variable that only one agent has without saying what the others do.
+- The reviewer lives in `claude-code/agents/`, not in `agents/`: an agent file names its tools, tool names differ
+  per coding agent, and Antigravity refuses to start an agent whose tools it does not know. Only the Claude manifest
+  points at it; elsewhere the skill hands its text to a read-only subagent. No `agents/` folder exists at the root.
 - The plugin's name and the marketplace's name are both `plumb`. Users install it as `plumb@plumb`, so renaming either
   breaks every install.
-- The version lives in `plugin.json` only, as semantic versioning. Installed copies update only when it changes, so
+- The version is semantic versioning and is the same in all three manifests; `tests/manifests.test.mjs` fails when
+  they differ. Installed copies update only when it changes, so
   every release bumps it:
   - patch: wording fixes that do not change what a skill does
   - minor: a new skill or command, or a skill that does more
@@ -19,7 +28,7 @@
 - Hooks and scripts are plain Node modules (`.mjs`) using only Node's built-in modules, so nothing is installed.
   They need Node 20 or newer on the user's machine; the skills work without it.
 - Every pull request that changes what the plugin ships (skills, agents, hooks, scripts, manifests) raises the
-  version in `plugin.json` and adds its changelog line: an installed plugin is updated only when the version
+  version in every manifest and adds its changelog line: an installed plugin is updated only when the version
   changes.
 - `skills/design/techniques.md` and `skills/design/stack.md` are reviewed at least once a month: every kind and
   platform feature they name is looked up again (current browser support, current recommended usage, anything new

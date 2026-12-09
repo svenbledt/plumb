@@ -15,8 +15,14 @@ Nothing is built in the project's code until the user is happy with a design, an
 ## Before you start
 
 The first time this skill runs in a project, and whenever a step below cannot do its job because a program or a
-connection is missing, use the `plumb:setup` skill. It checks what is there and installs what is missing together
+connection is missing, use Plumb's setup skill: `plumb:setup` in Claude Code, `setup` in other agents, and
+`../setup/SKILL.md` from this folder if your session lists neither. It checks what is there and installs what is missing together
 with the user. Do not carry on silently without something, and do not hand the user an error to solve alone.
+
+Plumb runs in more than one coding agent, so this skill names what a step needs and not one product's tool for
+it: use whatever your session calls it. Its small tools are Node scripts in the plugin's `scripts` folder, which is
+`../../scripts` from the folder this file is in. Commands below write that folder as `<scripts>`; put its full path
+there.
 
 ## 1. Look first
 
@@ -65,8 +71,8 @@ page, and a direction you choose yourself is not that page, unless the user asks
 what is particular about this product: what it does differently, how its trade really presents itself, what its
 users already know and use.
 
-Put each decision to the user through the question dialog (`AskUserQuestion`) when it is available, otherwise in
-plain text:
+Put each decision to the user through the question dialog when your session has one (a tool that puts options to
+the user, such as `AskUserQuestion` or `ask_question`), otherwise in plain text:
 
 - Two to four options that differ in kind, not in shade. Three variations of one idea are one option.
 - Each option says what the user would see and what it costs.
@@ -93,21 +99,21 @@ it, and let them react to something real.
 
 ## 4. Build the design
 
-Build it as a design artifact. Call the artifacts tools' `guide` with intent `design` and follow what it returns; it
-names the template to start from, which differs per account. If no artifacts tools are available, say so in one line
-and build the same design as a single self-contained HTML file in the project (`design/<screen>.html`) for the user to
-open in a browser.
+Where the session has Claude's artifacts tools, build it as a design artifact: call their `guide` with intent
+`design` and follow what it returns; it names the template to start from, which differs per account. Everywhere
+else, build the same design as a single self-contained HTML file in the project (`design/<screen>.html`) and tell the
+user in one line where it is, so they can open it in a browser.
 
 - Use realistic content: plausible names, numbers and copy, including an awkward case or two (the long name, the
   empty list, the error). A design judged with placeholder text is judged wrong.
 - Declare the decided values once, as custom properties, and use only those. They become the design file. When
   the project has a token or theme file, take its values from the file and not from memory:
-  `node "${CLAUDE_PLUGIN_ROOT}/scripts/tokens.mjs" <css file>` prints them. Use them unchanged, put new ones below a
+  `node "<scripts>/tokens.mjs" <css file>` prints them. Use them unchanged, put new ones below a
   marked line, and tell the user which you added.
 - Show what matters for this screen: the states it has and how it holds up on a small screen.
 - Contrast, visible focus, keyboard use and reduced motion are part of the design, not a later pass. Compute the
   contrast of every text colour on its background; do not estimate it. With Node available:
-  `node "${CLAUDE_PLUGIN_ROOT}/scripts/contrast.mjs" <text> <background> [<text> <background> ...]`.
+  `node "<scripts>/contrast.mjs" <text> <background> [<text> <background> ...]`.
 
 The decisions above settle the large things. The small ones (how a block of information is held, labelled and
 separated) are where a design slides back to the average without anyone noticing, so they get their own pass:
@@ -135,7 +141,10 @@ in almost every session.
    layout hold. Judge the picture, not your memory of the code.
 3. Fix what is off, render again, and look again. Repeat until a look finds nothing you would change, or after three
    rounds, whichever comes first; then stop polishing and let the user see it.
-4. Whenever a subagent tool is available, give the design to the `plumb:design-critic` agent once, with the
+4. Whenever a subagent tool is available, give the design to the design critic once. In Claude Code that is the
+   `plumb:design-critic` agent. Elsewhere, start a subagent that can read but not edit (in Antigravity, the
+   built-in `research` type) and give it, as its instructions, the text of
+   `../../claude-code/agents/design-critic.md` below its front matter. Hand it the
    purpose, the decisions and the paths of the design and its screenshots. It has not sat through the conversation,
    so it sees what you no longer can. Choose the moment: when you built from decisions the user made, run it on
    this draft. When the direction is still a guess (the user skipped the questions, or this is a first proposal in

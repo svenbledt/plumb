@@ -22,5 +22,9 @@ paths:
   came from the command line first, and sets a time limit.
 - Logic lives in exported functions with the entry point at the bottom, so tests import the functions and also run
   the file as a process. Every hook and script has tests in `tests/`, run with `node --test "tests/*.test.mjs"`.
-- `hooks/hooks.json` refers to files through `${CLAUDE_PLUGIN_ROOT}`, never a relative or absolute path.
+- The hooks run in Claude Code only. Their configuration is `hooks/claude-code.json`, which the Claude manifest
+  points to and which refers to files through `${CLAUDE_PLUGIN_ROOT}`, never a relative or absolute path. No file
+  is named `hooks/hooks.json` or `hooks.json`: Codex and Antigravity read those names as their own.
+- In the agents without the hooks, `rules/design-memory.md` stands in for the session start note. A hook is wired
+  to another agent only after it has been run there.
 - Comments say why, in at most two lines.

@@ -1,0 +1,39 @@
+{
+  "name": "plumb",
+  "version": "0.4.0",
+  "description": "Design the interface before building it: a guided design conversation, a persistent design file and a visual check, so UI comes out deliberate instead of default.",
+  "author": {
+    "name": "Sven Bledt"
+  },
+  "homepage": "https://github.com/svenbledt/plumb",
+  "repository": "https://github.com/svenbledt/plumb",
+  "license": "MIT",
+  "keywords": [
+    "design",
+    "ui",
+    "ux",
+    "web-design",
+    "frontend",
+    "design-system",
+    "skills"
+  ],
+  "skills": "./skills/",
+  "hooks": {},
+  "interface": {
+    "displayName": "Plumb",
+    "shortDescription": "Design the UI before building",
+    "longDescription": "Plumb runs a design conversation before any interface is written: what the screen is for, who uses it, one chosen direction and a real reference. It builds the design for you to react to, looks at the rendered result and fixes what it sees, and records the decisions in DESIGN.md so later sessions follow them.",
+    "developerName": "Sven Bledt",
+    "category": "Design",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Design a landing page for this project.",
+      "This screen looks generic. Redesign it with me."
+    ],
+    "websiteURL": "https://github.com/svenbledt/plumb"
+  }
+}

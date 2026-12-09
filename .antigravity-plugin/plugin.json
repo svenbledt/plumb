@@ -1,0 +1,26 @@
+{
+  "name": "plumb",
+  "displayName": "Plumb",
+  "version": "0.4.0",
+  "description": "Design the interface before building it: a guided design conversation, a persistent design file and a visual check, so UI comes out deliberate instead of default.",
+  "suggestedPrompts": [
+    "Design a landing page for this project",
+    "This screen looks generic. Redesign it with me"
+  ],
+  "category": "Design",
+  "keywords": [
+    "design",
+    "ui",
+    "ux",
+    "web-design",
+    "frontend",
+    "design-system",
+    "skills"
+  ],
+  "author": {
+    "name": "Sven Bledt"
+  },
+  "homepage": "https://github.com/svenbledt/plumb",
+  "repository": "https://github.com/svenbledt/plumb",
+  "license": "MIT"
+}
