@@ -9,7 +9,7 @@ the design and `DESIGN.md` before going on.
 
 ## With Superpowers installed
 
-If the `superpowers:writing-plans` skill is available, use it: tell the user in one line that the build will go
+If Superpowers' `writing-plans` skill is available (`superpowers:writing-plans` in Claude Code), use it: tell the user in one line that the build will go
 through Superpowers, then invoke it with the approved design and `DESIGN.md` as the specification. Its plan, its
 execution skills and its review steps take over from here. The requirements below still apply; put them in the plan.
 

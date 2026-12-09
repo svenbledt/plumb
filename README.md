@@ -1,6 +1,6 @@
 # Plumb
 
-A Claude Code plugin that designs the interface before building it.
+A plugin for Claude Code, Codex and Antigravity that designs the interface before building it.
 
 Ask a coding agent for a dashboard and you get the average dashboard. Plumb makes the design a decision instead of a
 default: it talks the screen through with you first, settles on one direction tied to a real reference, writes the
@@ -79,9 +79,11 @@ tells you what it would remove before it builds anything.
 - **A skill**, `plumb:design`: the conversation, the design, the design file.
 - **A reviewer agent**, `plumb:design-critic`: reads a draft with fresh eyes before you see it and reports where it
   fails the person it is for.
-- **Two hooks.** At session start, a project with a `DESIGN.md` tells Claude to read it before touching any
+- **Two hooks**, in Claude Code. At session start, a project with a `DESIGN.md` tells Claude to read it before touching any
   interface. After an edit to a stylesheet or component, a note names any colour the edit added that the design file
   does not hold, whether written as hex, `rgb()`, `hsl()` or a colour keyword. Both only advise; neither blocks anything.
+  In Antigravity a short rule does the first job: it tells the agent to read `DESIGN.md` before
+  interface work.
 - **Four small tools** the skills run: contrast ratios, so text contrast is computed and not guessed; screenshots
   through a browser already on your machine, so Plumb sees what it built; your stylesheet's real token values; and
   a check of what is installed.
@@ -97,20 +99,48 @@ you through adding it.
 | --- | --- |
 | Node 20 or newer | the hooks and the tools |
 | Chrome, Edge or Chromium | Plumb looking at its own designs |
-| A browser tool in Claude | checking hover, focus and other states |
-| The Claude artifacts connection | designs as Claude Design artifacts instead of local files |
+| A browser tool in your agent | checking hover, focus and other states |
+| The Claude artifacts connection (Claude only) | designs as Claude Design artifacts instead of local files |
 | Superpowers | implementing a finished design |
-| A documentation or search tool in Claude | checking that a recommended library or feature is current |
+| A documentation or search tool in your agent | checking that a recommended library or feature is current |
 | GitHub CLI | posting a feedback issue for you |
 
 Plumb collects nothing and sends nothing.
 
 ## Install
 
+Plumb is one repository with a manifest for each agent. Install it in each agent you use.
+
+**Claude Code**
+
 ```
 /plugin marketplace add svenbledt/plumb
 /plugin install plumb@plumb
 ```
+
+**Antigravity**
+
+```
+agy plugin install https://github.com/svenbledt/plumb
+```
+
+**Codex**
+
+```
+codex plugin marketplace add svenbledt/plumb
+```
+
+then install Plumb from `/plugins`.
+
+The design conversation, the design, the visual check and `DESIGN.md` are the same everywhere. What differs:
+
+| | Claude Code | Antigravity | Codex |
+| --- | --- | --- | --- |
+| The design is built as | a Claude Design artifact, or a local HTML file | a local HTML file | a local HTML file |
+| `DESIGN.md` is brought up when a session starts | by a hook | by a rule | no; the skill reads it when it runs |
+| A note when an edit adds a colour the design file lacks | yes | no | no |
+| The reviewer | its own agent | its own agent | a general subagent given the reviewer's brief |
+| Tried | yes | yes | not yet; tell us how it goes |
 
 ## Feedback
 
@@ -120,7 +150,8 @@ If Plumb steered a design somewhere you did not want, that is a fault in Plumb w
 ## Develop
 
 ```
-claude plugin validate .      check the manifests
+claude plugin validate .      check the Claude manifests
+agy plugin validate .         check the Antigravity manifest
 node --test "tests/*.test.mjs"   test the hooks and the contrast tool
 claude --plugin-dir .         run a session with the working copy loaded
 ```
