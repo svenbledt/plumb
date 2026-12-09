@@ -10,6 +10,9 @@ disliked only how it was carried out.
 So a rework starts from what is there, in this order, and skips the direction, reference and typeface decisions
 unless the user says the look itself should change.
 
+The purpose still has to be known. If the request and the project do not tell you who uses the screen and what
+they do there, ask that first, as the main skill's purpose step does, and skip only what is already answered.
+
 ## 1. Find what the interface is known by
 
 Read the code and the running screens, and list the five to eight most distinctive things the current interface
@@ -40,6 +43,9 @@ A word like "sloppy", "unprofessional" or "AI-looking" cannot be settled by aski
 - Show the counts and the pictures and ask "is this what you mean?", as a list they can tick. Add anything they
   name.
 
+When you have to choose for the user, because they said to or cannot answer, the same evidence goes into your
+report: the counts, what you took them to mean, and what you assumed they want to keep.
+
 What they tick is the work. Say before you build what you will change and, above all, what you would remove, in
 one question, so nothing they wanted disappears in a version they then have to reject.
 
@@ -56,8 +62,10 @@ Take colours, spacing, radii and type from the project's token file, not from me
 design unchanged, add any new ones below a marked line, and list the additions for the user. `DESIGN.md` then
 records real values only.
 
-Then continue with the main skill from building: the look, the review and the asking are the same. The inventory
-pass in the main skill applies only to what the user did not keep.
+Then continue with the main skill from building: the look, the review and the asking are the same. The work is
+what was agreed in part 3 and nothing else. The main skill's inventory pass applies to the parts you build new; an
+existing element the user neither kept nor ticked is left as it is, and if you think it should change, say so and
+ask.
 
 ## 6. Existing words
 

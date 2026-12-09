@@ -27,8 +27,9 @@ existing components, the framework in use. Never ask what the project already an
 - No `DESIGN.md`, but a consistent look in the code: that look is the starting point. Say what you found, and extend
   it unless the user wants a change.
 - A look exists, with or without a `DESIGN.md`, and the user wants it improved ("more professional", "cleaner",
-  "less sloppy", "it looks machine-made"): this is a rework. Read `rework.md` and follow it in place of steps 2 and
-  3. It starts by asking what the user wants to keep, and what they keep is not up for redesign.
+  "less sloppy", "it looks machine-made"): this is a rework. Read `rework.md` and follow it in place of step 3, and
+  ask in step 2 only what the request and the project leave unknown about who uses the screen and for what. It
+  starts by asking what the user wants to keep, and what they keep is not up for redesign.
 - Nothing yet: the look is fully open. What the project is built with is open only when there is no project yet;
   an existing stack stays as it is.
 
@@ -139,7 +140,8 @@ in almost every session.
    so it sees what you no longer can. Choose the moment: when you built from decisions the user made, run it on
    this draft. When the direction is still a guess (the user skipped the questions, or this is a first proposal in
    a rework), run it later, on the first version the user has reacted to and kept, so it is not spent on a draft
-   that gets thrown away. Fix what it finds that matters, then render and look once more, so the version the user
+   that gets thrown away. If the user is happy with that first guess straight away, run it before the close, tell
+   them what it found, and change the accepted design only where they say yes. Fix what it finds that matters, then render and look once more, so the version the user
    gets is one you have seen.
 
 Then give the user the link or the file path, and tell them in a few lines what you looked at, what you changed

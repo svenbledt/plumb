@@ -31,8 +31,9 @@ Follow the same shape yourself:
 
 - **Compare by looking.** When the screen runs, render the built page and compare it with the approved design:
   spacing, type, colour, states, the small-screen layout. Fix what drifted. When the page sits behind a login or
-  needs live data, do not skip the comparison: serve the project's build locally against a small stand-in for its
-  API that returns the design's sample data, and take the pictures there. Say that this is what you compared. If you have no way to see the rendered screen, say so
+  needs live data, do not skip the comparison. Use whichever of these the project allows, and say which you used: a
+  browser tool in a session the user has signed in to, a local test account or test session, or the project's
+  build served locally against a small stand-in for its API that returns the design's sample data. If you have no way to see the rendered screen, say so
   and give the user a short list of what to compare; never report that it matches without having looked.
 - **Real content.** Build against the project's real data shapes, including the empty, long and failing cases.
 - **The functional floor.** Keyboard access, visible focus, text contrast, text scaling and reduced motion are
