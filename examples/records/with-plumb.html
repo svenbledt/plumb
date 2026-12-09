@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spindle Records: second-hand records, new stock every week</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* colour roles */
+  --paper: #E7E8E1;        /* shop floor: painted concrete */
+  --ink: #14151A;
+  --muted: #4E5148;
+  --card: #FBFBF7;         /* divider card */
+  --sticker: #F3EE1C;      /* price sticker; prices only */
+  --pen: #2230B8;          /* biro blue: links and anything you can act on */
+  --rule: #B9BBB0;
+  --focus: #2230B8;
+
+  /* type */
+  --display: "Bricolage Grotesque", "Arial Narrow", Arial, sans-serif;
+  --text: "Literata", Georgia, serif;
+  --step-0: 1rem;
+  --step-1: 1.1875rem;
+  --step-2: 1.5rem;
+  --step-3: clamp(1.75rem, 1.2rem + 2vw, 2.5rem);
+  --step-4: clamp(2.4rem, 1.2rem + 4vw, 4.25rem);
+
+  /* space */
+  --s1: 0.5rem; --s2: 1rem; --s3: 1.5rem; --s4: 2.5rem; --s5: 4rem; --s6: 7rem;
+  --page: 74rem;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+
+  /* motion */
+  --flip: 380ms cubic-bezier(.3,.7,.2,1);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--text); font-size: var(--step-0); line-height: 1.55;
+}
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: var(--pen); text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.wrap { max-width: var(--page); margin: 0 auto; padding-inline: var(--gutter); }
+.display { font-family: var(--display); font-variation-settings: "wdth" 78; font-weight: 700; line-height: 0.95; letter-spacing: -0.015em; }
+
+/* ---------- top line ---------- */
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s4); padding-block: var(--s3); }
+.mark { font-family: var(--display); font-weight: 800; font-size: var(--step-2); font-variation-settings: "wdth" 78; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+.top nav { display: flex; gap: var(--s3); margin-left: auto; font-family: var(--display); font-weight: 500; }
+.top .open { font-family: var(--display); font-weight: 500; color: var(--muted); }
+
+/* ---------- this week ---------- */
+.week { padding-block: var(--s2) var(--s6); }
+.week h1 { font-size: var(--step-4); }
+.week h1 .gone { color: var(--muted); }
+.week .lede { font-size: var(--step-1); max-width: 30em; margin-top: var(--s2); }
+.head { grid-area: head; padding-top: 5.75rem; }
+.bin { grid-area: bin; }
+.held { grid-area: held; }
+
+.dig { display: grid; grid-template-columns: minmax(0, 30rem) minmax(0, 1fr); gap: var(--s3) var(--s5); align-items: start; grid-template-areas: "bin head" "bin held"; grid-template-rows: auto 1fr; }
+
+/* the bin */
+.crate { position: relative; padding-top: 5.75rem; padding-bottom: 1.1rem; }
+.stage {
+  position: relative; aspect-ratio: 1 / 1;
+  perspective: 1400px; touch-action: pan-y; user-select: none; cursor: pointer;
+}
+.sleeve {
+  position: absolute; inset: 0;
+  transform-origin: 50% 0;
+  transform: translateY(calc(var(--d) * -15px)) scale(calc(1 - var(--d) * 0.028));
+  transition: transform var(--flip), opacity var(--flip), filter var(--flip);
+  filter: brightness(calc(1 - var(--d) * 0.07));
+  z-index: calc(50 - var(--d));
+}
+.sleeve.is-far { opacity: 0; pointer-events: none; }
+.sleeve.is-gone {
+  transform: translateY(22%) rotateX(-58deg) scale(1.05);
+  opacity: 0; pointer-events: none; z-index: 60;
+}
+.tab {
+  position: absolute; bottom: 100%; left: var(--tab-x, 8%);
+  background: var(--card); color: var(--ink);
+  font-family: var(--display); font-weight: 700; font-variation-settings: "wdth" 78;
+  font-size: 0.9375rem; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 0.3rem 0.8rem 0.15rem; border-radius: 3px 3px 0 0;
+  box-shadow: 0 -1px 0 rgba(20,21,26,.25) inset, 0 0 0 1px rgba(20,21,26,.18);
+  white-space: nowrap;
+}
+.lip {
+  position: absolute; left: -3%; right: -3%; bottom: 0; height: 3.4rem; z-index: 55;
+  background: var(--ink); color: var(--paper); border-radius: 2px;
+  display: flex; align-items: center; justify-content: space-between; padding-inline: 1.1rem;
+  font-family: var(--display); font-weight: 700; font-variation-settings: "wdth" 78; letter-spacing: 0.06em; text-transform: uppercase;
+  pointer-events: none;
+}
+.lip span:last-child { font-weight: 500; letter-spacing: 0.02em; text-transform: none; }
+
+/* sleeves (stand-ins for the shop's own photographs) */
+.cover {
+  position: absolute; inset: 0; overflow: hidden; container-type: inline-size;
+  background: var(--a); color: var(--b);
+  box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 0 0 1px rgba(20,21,26,.28), 0 10px 22px -12px rgba(20,21,26,.55);
+  font-family: var(--display); font-variation-settings: "wdth" 78;
+}
+.cover p { position: absolute; z-index: 2; }
+.cover .art { position: absolute; z-index: 1; }
+.c-artist { font-weight: 600; font-size: 4.4cqw; line-height: 1.1; letter-spacing: 0.05em; text-transform: uppercase; }
+.c-title { font-weight: 800; font-size: 10.5cqw; line-height: 0.9; letter-spacing: -0.02em; }
+.cover.long .c-artist { font-size: 3.5cqw; }
+.cover.long .c-title { font-size: 7.4cqw; }
+
+.k-sun .art { width: 64cqw; aspect-ratio: 1; border-radius: 50%; background: var(--c); right: -8cqw; top: 14cqw; }
+.k-sun .c-artist { left: 6cqw; top: 6cqw; right: 30cqw; }
+.k-sun .c-title { left: 6cqw; bottom: 16cqw; right: 16cqw; }
+
+.k-bands .art { left: 0; right: 0; top: 46cqw; bottom: 0; background: repeating-linear-gradient(180deg, var(--c) 0 5cqw, var(--a) 5cqw 7cqw, var(--b) 7cqw 12cqw, var(--a) 12cqw 14cqw); }
+.k-bands .c-artist { left: 6cqw; top: 6cqw; right: 6cqw; }
+.k-bands .c-title { left: 6cqw; top: 14cqw; right: 8cqw; }
+
+.k-type .c-title { left: 5cqw; top: 5cqw; right: 19cqw; font-size: 17.5cqw; text-transform: uppercase; line-height: 0.84; }
+.k-type.long .c-title { font-size: 9.6cqw; }
+.k-type .c-artist { left: 5cqw; right: 5cqw; bottom: 16cqw; color: var(--c); }
+
+.k-frame .art { left: 7cqw; right: 7cqw; top: 7cqw; height: 54cqw; background: radial-gradient(circle at 68% 62%, var(--c) 0 15cqw, transparent 15.2cqw), linear-gradient(180deg, var(--b) 0 62%, color-mix(in srgb, var(--b) 78%, #000) 62%); }
+.k-frame { color: var(--ink); }
+.k-frame .c-artist { left: 7cqw; right: 7cqw; top: 65cqw; }
+.k-frame .c-title { left: 7cqw; right: 7cqw; top: 71cqw; font-family: var(--text); font-style: italic; font-weight: 500; font-size: 6.6cqw; letter-spacing: 0; line-height: 1.05; }
+
+.k-diag { background: linear-gradient(135deg, var(--a) 0 50%, var(--b) 50%); color: var(--c); }
+.k-diag .c-title { left: 6cqw; top: 6cqw; right: 26cqw; }
+.k-diag .c-artist { right: 6cqw; bottom: 16cqw; left: 40cqw; text-align: right; color: var(--a); }
+
+.k-rings .art { inset: -10cqw; background: repeating-radial-gradient(circle at 50% 46%, var(--a) 0 4cqw, var(--c) 4cqw 5cqw); }
+.k-rings .c-title { left: 6cqw; right: 6cqw; top: 34cqw; text-align: center; background: var(--a); padding: 3cqw 2cqw; }
+.k-rings .c-artist { left: 6cqw; right: 6cqw; top: 6cqw; text-align: center; background: var(--a); padding: 1cqw; width: fit-content; margin-inline: auto; }
+
+.k-grid .art { left: 6cqw; right: 6cqw; top: 40cqw; bottom: 14cqw; background: radial-gradient(circle, var(--c) 0 2.6cqw, transparent 2.8cqw) 0 0 / 11cqw 11cqw; }
+.k-grid .c-artist { left: 6cqw; top: 6cqw; right: 6cqw; }
+.k-grid .c-title { left: 6cqw; top: 13cqw; right: 8cqw; }
+
+/* ring wear on sleeves graded VG or below: the grade made visible */
+.cover.worn::after {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, transparent 0 43cqw, rgba(255,255,255,.2) 44.5cqw 46cqw, transparent 47.5cqw);
+}
+.price-tag {
+  position: absolute; z-index: 4; right: 4cqw; top: 4cqw; transform: rotate(4deg);
+  background: var(--sticker); color: var(--ink);
+  font-family: var(--display); font-weight: 800; font-size: 6.4cqw; line-height: 1; padding: 1.6cqw 2.6cqw 1.3cqw;
+  box-shadow: 0 1px 2px rgba(20,21,26,.3);
+}
+.sold-stamp {
+  position: absolute; z-index: 4; left: 50%; top: 44%; transform: translate(-50%,-50%) rotate(-9deg);
+  background: var(--card); color: var(--ink); border: 0.9cqw solid var(--ink);
+  font-family: var(--display); font-weight: 800; font-size: 11cqw; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 2.4cqw 4.5cqw 1.8cqw; white-space: nowrap; text-align: center;
+}
+.sold-stamp small { display: block; font-size: 4.2cqw; font-weight: 600; letter-spacing: 0.06em; margin-top: 1cqw; }
+.sleeve:not(.is-front) .price-tag { opacity: 0; }
+.endcard { position: absolute; inset: 0; background: var(--card); box-shadow: 0 0 0 1px rgba(20,21,26,.28); padding: 8% 8% 18%; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.5rem; }
+.endcard b { font-family: var(--display); font-variation-settings: "wdth" 78; font-weight: 700; font-size: var(--step-3); line-height: 1; }
+.sleeve.is-sold .cover > :not(.sold-stamp) { opacity: .55; }
+
+.flip { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s3); font-family: var(--display); }
+.flip button {
+  font-weight: 700; font-size: var(--step-1); min-height: 2.75rem; padding: 0.35rem 1.1rem;
+  border: 2px solid var(--ink); border-radius: 2px; background: transparent;
+}
+.flip button.next { background: var(--ink); color: var(--paper); }
+.flip button:hover:not(:disabled) { background: var(--pen); border-color: var(--pen); color: var(--card); }
+.flip button:disabled { color: var(--muted); border-color: var(--rule); background: transparent; cursor: default; }
+.flip .count { margin-left: auto; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* what you're holding */
+.held { max-width: 31rem; padding-top: var(--s2); border-top: 2px solid var(--ink); }
+.held .when { font-family: var(--display); font-weight: 500; color: var(--muted); }
+.held h2 { font-family: var(--display); font-weight: 700; font-variation-settings: "wdth" 78; font-size: var(--step-3); line-height: 1; letter-spacing: -0.01em; margin-top: var(--s1); text-wrap: balance; }
+.held .title { font-style: italic; font-size: var(--step-2); line-height: 1.2; margin-top: var(--s1); text-wrap: balance; }
+.held .press { margin-top: var(--s3); font-family: var(--display); font-weight: 500; }
+.held .grade { font-family: var(--display); font-weight: 500; }
+.held .note { margin-top: var(--s2); font-size: var(--step-1); line-height: 1.5; }
+.held .price { margin-top: var(--s3); font-family: var(--display); font-weight: 800; font-size: var(--step-3); line-height: 1; width: fit-content; background: var(--sticker); padding: 0.4rem 0.8rem 0.3rem; transform: rotate(-2deg); }
+.held .price.was { font-weight: 500; font-size: var(--step-1); line-height: 1.4; color: var(--muted); background: none; padding: 0; transform: none; }
+.held .hold { margin-top: var(--s2); color: var(--muted); max-width: 26em; }
+
+/* the week's list */
+.list { margin-top: var(--s6); }
+.list h2 { font-size: var(--step-3); }
+.list .how { margin-top: var(--s1); max-width: 40em; color: var(--muted); }
+.day { margin-top: var(--s4); display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--s3); }
+.day h3 { font-family: var(--display); font-weight: 700; font-variation-settings: "wdth" 78; font-size: var(--step-2); line-height: 1.2; }
+.day h3 small { display: block; font-weight: 500; font-size: var(--step-0); color: var(--muted); font-variation-settings: "wdth" 100; }
+.rows { border-top: 2px solid var(--ink); }
+.row { border-bottom: 1px solid var(--rule); }
+.row button {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 3.5rem; gap: var(--s3); align-items: baseline;
+  width: 100%; text-align: left; padding: 0.7rem 0.25rem;
+}
+.row button:hover { background: var(--card); }
+.row .what b { font-family: var(--display); font-weight: 700; }
+.row .what i { color: var(--ink); }
+.row .cond { font-family: var(--display); font-size: 0.9375rem; color: var(--muted); white-space: nowrap; }
+.row .cost { font-family: var(--display); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.row.sold .what, .row.sold .cost { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--muted); }
+.row.sold .what i { color: inherit; }
+.row[aria-current="true"] button { background: var(--card); box-shadow: -0.4rem 0 0 var(--card), 0.4rem 0 0 var(--card); }
+
+/* the rest of the shop */
+.floor { padding-block: var(--s6); border-top: 2px solid var(--ink); }
+.floor h2 { font-size: var(--step-3); max-width: 16em; }
+.floor .lede { font-size: var(--step-1); max-width: 34em; margin-top: var(--s3); }
+.sections { margin-top: var(--s4); columns: 2 18rem; column-gap: var(--s5); max-width: 52rem; }
+.sections li { display: flex; align-items: baseline; gap: var(--s2); padding-block: 0.45rem; border-bottom: 1px solid var(--rule); break-inside: avoid; font-family: var(--display); font-size: var(--step-1); font-weight: 500; }
+.sections li span:last-child { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* selling */
+.sell { background: var(--ink); color: var(--paper); padding-block: var(--s6); }
+.sell h2 { font-size: var(--step-3); max-width: 18em; }
+.sell p { font-size: var(--step-1); max-width: 34em; margin-top: var(--s3); }
+.sell a { color: var(--sticker); }
+.sell :focus-visible { outline-color: var(--sticker); }
+
+/* finding us */
+.find { padding-block: var(--s6) var(--s5); display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--s5); align-items: start; }
+.find h2 { font-size: var(--step-4); }
+.find address { font-style: normal; font-size: var(--step-1); margin-top: var(--s3); }
+.hours { font-family: var(--display); font-size: var(--step-1); font-weight: 500; width: 100%; max-width: 22rem; border-collapse: collapse; }
+.hours th, .hours td { text-align: left; font-weight: inherit; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
+.hours td { text-align: right; font-variant-numeric: tabular-nums; }
+.hours tr.today th, .hours tr.today td { font-weight: 800; border-bottom-color: var(--ink); }
+.foot { padding-block: var(--s3) var(--s4); color: var(--muted); font-family: var(--display); }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 56rem) {
+  .dig { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "bin" "held"; grid-template-rows: auto; gap: var(--s2); }
+  .head { padding-top: var(--s3); }
+  .crate { padding-top: 5rem; }
+  .held { margin-top: var(--s3); }
+  .bin { max-width: 30rem; }
+  .find { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 40rem) {
+  .top nav { margin-left: 0; width: 100%; order: 3; }
+  .lip { left: -2%; right: -2%; }
+  .day { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+  .row button { grid-template-columns: minmax(0, 1fr) 3.5rem; row-gap: 0.15rem; }
+  .row .cond { grid-column: 1; grid-row: 2; }
+  .row .cost { grid-column: 2; grid-row: 1; }
+  .week, .floor, .sell { padding-block: var(--s5); }
+  .find { padding-block: var(--s5) var(--s4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sleeve { transition: opacity 120ms linear; }
+  .sleeve.is-gone { transform: none; }
+  html { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="mark" href="#">Spindle Records</a>
+  <p class="open"><span id="open-top"></span> <a href="#find">41 Picton Row, Bristol</a></p>
+  <nav aria-label="Main">
+    <a href="#this-week">This week</a>
+    <a href="#sell">Sell us yours</a>
+    <a href="#find">Find us</a>
+  </nav>
+</header>
+
+<main>
+  <section class="wrap week" id="this-week">
+    <div class="dig">
+      <div class="head">
+        <h1 class="display"><span id="n-in"></span> records came in this week. <span class="gone" id="n-gone"></span></h1>
+        <p class="lede">Each is the only copy we have. Flip through the bin here, then come and do it properly.</p>
+      </div>
+      <div class="bin">
+        <div class="crate"><div class="stage" id="stage" tabindex="0" role="group" aria-roledescription="record bin"
+             aria-label="This week's bin. Left and right arrow keys flip through it."></div>
+        <div class="lip" aria-hidden="true"><span>Just in</span><span>newest at the front</span></div></div>
+        <div class="flip">
+          <button type="button" id="prev">Back</button>
+          <button type="button" id="next" class="next">Next record</button>
+          <span class="count" id="count"></span>
+        </div>
+      </div>
+      <div class="held" id="held" aria-live="polite"></div>
+    </div>
+
+    <div class="list">
+      <h2 class="display">The whole week, as a list</h2>
+      <p class="how">Two grades each: the record, then its sleeve. NM is near mint, VG+ has light marks and plays well, VG has marks you will hear, G+ is well loved. Pick a line to pull that record to the front of the bin.</p>
+      <div id="days"></div>
+    </div>
+  </section>
+
+  <section class="wrap floor">
+    <h2 class="display">Behind that bin there are about 9,000 more.</h2>
+    <p class="lede">None of them are on this site. They are in crates, roughly sorted, and the good ones are never where you would file them.</p>
+    <ul class="sections">
+      <li><span>Rock and pop</span><span>2,900</span></li>
+      <li><span>Jazz</span><span>1,400</span></li>
+      <li><span>Soul, funk and disco</span><span>1,250</span></li>
+      <li><span>Classical</span><span>900</span></li>
+      <li><span>Electronic and hip hop</span><span>800</span></li>
+      <li><span>Folk and country</span><span>700</span></li>
+      <li><span>Reggae and dub</span><span>600</span></li>
+      <li><span>Everywhere else</span><span>450</span></li>
+      <li><span>Seven-inch singles, in the back room</span><span>3,000 or so</span></li>
+      <li><span>The pound bins by the door, refilled on Saturdays</span><span>£1 each</span></li>
+    </ul>
+  </section>
+
+  <section class="sell" id="sell">
+    <div class="wrap">
+      <h2 class="display">Most of this week's bin walked in through the door in a carrier bag.</h2>
+      <p>We buy records, from one box to a whole loft. Bring them in before 4, Tuesday to Saturday, and we will go through them with you and make an offer the same day. More than a hundred? Ring <a href="tel:+441174960182">0117 496 0182</a> and we will come to you.</p>
+    </div>
+  </section>
+
+  <section class="wrap find" id="find">
+    <div>
+      <h2 class="display" id="open-big"></h2>
+      <address>41 Picton Row, Bristol BS6 5QA<br>Opposite the launderette. The door sticks, so push.<br><a href="tel:+441174960182">0117 496 0182</a></address>
+    </div>
+    <table class="hours" id="hours"><caption class="sr">Opening hours</caption></table>
+  </section>
+</main>
+
+<footer class="wrap foot">Spindle Records. Buying and selling second-hand records since 2009.</footer>
+
+<script>
+// d: day it came in. sold: day it went, or null. k: sleeve stand-in. c: its three colours.
+const DAYS = [
+  { id: "wed", name: "Wednesday", x: "6%" },
+  { id: "tue", name: "Tuesday", x: "36%" },
+  { id: "sat", name: "Saturday", x: "64%" },
+];
+const R = [
+  { d:"wed", artist:"The Harlan Coe Quartet", title:"Blue Hours at the Meridian", label:"Wexley", year:1962, fmt:"LP, mono, US original", rec:"VG+", slv:"VG+", price:45, sold:null, k:"frame", c:["#EFE9D8","#1F3A5F","#E2B33C"],
+    note:"Deep-groove labels. From the collection we bought on Monday, and the one we argued about keeping." },
+  { d:"wed", artist:"Odalys Ferreiro y Conjunto Madrugada", title:"Noches de la Calle Ocho", label:"Trópico Sur", year:1974, fmt:"LP, Miami pressing", rec:"VG+", slv:"VG", price:18, sold:null, k:"sun", c:["#0F5C4D","#F4E9C9","#E8503A"],
+    note:"Light crackle through the intro of side two, then it plays loud and clean. Ring wear on the front." },
+  { d:"wed", artist:"Marguerite Oyelaran", title:"Sweet Machinery", label:"Paradiso Sound", year:1977, fmt:"LP, UK first pressing", rec:"NM", slv:"VG+", price:32, sold:"Wednesday", k:"diag", c:["#F2C230","#3B1E54","#FFFFFF"],
+    note:"Gone by lunchtime. We have had two copies in nine years." },
+  { d:"wed", artist:"Kasimir Vell", title:"Music for Empty Swimming Pools", label:"Halbmond", year:1979, fmt:"LP, German first pressing, with insert", rec:"VG+", slv:"VG+", price:60, sold:null, k:"rings", c:["#D9E4E8","#14151A","#2A7F9E"],
+    note:"Side one has a faint mark that does not sound. The insert is usually missing. This one has it." },
+  { d:"wed", artist:"Sister Calloway and the Greater Bethel Voices of Deliverance Mass Choir", title:"Hold On Just a Little While Longer (Live at the Tabernacle)", label:"Glory Road", year:1969, fmt:"LP", rec:"VG", slv:"G+", price:9, sold:null, k:"type", c:["#7A1E2C","#F6E7C1","#F2B441"],
+    note:"The sleeve has seen some Sundays and the seam is taped. The record plays through with honest surface noise." },
+  { d:"wed", artist:"The Tin Lanterns", title:"Paper Round", label:"Cub Scout", year:1986, fmt:"7-inch single, picture sleeve", rec:"VG+", slv:"VG+", price:6, sold:null, k:"grid", c:["#F4F1EA","#14151A","#E8503A"],
+    note:"" },
+  { d:"tue", artist:"Hiroko Tanemura", title:"Glass City", label:"Seabird", year:1983, fmt:"LP, Japanese pressing, with obi", rec:"NM", slv:"NM", price:55, sold:null, k:"bands", c:["#1B2A6B","#F7F3E8","#F08A9B"],
+    note:"Looks unplayed. Obi and lyric sheet both present." },
+  { d:"tue", artist:"Delroy “Skipper” Amos", title:"Dub from the Harbour Road", label:"Iron Gate", year:1978, fmt:"LP, Jamaican pressing", rec:"VG", slv:"VG", price:25, sold:"Tuesday", k:"type", c:["#14151A","#F2C230","#3FA66B"],
+    note:"Pressed loud on rough vinyl, as they all were." },
+  { d:"tue", artist:"Dust Chapel", title:"Everything North of Here", label:"Slow Tide", year:1994, fmt:"LP, with inner sleeve", rec:"VG+", slv:"NM", price:22, sold:null, k:"frame", c:["#E9E6DF","#5B6B62","#F4F1EA"],
+    note:"One careful owner, who told us so twice." },
+  { d:"tue", artist:"Orchestre Étoile de Bamako", title:"Volume 2", label:"Disques Sahel", year:1976, fmt:"LP, French pressing", rec:"VG", slv:"VG+", price:38, sold:null, k:"sun", c:["#E7A93B","#2B1A12","#B8321F"],
+    note:"Some clicks on the first track of each side. After that you will not care." },
+  { d:"tue", artist:"Cold Verdict", title:"Verdict", label:"Razor Wire", year:1982, fmt:"LP", rec:"VG", slv:"VG", price:16, sold:null, k:"diag", c:["#F4F1EA","#14151A","#D7263D"],
+    note:"Somebody wrote DAVE on the label in biro. Dave had taste." },
+  { d:"tue", artist:"Ruth Abernathy", title:"Songs My Mother Hid", label:"Thornfield", year:1971, fmt:"LP, gatefold", rec:"VG+", slv:"VG", price:14, sold:null, k:"grid", c:["#3E5C3A","#F2E8CF","#F2E8CF"],
+    note:"" },
+  { d:"sat", artist:"The Wandering Hours", title:"The Complete Meridian Sessions", label:"Wexley", year:1988, fmt:"4-LP box, with booklet", rec:"NM", slv:"VG", price:70, sold:null, k:"rings", c:["#2B2D42","#F4F1EA","#E2B33C"],
+    note:"The box has a split corner. All four records are near mint and the booklet is there." },
+  { d:"sat", artist:"Coral Reyes", title:"Disco Lights", label:"Neon Palm", year:1979, fmt:"12-inch single, extended mix", rec:"VG+", slv:"VG", price:10, sold:"Saturday", k:"bands", c:["#E8368F","#FFF4D6","#2D1B69"],
+    note:"" },
+  { d:"sat", artist:"Various", title:"Northern Floor Fillers: 16 Stompers", label:"Wheelhouse", year:1980, fmt:"LP, compilation", rec:"VG+", slv:"VG", price:12, sold:null, k:"type", c:["#1D4E89","#FBD87F","#FFFFFF"],
+    note:"Not a duff track on it. A name is written on the back." },
+  { d:"sat", artist:"Lindqvist, Aaltonen, Brandt", title:"Trio Recordings Vol. 3: Winter", label:"Nordlys", year:1981, fmt:"LP, Norwegian pressing", rec:"NM", slv:"NM", price:28, sold:null, k:"sun", c:["#F1F3F2","#22303C","#9FB8C8"],
+    note:"Quiet music on quiet vinyl." },
+  { d:"sat", artist:"Elias Montgomery Thorne", title:"Solo Piano, 1958", label:"Wexley", year:1958, fmt:"10-inch LP", rec:"VG", slv:"VG", price:8, sold:null, k:"frame", c:["#E4D9C0","#6B2D2D","#E4D9C0"],
+    note:"Plays with a steady light crackle that rather suits it." },
+];
+
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[ch]));
+const dayName = id => DAYS.find(x => x.id === id).name;
+const worn = g => ["VG", "G+", "G"].includes(g);
+const stage = document.getElementById("stage");
+const held = document.getElementById("held");
+let cur = 0;
+
+// counts in the headline come from the same data as the bin, so they cannot disagree
+const gone = R.filter(r => r.sold).length;
+document.getElementById("n-in").textContent = R.length;
+document.getElementById("n-gone").textContent =
+  gone === 0 ? "All of them are still here." : gone === 1 ? "One has already gone." : gone + " have already gone.";
+
+stage.innerHTML = R.map((r, i) => {
+  const first = i === 0 || R[i - 1].d !== r.d;
+  const day = DAYS.find(x => x.id === r.d);
+  const long = (r.artist.length > 40 || r.title.length > 34) ? " long" : "";
+  return `<div class="sleeve${r.sold ? " is-sold" : ""}" data-i="${i}" aria-hidden="true">
+    ${first ? `<span class="tab" style="--tab-x:${day.x}">${day.name}</span>` : ""}
+    <div class="cover k-${r.k}${long}${worn(r.slv) ? " worn" : ""}" style="--a:${r.c[0]};--b:${r.c[1]};--c:${r.c[2]}">
+      <div class="art"></div>
+      <p class="c-artist">${esc(r.artist)}</p>
+      <p class="c-title">${esc(r.title)}</p>
+      ${r.sold ? `<span class="sold-stamp">Sold<small>${r.sold}</small></span>` : `<span class="price-tag">£${r.price}</span>`}
+    </div>
+  </div>`;
+}).join("") + `<div class="sleeve" aria-hidden="true"><div class="endcard"><b>That is the week.</b><span>The other 9,000 are in the shop.</span></div></div>`;
+const sleeves = [...stage.children];
+
+document.getElementById("days").innerHTML = DAYS.map(day => {
+  const rows = R.map((r, i) => ({ r, i })).filter(x => x.r.d === day.id);
+  return `<div class="day"><h3>${day.name}<small>${rows.length} records</small></h3><ul class="rows">` +
+    rows.map(({ r, i }) => `<li class="row${r.sold ? " sold" : ""}" data-i="${i}"><button type="button">
+      <span class="what"><b>${esc(r.artist)}</b>, <i>${esc(r.title)}</i></span>
+      <span class="cond">${r.label} ${r.year} · ${r.rec} / ${r.slv}</span>
+      <span class="cost">${r.sold ? `<span class="sr">Sold. Was </span>` : ""}£${r.price}</span>
+    </button></li>`).join("") + `</ul></div>`;
+}).join("");
+const rows = [...document.querySelectorAll(".row")];
+
+function show(i) {
+  cur = Math.max(0, Math.min(R.length, i));
+  sleeves.forEach((el, j) => {
+    const d = j - cur;
+    el.style.setProperty("--d", Math.max(d, 0));
+    el.classList.toggle("is-gone", d < 0);
+    el.classList.toggle("is-front", d === 0);
+    el.classList.toggle("is-far", d > 5);
+  });
+  rows.forEach(el => el.setAttribute("aria-current", String(+el.dataset.i === cur)));
+  const r = R[cur];
+  document.getElementById("count").textContent = r ? (cur + 1) + " of " + R.length : "End of the bin";
+  document.getElementById("prev").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === R.length;
+  if (!r) { held.innerHTML = `<h2>That is the week.</h2><p class="note">The other 9,000 are in the shop at 41 Picton Row, Bristol. ${document.getElementById("open-big").textContent}</p><p class="hold"><a href="#find">Hours and how to find us</a></p>`; return; }
+  held.innerHTML = `
+    <p class="when">Came in ${dayName(r.d)}</p>
+    <h2>${esc(r.artist)}</h2>
+    <p class="title">${esc(r.title)}</p>
+    <p class="press">${r.label}, ${r.year}. ${esc(r.fmt)}.</p>
+    <p class="grade">Record ${r.rec}, sleeve ${r.slv}.</p>
+    ${r.note ? `<p class="note">${esc(r.note)}</p>` : ""}
+    ${r.sold
+      ? `<p class="price was">Sold on ${r.sold}. It was £${r.price}.</p>
+         <p class="hold">Records like it turn up most months. Tell us at the till and we will ring you when one does.</p>`
+      : `<p class="price">£${r.price}</p>
+         <p class="hold">Want it put aside? Ring <a href="tel:+441174960182">0117 496 0182</a> and we will keep it behind the till until Saturday.</p>`}`;
+}
+document.getElementById("prev").addEventListener("click", () => show(cur - 1));
+document.getElementById("next").addEventListener("click", () => show(cur + 1));
+stage.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); show(cur + 1); }
+  if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); show(cur - 1); }
+});
+// a tap flips forward; a flick down or left flips forward, up or right flips back
+let start = null;
+stage.addEventListener("pointerdown", e => { start = { x: e.clientX, y: e.clientY }; });
+stage.addEventListener("pointerup", e => {
+  if (!start) return;
+  const dx = e.clientX - start.x, dy = e.clientY - start.y; start = null;
+  if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return show(cur + 1);
+  if (Math.abs(dx) > Math.abs(dy)) show(cur + (dx < 0 ? 1 : -1)); else show(cur + (dy > 0 ? 1 : -1));
+});
+rows.forEach(el => el.querySelector("button").addEventListener("click", () => {
+  show(+el.dataset.i);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelector(".dig").scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+  stage.focus({ preventScroll: true });
+}));
+
+// opening hours, said the way the door says them
+const HOURS = [[12, 16], null, [10, 18], [10, 18], [10, 18], [10, 18], [10, 18]]; // Sunday first
+const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const clock = h => (h > 12 ? h - 12 : h) + (h === 12 ? " noon" : "");
+function openLine(now) {
+  const day = now.getDay(), t = now.getHours() + now.getMinutes() / 60, h = HOURS[day];
+  if (h && t >= h[0] && t < h[1]) return ["Open now, till " + clock(h[1]) + ".", "Open now. Come in before " + clock(h[1]) + "."];
+  if (h && t < h[0]) return ["Opens at " + clock(h[0]) + " today.", "Closed now. Open at " + clock(h[0]) + " today."];
+  for (let k = 1; k <= 7; k++) {
+    const n = HOURS[(day + k) % 7];
+    if (n) { const w = k === 1 ? "tomorrow" : "on " + WEEK[(day + k) % 7];
+      return ["Closed now. Back at " + clock(n[0]) + " " + w + ".", "Closed now. Back at " + clock(n[0]) + " " + w + "."]; }
+  }
+}
+const now = new Date(), [shortLine, longLine] = openLine(now);
+document.getElementById("open-top").textContent = shortLine;
+document.getElementById("open-big").textContent = longLine;
+document.getElementById("hours").insertAdjacentHTML("beforeend", [2, 3, 4, 5, 6, 0, 1].map(d => {
+  const h = HOURS[d];
+  return `<tr${d === now.getDay() ? ' class="today"' : ""}><th scope="row">${WEEK[d]}</th><td>${h ? clock(h[0]) + " to " + clock(h[1]) : "Closed"}</td></tr>`;
+}).join(""));
+show((+new URLSearchParams(location.search).get("record") || 1) - 1);
+</script>
+</body>
+</html>
