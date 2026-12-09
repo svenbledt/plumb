@@ -26,6 +26,9 @@ existing components, the framework in use. Never ask what the project already an
 - A `DESIGN.md` exists: it is the design. Follow it, and ask only about what this screen adds to it.
 - No `DESIGN.md`, but a consistent look in the code: that look is the starting point. Say what you found, and extend
   it unless the user wants a change.
+- A look exists, with or without a `DESIGN.md`, and the user wants it improved ("more professional", "cleaner",
+  "less sloppy", "it looks machine-made"): this is a rework. Read `rework.md` and follow it in place of steps 2 and
+  3. It starts by asking what the user wants to keep, and what they keep is not up for redesign.
 - Nothing yet: the look is fully open. What the project is built with is open only when there is no project yet;
   an existing stack stays as it is.
 
@@ -96,7 +99,10 @@ open in a browser.
 
 - Use realistic content: plausible names, numbers and copy, including an awkward case or two (the long name, the
   empty list, the error). A design judged with placeholder text is judged wrong.
-- Declare the decided values once, as custom properties, and use only those. They become the design file.
+- Declare the decided values once, as custom properties, and use only those. They become the design file. When
+  the project has a token or theme file, take its values from the file and not from memory:
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/tokens.mjs" <css file>` prints them. Use them unchanged, put new ones below a
+  marked line, and tell the user which you added.
 - Show what matters for this screen: the states it has and how it holds up on a small screen.
 - Contrast, visible focus, keyboard use and reduced motion are part of the design, not a later pass. Compute the
   contrast of every text colour on its background; do not estimate it. With Node available:
@@ -111,7 +117,9 @@ separated) are where a design slides back to the average without anyone noticing
    write in a few words what it does for the reader on this screen. Reading `unchosen.md` beforehand does not
    replace this; the habits come back while building, and only a written inventory catches them. Remove or rebuild
    every entry whose only answer is that it looks designed, then tell the user in two or three lines what the pass
-   removed.
+   removed. In a project with an existing look, the pass never removes something that is already in the product
+   without asking first, and never touches what the user said to keep: those are improved in how they are carried
+   out, not taken away.
 
 ## 5. Look at it, and fix what you see
 
@@ -126,10 +134,13 @@ in almost every session.
    layout hold. Judge the picture, not your memory of the code.
 3. Fix what is off, render again, and look again. Repeat until a look finds nothing you would change, or after three
    rounds, whichever comes first; then stop polishing and let the user see it.
-4. Whenever a subagent tool is available, give the draft to the `plumb:design-critic` agent once, with the purpose,
-   the decisions and the paths of the design and its screenshots. It has not sat through the conversation, so it
-   sees what you no longer can. Fix what it finds that matters, then render and look once more, so the version the
-   user gets is one you have seen.
+4. Whenever a subagent tool is available, give the design to the `plumb:design-critic` agent once, with the
+   purpose, the decisions and the paths of the design and its screenshots. It has not sat through the conversation,
+   so it sees what you no longer can. Choose the moment: when you built from decisions the user made, run it on
+   this draft. When the direction is still a guess (the user skipped the questions, or this is a first proposal in
+   a rework), run it later, on the first version the user has reacted to and kept, so it is not spent on a draft
+   that gets thrown away. Fix what it finds that matters, then render and look once more, so the version the user
+   gets is one you have seen.
 
 Then give the user the link or the file path, and tell them in a few lines what you looked at, what you changed
 because of it, and anything you noticed and left for them to decide. If no way of seeing the page worked, say that
@@ -150,6 +161,9 @@ right.
   what you saw in the last render, never a fixed list.
 - The user also reacts in their own words in the conversation, or by commenting on the artifact; when they say they
   have commented, read the comments with the artifacts tools.
+- Some users watch the artifact while you work. For them, publish early and often, not one polished version at
+  the end. A remark they make while you are in the middle of a round is a change request that comes first: stop
+  what it makes pointless, do what they said, and then finish the rest.
 - Do what they asked, all of it, and nothing they did not ask. Say back in a line what you understood before a
   large change, so a misreading costs one sentence and not one version. If a request is unclear, ask about that one
   thing. If you think a request will hurt the design, say so once with the reason and what you would do instead,

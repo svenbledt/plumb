@@ -2,6 +2,10 @@
 
 Read this before building the parts of a design, and again when a user says a design looks generic or machine-made.
 
+This page is about parts nobody chose. In a product that already exists, some parts were chosen: by the owner, who
+may like them best. What the user has said to keep is never judged here for removal, only for how cleanly it is
+carried out (see `rework.md`), and nothing already in the product is removed without asking first.
+
 A design can have a deliberate direction, typeface and palette and still look unchosen, because its parts were
 assembled from habit: the same box, the same label, the same divider that every generated interface reaches for. A
 reader recognises the habit in a second, and from then on reads the whole page as filler. The cure is not a different
