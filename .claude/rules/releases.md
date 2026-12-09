@@ -5,8 +5,11 @@
 - Plumb ships to three coding agents from this one folder, each through its own manifest: Claude Code
   (`.claude-plugin/`), Codex (`.codex-plugin/plugin.json`, listed by `.agents/plugins/marketplace.json`),
   and Antigravity (`.antigravity-plugin/plugin.json`; check it with `agy plugin validate .`). Gemini CLI is not a
-  target (owner decision, 2026-12-09): its documentation says Antigravity replaced it. The skills are one shared copy: nothing in `skills/` or `agents/` names a tool, path
+  target (owner decision, 2026-12-09): its documentation says Antigravity replaced it. The skills are one shared copy: nothing in `skills/` names a tool, path
   or variable that only one agent has without saying what the others do.
+- The reviewer lives in `claude-code/agents/`, not in `agents/`: an agent file names its tools, tool names differ
+  per coding agent, and Antigravity refuses to start an agent whose tools it does not know. Only the Claude manifest
+  points at it; elsewhere the skill hands its text to a read-only subagent. No `agents/` folder exists at the root.
 - The plugin's name and the marketplace's name are both `plumb`. Users install it as `plumb@plumb`, so renaming either
   breaks every install.
 - The version is semantic versioning and is the same in all three manifests; `tests/manifests.test.mjs` fails when

@@ -17,5 +17,8 @@
     "design-system",
     "skills"
   ],
+  "agents": [
+    "./claude-code/agents/design-critic.md"
+  ],
   "hooks": "./hooks/claude-code.json"
 }

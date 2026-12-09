@@ -38,7 +38,7 @@ end.
 The repository root is both the plugin and its marketplace.
 
 ```
-.claude-plugin/plugin.json        the Claude Code manifest (name, version, description, hooks file)
+.claude-plugin/plugin.json        the Claude Code manifest (name, version, description, agent and hooks files)
 .claude-plugin/marketplace.json   the marketplace manifest; lists this plugin with source "./"
 .codex-plugin/plugin.json         the Codex manifest
 .agents/plugins/marketplace.json  the Codex marketplace file
@@ -48,7 +48,7 @@ skills/design/SKILL.md            the design skill: the conversation, the design
 skills/design/*.md                its reference files (rework, seeing, unchosen parts, techniques, stack, design file,
                                   implementing, reporting a fault)
 skills/<name>/SKILL.md            one folder per further skill, with its reference files beside it
-agents/design-critic.md           a reviewer the skill gives a draft to before the user sees it
+claude-code/agents/design-critic.md  the reviewer: an agent in Claude Code, and the brief a read-only subagent gets elsewhere
 hooks/claude-code.json            the hooks (Claude Code only): design memory at session start, colour drift after an edit
 hooks/*.mjs                       their code (Node, built-in modules only)
 skills/setup/SKILL.md             checks what Plumb uses and installs what is missing with the user

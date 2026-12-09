@@ -140,9 +140,10 @@ in almost every session.
    layout hold. Judge the picture, not your memory of the code.
 3. Fix what is off, render again, and look again. Repeat until a look finds nothing you would change, or after three
    rounds, whichever comes first; then stop polishing and let the user see it.
-4. Whenever a subagent tool is available, give the design to the design critic once: the `design-critic` agent
-   where your session lists it (`plumb:design-critic` in Claude Code), otherwise a general subagent given the text
-   of `../../agents/design-critic.md` as its instructions. Hand it the
+4. Whenever a subagent tool is available, give the design to the design critic once. In Claude Code that is the
+   `plumb:design-critic` agent. Elsewhere, start a subagent that can read but not edit (in Antigravity, the
+   built-in `research` type) and give it, as its instructions, the text of
+   `../../claude-code/agents/design-critic.md` below its front matter. Hand it the
    purpose, the decisions and the paths of the design and its screenshots. It has not sat through the conversation,
    so it sees what you no longer can. Choose the moment: when you built from decisions the user made, run it on
    this draft. When the direction is still a guess (the user skipped the questions, or this is a first proposal in

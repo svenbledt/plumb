@@ -54,9 +54,15 @@ test("no hooks file sits where another agent would read it as its own", () => {
   assert.equal(existsSync(join(root, "hooks.json")), false);
 });
 
+// An agent file names its tools, and Antigravity refuses to start one whose tools it does not know.
+test("the reviewer is where only Claude Code loads it as an agent", () => {
+  assert.equal(existsSync(join(root, "agents")), false);
+  for (const path of json(".claude-plugin/plugin.json").agents) assert.ok(existsSync(join(root, path)), path);
+});
+
 // Only Claude Code fills that variable in, so a skill that uses it breaks everywhere else.
 test("no skill or agent text depends on a Claude Code variable", () => {
-  for (const file of [...filesUnder("skills"), ...filesUnder("agents")]) {
+  for (const file of [...filesUnder("skills"), ...filesUnder("claude-code")]) {
     assert.equal(readFileSync(file, "utf8").includes("CLAUDE_PLUGIN_ROOT"), false, file);
   }
 });

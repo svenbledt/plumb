@@ -84,7 +84,7 @@ On the owner's request, after the first pull request:
 
 Added the same day, on the owner's request that the plugin use more than skills:
 
-- **A reviewer agent** (`agents/design-critic.md`), given each draft once before the user sees it. It has not sat
+- **A reviewer agent** (`claude-code/agents/design-critic.md`), given each draft once before the user sees it. It has not sat
   through the conversation, so it is not anchored on the choices made there.
 - **A session start hook**: a project with `DESIGN.md` starts every session with a note to read it. This is the
   design memory working when no skill is loaded.
@@ -194,3 +194,10 @@ dialog and the reviewer by what they do.
   reviewer and the question dialog actually being used in Antigravity.
 - **Gemini CLI** was built first and then dropped by the owner the same day: its documentation says Antigravity
   replaced it on 2026-06-18.
+- **2026-12-10, the reviewer in Antigravity.** The review of this change said Antigravity does not know the
+  reviewer's tool names. Run there, the `design-critic` agent failed before its first turn: `tool "Read" not found
+  in registry`. The file moved to `claude-code/agents/`, where only the Claude manifest loads it as an agent, and
+  the skill now gives its text to a read-only subagent elsewhere. Run again in Antigravity on the bakery page and
+  its screenshot: the skill read the file, started the built-in `research` type with it, and got located findings
+  back (the primary button pulling towards tomorrow, items that differ between the timetable and the bake list,
+  unused spacing values); that subagent had no tool that writes or edits files.

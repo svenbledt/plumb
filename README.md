@@ -130,7 +130,7 @@ agy plugin install https://github.com/svenbledt/plumb
 codex plugin marketplace add svenbledt/plumb
 ```
 
-then install Plumb from `/plugins`.
+then install Plumb from `/plugins` and start a new Codex session, which is when its skills become available.
 
 The design conversation, the design, the visual check and `DESIGN.md` are the same everywhere. What differs:
 
@@ -139,7 +139,7 @@ The design conversation, the design, the visual check and `DESIGN.md` are the sa
 | The design is built as | a Claude Design artifact, or a local HTML file | a local HTML file | a local HTML file |
 | `DESIGN.md` is brought up when a session starts | by a hook | by a rule | no; the skill reads it when it runs |
 | A note when an edit adds a colour the design file lacks | yes | no | no |
-| The reviewer | its own agent | its own agent | a general subagent given the reviewer's brief |
+| The reviewer | its own agent | a read-only subagent given the reviewer's brief | a read-only subagent given the reviewer's brief |
 | Tried | yes | yes | not yet; tell us how it goes |
 
 ## Feedback

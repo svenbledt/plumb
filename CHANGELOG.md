@@ -14,7 +14,8 @@ Plumb installs in Codex and Antigravity as well as Claude Code. Codex is untried
 - `rules/design-memory.md` tells Antigravity to read `DESIGN.md` before interface work. The two
   hooks stay Claude Code only; Codex has neither the hooks nor the rule.
 - The hooks configuration moved to `hooks/claude-code.json`, so no other agent reads it as its own format.
-- The reviewer agent lists its tools as a YAML list, which Antigravity requires.
+- The reviewer moved to `claude-code/agents/design-critic.md`. It is an agent in Claude Code only; elsewhere the
+  skill gives its text to a read-only subagent, because Antigravity refuses an agent that names Claude's tools.
 
 ## 0.3.0 - 2026-12-09
 
