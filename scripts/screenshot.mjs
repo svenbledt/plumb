@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Screenshots of a page at given window sizes, taken with a Chromium browser already on the machine.
-// Usage: node screenshot.mjs <file or URL> <output folder> [<width>x<height> ...]
+// Usage: node screenshot.mjs <file or URL> <output folder> [--name <stem>] [<width>x<height> ...]
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +11,10 @@ import { deflateSync, inflateSync } from "node:zlib";
 const DEFAULT_SIZES = [[1280, 1600], [390, 1600]];
 const MAX_SIDE = 8000;
 const MAX_SIZES = 8;
-const TIMEOUT_MS = 30000;
+const TIMEOUT_MS = 45000;
+const PAGE_BUDGET_MS = 5000;
+// A framed page starts loading after its frame, so an app that fetches data needs longer to leave its loading state.
+const FRAMED_BUDGET_MS = 15000;
 // A headless Chromium window is never laid out narrower than this, so a narrower page is framed and cropped.
 export const MIN_WINDOW_WIDTH = 500;
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -58,10 +61,10 @@ export function targetUrl(target) {
   return existsSync(path) && statSync(path).isFile() ? pathToFileURL(path).href : null;
 }
 
-export function browserArguments(url, outputPath, [width, height], profileDir) {
+export function browserArguments(url, outputPath, [width, height], profileDir, budgetMs = PAGE_BUDGET_MS) {
   return [
     "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
-    "--disable-extensions", "--virtual-time-budget=5000", `--user-data-dir=${profileDir}`,
+    "--disable-extensions", `--virtual-time-budget=${budgetMs}`, `--user-data-dir=${profileDir}`,
     `--window-size=${width},${height}`, `--screenshot=${outputPath}`, url,
   ];
 }
@@ -144,13 +147,18 @@ export function cropPngWidth(png, width) {
   return Buffer.concat([PNG_SIGNATURE, pngChunk("IHDR", header), pngChunk("IDAT", deflateSync(out)), pngChunk("IEND", Buffer.alloc(0))]);
 }
 
-export function takeScreenshots(browser, url, outputDir, sizes) {
+// A file name stem from the command line: letters, digits, dot, dash and underscore only, so it cannot leave the folder.
+export function parseName(text) {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(String(text)) && !String(text).includes("..") ? String(text) : null;
+}
+
+export function takeScreenshots(browser, url, outputDir, sizes, name = "screen") {
   mkdirSync(outputDir, { recursive: true });
   const profileDir = mkdtempSync(join(tmpdir(), "plumb-browser-"));
   const written = [];
   try {
     for (const size of sizes) {
-      const outputPath = join(resolve(outputDir), `screen-${size[0]}x${size[1]}.png`);
+      const outputPath = join(resolve(outputDir), `${name}-${size[0]}x${size[1]}.png`);
       rmSync(outputPath, { force: true });
       const narrow = size[0] < MIN_WINDOW_WIDTH;
       let address = url;
@@ -160,7 +168,7 @@ export function takeScreenshots(browser, url, outputDir, sizes) {
         address = pathToFileURL(frameFile).href;
       }
       const windowSize = [Math.max(size[0], MIN_WINDOW_WIDTH), size[1]];
-      spawnSync(browser, browserArguments(address, outputPath, windowSize, profileDir), { timeout: TIMEOUT_MS, stdio: "ignore" });
+      spawnSync(browser, browserArguments(address, outputPath, windowSize, profileDir, narrow ? FRAMED_BUDGET_MS : PAGE_BUDGET_MS), { timeout: TIMEOUT_MS, stdio: "ignore" });
       if (!existsSync(outputPath) || statSync(outputPath).size === 0) continue;
       if (narrow) {
         const cropped = cropPngWidth(readFileSync(outputPath), size[0]);
@@ -179,12 +187,16 @@ export function takeScreenshots(browser, url, outputDir, sizes) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const [target, outputDir, ...sizeTexts] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const nameAt = args.indexOf("--name");
+  const name = nameAt === -1 ? "screen" : parseName(args[nameAt + 1] ?? "");
+  if (nameAt !== -1) args.splice(nameAt, 2);
+  const [target, outputDir, ...sizeTexts] = args;
   const sizes = sizeTexts.length === 0 ? DEFAULT_SIZES : sizeTexts.map(parseSize);
   const url = target ? targetUrl(target) : null;
-  if (!target || !outputDir || url === null || sizes.includes(null) || sizes.length > MAX_SIZES) {
+  if (!target || !outputDir || url === null || name === null || sizes.includes(null) || sizes.length > MAX_SIZES) {
     process.stderr.write(
-      "Usage: node screenshot.mjs <file or URL> <output folder> [<width>x<height> ...]\n" +
+      "Usage: node screenshot.mjs <file or URL> <output folder> [--name <stem>] [<width>x<height> ...]\n" +
         `The file must exist; sizes are whole numbers from 100 to ${MAX_SIDE}, at most ${MAX_SIZES} of them.\n`,
     );
     process.exit(1);
@@ -194,7 +206,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     process.stderr.write("No Chrome, Edge or Chromium found. Set PLUMB_BROWSER to a browser's path, or use another way to see the page.\n");
     process.exit(2);
   }
-  const written = takeScreenshots(browser, url, outputDir, sizes);
+  const written = takeScreenshots(browser, url, outputDir, sizes, name);
   process.stdout.write(written.map((path) => `${path}\n`).join(""));
   if (written.length < sizes.length) {
     process.stderr.write(`${sizes.length - written.length} of ${sizes.length} screenshots were not written.\n`);
