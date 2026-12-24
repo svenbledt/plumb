@@ -60,5 +60,5 @@ A dated line per decision that was not obvious, with its reason. Newest first.
 - Record a decision the user made as theirs and a call you made as yours ("chosen by the user", "proposed and
   accepted"), so a later session knows what is safe to revisit.
 - When updating, change the value and add a Decisions line. Do not leave the old value beside the new one.
-- A design is recorded by its file's path, never by a preview or share link: both are dead by the next session.
+- A design is recorded by its file's path, never by a preview or share link: both stop working once the preview has ended.
 - Nothing private goes in beyond what the project already holds: no account names, credentials or personal data.
