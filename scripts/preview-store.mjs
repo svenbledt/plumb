@@ -184,6 +184,8 @@ export function addReply(plumbDir, id, fields) {
   return change(plumbDir, id, (comment) => {
     if (comment.replies.length >= LIMITS.replies) throw new StoreError("full", `the comment has ${LIMITS.replies} replies`);
     comment.replies.push({ ...reply, at: new Date().toISOString() });
+    // A resolved comment is left out of the list, so an answer to it would otherwise never be read.
+    if (reply.via !== "agent") comment.resolved = false;
   });
 }
 

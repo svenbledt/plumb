@@ -330,6 +330,18 @@ test("reply and resolve work with and without a running server", async () => {
   assert.match((await run(["comments", "--all"])).stdout, /\(reviewer, release 1\) resolved\n {2}\| one\n {2}reply from Plumb \(agent\):\n {4}\| done now\n/);
 });
 
+test("comments shows a resolved comment again once someone replies to it", async () => {
+  const { id } = leave("one");
+  assertRun(await run(["resolve", id]), 0);
+  assertRun(await run(["reply", id, "done now"]), 0);
+  assertRun(await run(["comments"]), 0, "no comments\n");
+  const server = await serve();
+  const headers = { "Content-Type": "application/json" };
+  const answer = await fetch(`${server.url}api/comments/${id}/replies`, { method: "POST", headers, body: JSON.stringify({ author: "Ana", text: "still small" }) });
+  assert.equal(answer.status, 201);
+  assert.match((await run(["comments"])).stdout, /\(reviewer, release 1\)\n {2}\| one\n[^]*reply from Ana \(owner\):\n {4}\| still small\n$/);
+});
+
 test("a command that needs the server exits 3 when none runs", async () => {
   for (const args of [["release"], ["unshare"], ["status"], ["stop"]]) {
     const result = await run(args);

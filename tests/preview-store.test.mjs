@@ -122,6 +122,15 @@ test("reply, resolve and remove find a comment by id across screens, and report 
   assert.throws(() => removeComment(dir, 7), { code: "invalid" });
 });
 
+test("a reply by the owner or a reviewer reopens a resolved comment, the agent's does not", () => {
+  const { id } = addComment(dir, "landing", input());
+  for (const [via, resolved] of [["owner", false], ["reviewer", false], ["agent", true]]) {
+    setResolved(dir, id, true);
+    assert.equal(addReply(dir, id, reply({ via })).resolved, resolved, via);
+    assert.equal(stored("landing").comments[0].resolved, resolved, via);
+  }
+});
+
 test("listComments leaves resolved ones out unless all is asked", () => {
   assert.deepEqual(listComments(dir), []);
   assert.throws(() => listComments(dir, null), { code: "invalid" });

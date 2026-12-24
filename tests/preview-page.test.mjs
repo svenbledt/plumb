@@ -161,9 +161,9 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
   const settle = () => sleep(200);
   const polls = (count) => page.until(`performance.getEntriesByType("resource").filter(({ name }) => name.includes("api/state")).length >= ${count}`);
 
-  async function post(path, body) {
+  async function post(path, body, status = 201) {
     const answer = await fetch(preview.ownerUrl + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    assert.equal(answer.status, 201);
+    assert.equal(answer.status, status);
     return answer.json();
   }
   const comment = (over) => post("api/comments", { screen: "landing", author: "Ana", text: "too small", pin: null, ...over });
@@ -249,6 +249,23 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
     assert.equal(await page.run("document.querySelector('.replies > li').kept"), true);
     await post(`api/comments/${id}/replies`, { author: "Bo", text: "second" });
     await page.until("document.querySelectorAll('.replies > li').length === 2");
+  });
+
+  test("a reply sent on a resolved comment opens it again and keeps the keyboard's place", async () => {
+    const { id } = await comment();
+    await post(`api/comments/${id}/resolve`, { resolved: true }, 200);
+    await show();
+    await page.until("document.querySelector('#resolved > li') !== null");
+    await page.run(`(() => {
+      document.getElementById("name").value = "Bo";
+      document.getElementById("resolved-part").open = true;
+      document.querySelector("#resolved [data-action=reply]").click();
+      document.querySelector("#resolved form textarea").value = "still small";
+      document.querySelector("#resolved form button").click();
+    })()`);
+    await page.until("document.querySelector('#open > li .replies > li') !== null");
+    assert.equal(await page.run("document.getElementById('resolved-part').hidden"), true);
+    await page.until("document.activeElement === document.querySelector('#open [data-action=reply]')");
   });
 
   test("a late answer for the screen before does not show over the new one", async () => {

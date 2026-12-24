@@ -346,6 +346,8 @@ function pageScript(readPin) {
         form.reset();
         openReply(false);
         await refresh();
+        // A reply reopens a resolved comment, and moving it to the open ones drops the focus.
+        if (document.activeElement === document.body) replyButton.focus();
       });
     });
     at("[data-action=resolve]")?.addEventListener("click", (event) => {
