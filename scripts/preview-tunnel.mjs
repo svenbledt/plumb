@@ -84,7 +84,7 @@ export async function startTunnel({ port, allow = [], command = findTunnel(), pr
 }
 
 // The one share a server can have. It ends at its time limit, when its program ends, or when told to.
-export function createShare({ port, reviewerSecret, now = Date.now, tunnel = startTunnel }) {
+export function createShare({ port, reviewerSecret, now = Date.now, tunnel = startTunnel, onEnd }) {
   let live = null;
   let starting = null;
   let timer;
@@ -94,8 +94,10 @@ export function createShare({ port, reviewerSecret, now = Date.now, tunnel = sta
     clearTimeout(timer);
     starting?.abort();
     starting = null;
-    live?.handle.stop();
+    if (!live) return;
+    live.handle.stop();
     live = null;
+    onEnd?.();
   }
 
   // Compared with the clock at each look, since a timer runs late on a machine that slept.

@@ -268,11 +268,47 @@ test("a tunnel program that ends by itself ends the share", async (t) => {
   const children = watchChildren(t);
   preview.release();
   await preview.share({ tunnel: viaFake });
+  const gone = once(children[0].child, "close");
   children[0].child.kill();
-  await exited(children[0].child);
-  await sleep(20);
+  await gone;
   assert.equal(await shareState(), null);
 });
+
+// The idle check runs on a real timer of idleMs at most; the time it compares is the test's clock.
+const IDLE_MS = 20;
+const idleCheck = () => sleep(IDLE_MS * 4);
+
+for (const [how, end] of [
+  ["unshare", (server) => server.unshare()],
+  ["its time limit", () => (clock += 30 * HOUR)],
+  ["its program ending", (_server, die) => die()],
+]) {
+  test(`the idle limit waits for a share, and starts afresh when ${how} ends it`, async (t) => {
+    let die;
+    const closed = new Promise((done) => (die = done));
+    const tunnel = async () => ({ url: ADDRESS, stop: () => {}, closed });
+    const server = await createPreview({ projectDir: project, root: "design", port: 0, idleMs: IDLE_MS, now: () => clock, tunnel });
+    t.after(() => server.close());
+    let idled = 0;
+    server.onIdle(() => (idled += 1));
+    server.release();
+    await server.share();
+
+    clock += 13 * HOUR;
+    await idleCheck();
+    assert.equal(idled, 0, "while shared");
+
+    end(server, die);
+    await idleCheck();
+    assert.equal(idled, 0, "as the share ends");
+    clock += IDLE_MS - 1;
+    await idleCheck();
+    assert.equal(idled, 0, "just short of the limit");
+    clock += 1;
+    await idleCheck();
+    assert.equal(idled, 1);
+  });
+}
 
 test("closing the server stops the tunnel", async (t) => {
   const children = watchChildren(t);

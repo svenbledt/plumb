@@ -445,11 +445,14 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   const { address, port: actualPort } = server.address();
   // A tunnel passes on the public host name, so an owner's link that leaks is of no use from outside.
   const ownerHosts = [HOST, "localhost", "[::1]"].map((name) => `${name}:${actualPort}`);
-  const sharing = createShare({ port: actualPort, reviewerSecret, now, tunnel });
+  // The idle limit starts afresh when a share ends, as if a request had just come.
+  const onEnd = () => (lastRequest = now());
+  const sharing = createShare({ port: actualPort, reviewerSecret, now, tunnel, onEnd });
   keepWatching();
 
   const idleTimer = setInterval(() => {
-    if (now() - lastRequest < idleMs) return;
+    // A live share has its own limit. Asked first, since asking ends an overdue one and restarts the idle clock.
+    if (sharing.current() || now() - lastRequest < idleMs) return;
     clearInterval(idleTimer);
     for (const callback of idleCallbacks) callback();
   }, Math.min(idleMs, IDLE_CHECK_MS)).unref();
