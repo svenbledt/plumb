@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { request } from "node:http";
+import { createServer as createWebServer, request } from "node:http";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -156,6 +157,71 @@ test("a state file left by a dead process is replaced", async () => {
   assertRun(await run(["status"]), 3, "");
   const server = await serve();
   assert.equal(readState(plumbDir).pid, server.child.pid);
+});
+
+// Something on this machine that takes connections, standing in for the server a state file names.
+async function listening(t, server) {
+  const sockets = new Set();
+  server.on("connection", (socket) => {
+    sockets.add(socket);
+    socket.on("error", () => {});
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address();
+  const close = () => {
+    for (const socket of sockets) socket.destroy();
+    return new Promise((done) => server.close(done));
+  };
+  t.after(() => server.listening && close());
+  return { port, close };
+}
+
+// The test's own process stands in for the server's: it is certainly running.
+function leaveState(port) {
+  ensurePlumbDir(project);
+  writeFileSync(stateFile, JSON.stringify({ pid: process.pid, port, secret: "held", url: `http://127.0.0.1:${port}/o/held/` }));
+  return readFileSync(stateFile);
+}
+
+test("a server that is running but does not answer is left alone", async (t) => {
+  const { port, close } = await listening(t, createServer());
+  const before = leaveState(port);
+  assert.equal(await isAlive(readState(plumbDir)), false);
+  const line = `a preview server is running but not answering (pid ${process.pid})\n`;
+  const id = leave("one").id;
+  const results = await Promise.all([["serve", "--port", "0"], ["status"], ["release"], ["stop"], ["reply", id, "x"], ["resolve", id]].map((args) => run(args)));
+  for (const result of results) {
+    assertRun(result, 1, "");
+    assert.equal(result.stderr, line);
+  }
+  assert.deepEqual(readFileSync(stateFile), before);
+  assert.deepEqual(listComments(plumbDir).map((comment) => [comment.replies.length, comment.resolved]), [[0, false]]);
+  await close();
+  rmSync(stateFile);
+});
+
+test("a server that is slow to answer is waited for", async (t) => {
+  const slow = createWebServer((_req, res) => setTimeout(() => res.end('{"role":"owner"}'), 2000));
+  const { port, close } = await listening(t, slow);
+  leaveState(port);
+  assertRun(await run(["serve", "--port", "0"]), 0, `owner: http://127.0.0.1:${port}/o/held/\n`);
+  await close();
+  rmSync(stateFile);
+});
+
+test("a state file is replaced when its port is closed or answers as something else", async (t) => {
+  const closed = await listening(t, createServer());
+  await closed.close();
+  const other = await listening(t, createWebServer((_req, res) => res.end("<p>another program</p>")));
+  const refusing = await listening(t, createWebServer((_req, res) => res.writeHead(404).end()));
+  for (const { port } of [closed, other, refusing]) {
+    leaveState(port);
+    const server = await serve();
+    assert.equal(readState(plumbDir).pid, server.child.pid);
+    assertRun(await run(["stop"]), 0, "stopped\n");
+    await server.done;
+  }
 });
 
 test("a state file that is not one reads as none", () => {

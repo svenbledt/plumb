@@ -22,6 +22,8 @@ const DEFAULT_PORT = 4400;
 const DEFAULT_HOURS = 24;
 const MAX_HOURS = 168;
 const ALIVE_MS = 1000;
+// How long a server that does not answer is waited for: a release of a large design holds it up.
+const BUSY_MS = 5000;
 // A share waits for the tunnel's address and a release copies the whole design.
 const ASK_MS = 60_000;
 const STOP_MS = 15_000;
@@ -124,7 +126,7 @@ function writeState(plumbDir, state) {
 }
 
 // A request to the running server, always to this machine and never through a proxy.
-function ask(state, path, { body, timeoutMs = ASK_MS } = {}) {
+function ask(state, path, { body, signal = AbortSignal.timeout(ASK_MS) } = {}) {
   return new Promise((done, fail) => {
     const sent = body === undefined ? undefined : JSON.stringify(body);
     const outgoing = request(
@@ -135,7 +137,7 @@ function ask(state, path, { body, timeoutMs = ASK_MS } = {}) {
         path: `/o/${state.secret}/api/${path}`,
         headers: sent === undefined ? {} : { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(sent) },
         agent: false,
-        signal: AbortSignal.timeout(timeoutMs),
+        signal,
       },
       (answer) => {
         const chunks = [];
@@ -157,18 +159,37 @@ function ask(state, path, { body, timeoutMs = ASK_MS } = {}) {
   });
 }
 
-// The process exists and answers with its secret, so a reused process id or port does not count.
-export async function isAlive(state) {
+// One look at the server a state file names: "alive", "busy" (something is there but has not answered) or "dead".
+export async function probe(state, timeoutMs = ALIVE_MS) {
   try {
     process.kill(state.pid, 0);
   } catch (error) {
-    if (error.code !== "EPERM") return false;
+    if (error.code !== "EPERM") return "dead";
   }
+  const signal = AbortSignal.timeout(timeoutMs);
   try {
-    return (await ask(state, "state", { timeoutMs: ALIVE_MS })).status === 200;
-  } catch {
-    return false;
+    const { status, value } = await ask(state, "state", { signal });
+    // A reused process id or port does not count: only our server takes the secret and answers with the state.
+    return status === 200 && value?.role === "owner" ? "alive" : "dead";
+  } catch (error) {
+    // Anything but a closed port or an answer that is not HTTP may be a live server, whose file must stay.
+    const gone = !signal.aborted && (error.code === "ECONNREFUSED" || error.code?.startsWith("HPE_"));
+    return gone ? "dead" : "busy";
   }
+}
+
+export const isAlive = async (state) => (await probe(state)) === "alive";
+
+// True for a server that answers, false for none. One that stays busy is an error, never taken for none.
+async function answers(state) {
+  const end = Date.now() + BUSY_MS;
+  let result = await probe(state, BUSY_MS);
+  while (result === "busy" && Date.now() < end) {
+    await sleep(200);
+    result = await probe(state, Math.max(end - Date.now(), 1));
+  }
+  if (result === "busy") throw new CliError(`a preview server is running but not answering (pid ${state.pid})`);
+  return result === "alive";
 }
 
 // Reviewers write these, so nothing in them may steer a terminal or pass for a line of ours.
@@ -224,7 +245,7 @@ function designRoot(projectDir, given) {
 async function serve(projectDir, { args, port }) {
   const plumbDir = ensurePlumbDir(projectDir);
   const running = readState(plumbDir);
-  if (running && (await isAlive(running))) return print(`owner: ${running.url}`);
+  if (running && (await answers(running))) return print(`owner: ${running.url}`);
   const preview = await createPreview({ projectDir, root: designRoot(projectDir, args[0] ?? "design"), port });
 
   let ending;
@@ -254,7 +275,7 @@ async function serve(projectDir, { args, port }) {
 
 async function server(projectDir) {
   const state = readState(join(projectDir, ".plumb"));
-  if (!state || !(await isAlive(state))) throw new CliError(NO_SERVER, EXIT.noServer);
+  if (!state || !(await answers(state))) throw new CliError(NO_SERVER, EXIT.noServer);
   return state;
 }
 
@@ -290,7 +311,7 @@ async function change(projectDir, { command, args: [id, text] }) {
   const state = readState(plumbDir);
   // An id is put into an address, so one that cannot be a comment's is turned away here.
   if (!/^[\w-]+$/.test(id)) throw new CliError(NO_COMMENT);
-  if (state && (await isAlive(state))) {
+  if (state && (await answers(state))) {
     const failures = { 404: NO_COMMENT, 400: "a reply must be 1 to 2000 characters", 413: "a reply must be 1 to 2000 characters", full: "the comment takes no more replies" };
     if (command === "reply") await expect(state, `agent/replies/${id}`, { text }, failures);
     else await expect(state, `comments/${id}/resolve`, { resolved: true }, failures);
