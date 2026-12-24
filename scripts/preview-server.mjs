@@ -1,0 +1,389 @@
+// The preview's web server: a design folder behind two secret links, the owner's (live) and the reviewers' (released).
+// Requests may come from the internet through a tunnel, so everything in one is untrusted.
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { copyFileSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, watch } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+
+import { FRAME_CSP, framePage, injectPointer } from "./preview-page.mjs";
+import { addComment, addReply, ensurePlumbDir, loadScreen, removeComment, screenName, setResolved, StoreError } from "./preview-store.mjs";
+
+const HOST = "127.0.0.1";
+const BODY_LIMIT = 16 * 1024;
+const WATCH_DEBOUNCE_MS = 150;
+const RELEASES_KEPT = 10;
+const REVIEWER_POSTS = 20;
+const REVIEWER_WINDOW_MS = 60_000;
+const IDLE_CHECK_MS = 60_000;
+const HTML = "text/html; charset=utf-8";
+const TYPES = {
+  ".html": HTML,
+  ".htm": HTML,
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+};
+// The address holds the secret and a design may load things from other sites, so no referrer is ever sent.
+const COMMON_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
+const STORE_STATUS = { invalid: 400, full: 409, "not-found": 404 };
+
+class HttpError extends Error {
+  constructor(status, code) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const notFound = () => new HttpError(404, "not-found");
+const newSecret = () => randomBytes(16).toString("base64url");
+
+function sameSecret(given, expected) {
+  const [a, b] = [Buffer.from(given), Buffer.from(expected)];
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// The real path of something under the root, or null. Checked after links and Windows short names are resolved, so
+// neither can lead out of the folder or to a dot file.
+function inside(root, path) {
+  try {
+    const real = realpathSync.native(path);
+    const below = relative(realpathSync.native(root), real);
+    const allowed = below !== "" && !isAbsolute(below) && below.split(sep).every((segment) => !segment.startsWith("."));
+    return allowed ? real : null;
+  } catch {
+    return null;
+  }
+}
+
+const isFile = (path) => path !== null && (statSync(path, { throwIfNoEntry: false })?.isFile() ?? false);
+
+// The file a raw address names, decoded once, or null.
+function rawFile(root, address) {
+  let segments;
+  try {
+    segments = decodeURIComponent(address).split("/");
+  } catch {
+    return null;
+  }
+  if (segments.some((segment) => segment === "" || segment.startsWith(".") || /[\\:]/.test(segment))) return null;
+  const path = inside(root, join(root, ...segments));
+  return isFile(path) ? path : null;
+}
+
+function screensIn(root) {
+  try {
+    return readdirSync(root)
+      .filter((name) => screenName(name) !== null && isFile(inside(root, join(root, name))))
+      .map(screenName)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+// Copies what the server would serve and nothing else. A link is followed, except to a folder it sits in.
+function copyDesign(root, from, to, parents = []) {
+  mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(from)) {
+    const source = inside(root, join(from, name));
+    if (source === null || name.startsWith(".")) continue;
+    if (isFile(source)) copyFileSync(source, join(to, name));
+    else if (statSync(source).isDirectory() && !parents.includes(source)) copyDesign(root, source, join(to, name), [...parents, source]);
+  }
+}
+
+function releaseNumbers(releasedDir) {
+  try {
+    return readdirSync(releasedDir)
+      .filter((name) => /^[1-9]\d{0,8}$/.test(name))
+      .map(Number)
+      .sort((a, b) => b - a);
+  } catch {
+    return [];
+  }
+}
+
+function readBody(req) {
+  return new Promise((done, fail) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size <= BODY_LIMIT) chunks.push(chunk);
+      else fail(new HttpError(413, "too-large"));
+    });
+    req.on("end", () => done(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", () => fail(new HttpError(400, "invalid")));
+  });
+}
+
+// An empty body reads as an empty object: a release needs none, and every other post then fails its own checks.
+function parseBody(raw) {
+  let body;
+  try {
+    body = raw === "" ? {} : JSON.parse(raw);
+  } catch {
+    throw new HttpError(400, "invalid");
+  }
+  if (body === null || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "invalid");
+  return body;
+}
+
+// Watches a folder and calls back once a burst of changes is over. Returns null where it cannot be watched.
+function watchFolder(folder, onChange, onLost) {
+  const seen = (_event, name) => {
+    // The preview's own files are under a dot folder, which may lie inside the design's.
+    if (!name || !name.split(/[\\/]/).some((segment) => segment.startsWith("."))) onChange();
+  };
+  for (const recursive of [true, false]) {
+    try {
+      const watcher = watch(folder, { recursive, persistent: false }, seen);
+      watcher.on("error", () => onLost(watcher));
+      return watcher;
+    } catch {
+      // Tried again without the subfolders.
+    }
+  }
+  return null;
+}
+
+// Tells a folder from another one made later at the same place, which an old watcher would not report on.
+function folderKey(folder) {
+  try {
+    const { ino, birthtimeNs } = statSync(folder, { bigint: true });
+    return `${ino}:${birthtimeNs}`;
+  } catch {
+    return null;
+  }
+}
+
+function listen(server, port) {
+  return new Promise((done, fail) => {
+    server.once("error", fail);
+    server.listen(port, HOST, () => {
+      server.off("error", fail);
+      done();
+    });
+  });
+}
+
+export async function createPreview({ projectDir, root, port = 4400, idleMs = 12 * 3600e3, now = Date.now }) {
+  const designDir = resolve(projectDir, root);
+  // Asked for at each use, since the user may delete the folder while the server runs.
+  const plumbDir = () => ensurePlumbDir(projectDir);
+  const releasedDir = join(plumbDir(), "released");
+  const ownerSecret = newSecret();
+  const reviewerSecret = newSecret();
+  const idleCallbacks = [];
+  let releaseNumber = releaseNumbers(releasedDir)[0] ?? 0;
+  let revision = 1;
+  let reviewerPosts = [];
+  let lastRequest = now();
+  let watcher = null;
+  let watchedKey = folderKey(designDir);
+  let debounce;
+
+  function changed() {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => {
+      revision += 1;
+    }, WATCH_DEBOUNCE_MS).unref();
+  }
+
+  function keepWatching() {
+    const key = folderKey(designDir);
+    if (key !== watchedKey) {
+      watcher?.close();
+      watcher = null;
+      watchedKey = key;
+      revision += 1;
+    }
+    if (watcher === null && key !== null) {
+      watcher = watchFolder(designDir, changed, (lost) => {
+        lost.close();
+        if (watcher === lost) watcher = null;
+      });
+    }
+  }
+
+  function release() {
+    if (folderKey(designDir) === null) throw new StoreError("not-found", "the design folder does not exist");
+    plumbDir();
+    const number = releaseNumber + 1;
+    const target = join(releasedDir, String(number));
+    try {
+      copyDesign(designDir, designDir, target);
+    } catch (error) {
+      rmSync(target, { recursive: true, force: true });
+      throw error;
+    }
+    releaseNumber = number;
+    for (const old of releaseNumbers(releasedDir).slice(RELEASES_KEPT)) {
+      try {
+        rmSync(join(releasedDir, String(old)), { recursive: true, force: true });
+      } catch {
+        // Still open somewhere; the next release tries again.
+      }
+    }
+    return number;
+  }
+
+  const servedDir = (role) => (role === "owner" ? designDir : join(releasedDir, String(releaseNumber)));
+
+  function state(role, query) {
+    const screens = screensIn(servedDir(role));
+    const screen = new URLSearchParams(query).get("screen");
+    const comments = screens.includes(screen) ? loadScreen(plumbDir(), screen).comments : [];
+    if (role === "reviewer") return { role, revision: releaseNumber, screens, comments };
+    return { role, revision, screens, comments, share: null, release: releaseNumber };
+  }
+
+  function comment(role, { screen, author, text, pin }) {
+    if (typeof screen !== "string") throw new HttpError(400, "invalid");
+    if (!screensIn(servedDir(role)).includes(screen)) throw notFound();
+    const seen = role === "owner" ? { kind: "revision", number: revision } : { kind: "release", number: releaseNumber };
+    return addComment(plumbDir(), screen, { author, via: role, text, seen, pin });
+  }
+
+  const posts = [
+    { path: /^api\/comments$/, status: 201, run: comment },
+    { path: /^api\/comments\/([\w-]+)\/replies$/, status: 201, run: (role, { author, text }, id) => addReply(plumbDir(), id, { author, via: role, text }) },
+    { path: /^api\/comments\/([\w-]+)\/resolve$/, status: 200, ownerOnly: true, run: (_role, { resolved }, id) => setResolved(plumbDir(), id, resolved) },
+    { path: /^api\/release$/, status: 200, ownerOnly: true, run: () => ({ release: release() }) },
+    { path: /^api\/agent\/replies\/([\w-]+)$/, status: 201, ownerOnly: true, run: (_role, { text }, id) => addReply(plumbDir(), id, { author: "Plumb", via: "agent", text }) },
+  ];
+
+  function countReviewerPost() {
+    const time = now();
+    reviewerPosts = reviewerPosts.filter((at) => time - at < REVIEWER_WINDOW_MS);
+    if (reviewerPosts.length >= REVIEWER_POSTS) throw new HttpError(429, "too-fast");
+    reviewerPosts.push(time);
+  }
+
+  async function answerPost(req, role, path) {
+    const route = posts.find((one) => one.path.test(path) && (role === "owner" || !one.ownerOnly));
+    if (!route) throw notFound();
+    const type = (req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+    if (type !== "application/json") throw new HttpError(415, "unsupported-type");
+    if (role === "reviewer") countReviewerPost();
+    const body = parseBody(await readBody(req));
+    return json(route.status, route.run(role, body, route.path.exec(path)[1]));
+  }
+
+  async function answerRaw(role, address) {
+    const file = rawFile(servedDir(role), address);
+    if (file === null) throw notFound();
+    let body;
+    try {
+      body = await readFile(file);
+    } catch {
+      throw notFound();
+    }
+    const type = TYPES[extname(file).toLowerCase()] ?? "application/octet-stream";
+    if (type === HTML) body = injectPointer(body.toString("utf8"));
+    return { status: 200, headers: { "Content-Type": type, "Access-Control-Allow-Origin": "*" }, body };
+  }
+
+  function answerPage(role) {
+    const nonce = newSecret();
+    return { status: 200, headers: { "Content-Type": HTML, "Content-Security-Policy": FRAME_CSP(nonce) }, body: framePage({ role, nonce }) };
+  }
+
+  const json = (status, value) => ({ status, headers: { "Content-Type": TYPES[".json"] }, body: JSON.stringify(value) });
+
+  async function answer(req) {
+    const [address, query = ""] = req.url.split(/\?(.*)/s);
+    const [, letter, secret, path] = /^\/([or])\/([^/]+)\/(.*)$/s.exec(address) ?? [];
+    if (!letter || !sameSecret(secret, letter === "o" ? ownerSecret : reviewerSecret)) throw notFound();
+    const role = letter === "o" ? "owner" : "reviewer";
+    // Only a request with a link's secret counts, so strangers trying addresses do not keep a forgotten server up.
+    lastRequest = now();
+    keepWatching();
+    if (req.method === "POST") return answerPost(req, role, path);
+    if (req.method === "DELETE" && role === "owner") {
+      const id = /^api\/comments\/([\w-]+)$/.exec(path)?.[1];
+      if (!id || !removeComment(plumbDir(), id)) throw notFound();
+      return { status: 204 };
+    }
+    if (req.method !== "GET") throw notFound();
+    if (path === "") return answerPage(role);
+    if (path === "api/state") return json(200, state(role, query));
+    if (path.startsWith("raw/")) return answerRaw(role, path.slice("raw/".length));
+    throw notFound();
+  }
+
+  function answerError(error) {
+    const status = error instanceof StoreError ? STORE_STATUS[error.code] : error instanceof HttpError ? error.status : 500;
+    if (status === 404) return { status };
+    if (status === 500) process.stderr.write(`plumb: the preview could not answer a request: ${error.message}\n`);
+    return json(status, { error: status === 500 ? "internal" : error.code });
+  }
+
+  const server = createServer(async (req, res) => {
+    const { status, headers, body } = await answer(req).catch(answerError);
+    res.writeHead(status, { ...COMMON_HEADERS, ...headers });
+    res.end(body);
+  });
+
+  try {
+    await listen(server, port);
+  } catch (error) {
+    // EACCES: Windows sets ranges of ports aside and refuses them this way.
+    if (port === 0 || !["EADDRINUSE", "EACCES"].includes(error.code)) throw error;
+    await listen(server, 0);
+  }
+  const { address, port: actualPort } = server.address();
+  keepWatching();
+
+  const idleTimer = setInterval(() => {
+    if (now() - lastRequest < idleMs) return;
+    clearInterval(idleTimer);
+    for (const callback of idleCallbacks) callback();
+  }, Math.min(idleMs, IDLE_CHECK_MS)).unref();
+
+  function close() {
+    clearInterval(idleTimer);
+    clearTimeout(debounce);
+    watcher?.close();
+    watcher = null;
+    return new Promise((done) => {
+      server.close(() => done());
+      server.closeAllConnections();
+    });
+  }
+
+  return {
+    address,
+    port: actualPort,
+    ownerSecret,
+    reviewerSecret,
+    ownerUrl: `http://${address}:${actualPort}/o/${ownerSecret}/`,
+    release,
+    close,
+    onIdle: (callback) => idleCallbacks.push(callback),
+    get revision() {
+      return revision;
+    },
+    get releaseNumber() {
+      return releaseNumber;
+    },
+  };
+}
