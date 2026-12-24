@@ -169,6 +169,8 @@ export async function probe(state, timeoutMs = ALIVE_MS) {
   const signal = AbortSignal.timeout(timeoutMs);
   try {
     const { status, value } = await ask(state, "state", { signal });
+    // A server error may come from our server in trouble, whose file may name a live share.
+    if (status >= 500) return "busy";
     // A reused process id or port does not count: only our server takes the secret and answers with the state.
     return status === 200 && value?.role === "owner" ? "alive" : "dead";
   } catch (error) {
@@ -188,7 +190,9 @@ async function answers(state) {
     await sleep(200);
     result = await probe(state, Math.max(end - Date.now(), 1));
   }
-  if (result === "busy") throw new CliError(`a preview server is running but not answering (pid ${state.pid})`);
+  if (result === "busy") {
+    throw new CliError(`a preview server is running but not answering (pid ${state.pid}); if none is running, delete .plumb/preview.json`);
+  }
   return result === "alive";
 }
 

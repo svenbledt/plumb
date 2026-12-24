@@ -10,7 +10,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { formatComments, isAlive, parseArgs, readState } from "../scripts/preview.mjs";
+import { formatComments, isAlive, parseArgs, probe, readState } from "../scripts/preview.mjs";
 import { addComment, ensurePlumbDir, listComments } from "../scripts/preview-store.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -188,7 +188,7 @@ test("a server that is running but does not answer is left alone", async (t) => 
   const { port, close } = await listening(t, createServer());
   const before = leaveState(port);
   assert.equal(await isAlive(readState(plumbDir)), false);
-  const line = `a preview server is running but not answering (pid ${process.pid})\n`;
+  const line = `a preview server is running but not answering (pid ${process.pid}); if none is running, delete .plumb/preview.json\n`;
   const id = leave("one").id;
   const results = await Promise.all([["serve", "--port", "0"], ["status"], ["release"], ["stop"], ["reply", id, "x"], ["resolve", id]].map((args) => run(args)));
   for (const result of results) {
@@ -206,6 +206,20 @@ test("a server that is slow to answer is waited for", async (t) => {
   const { port, close } = await listening(t, slow);
   leaveState(port);
   assertRun(await run(["serve", "--port", "0"]), 0, `owner: http://127.0.0.1:${port}/o/held/\n`);
+  await close();
+  rmSync(stateFile);
+});
+
+test("a server that answers with a server error keeps its state file", async (t) => {
+  let status = 500;
+  const failing = createWebServer((_req, res) => res.writeHead(status).end());
+  const { port, close } = await listening(t, failing);
+  const before = leaveState(port);
+  for (status of [500, 503]) assert.equal(await probe(readState(plumbDir)), "busy", String(status));
+  const result = await run(["serve", "--port", "0"]);
+  assertRun(result, 1, "");
+  assert.match(result.stderr, /^a preview server is running but not answering/);
+  assert.deepEqual(readFileSync(stateFile), before);
   await close();
   rmSync(stateFile);
 });
