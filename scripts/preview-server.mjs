@@ -54,9 +54,8 @@ const TYPES = {
 };
 // The address holds the secret and a design may load things from other sites, so no referrer is ever sent.
 const COMMON_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
-// Every raw file, since more than HTML can run scripts when opened by itself (SVG does). Without the server's origin
-// they cannot call the API; the design's frame has no origin either, so its fonts need the open Allow-Origin. Only
-// the preview's own page may frame them.
+// Every raw file, as more than HTML can run scripts (SVG does). Without the server's origin they cannot call the API;
+// the design's frame has none either, so its fonts need the open Allow-Origin. Only the preview's own page frames them.
 const RAW_HEADERS = { "Content-Security-Policy": "sandbox allow-scripts allow-forms; frame-ancestors 'self'", "Access-Control-Allow-Origin": "*" };
 const STORE_STATUS = { invalid: 400, full: 409, "not-found": 404 };
 const TUNNEL_ANSWERS = {
