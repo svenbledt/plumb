@@ -750,6 +750,75 @@ test("only the newest 10 releases are kept, and a new server carries on from the
   assert.equal(next.release(), 13);
 });
 
+test("only a real folder counts as a release, and nothing outside it is served", async () => {
+  const released = join(project, ".plumb", "released");
+  const outside = join(project, "outside");
+  mkdirSync(outside);
+  writeFileSync(join(outside, "page.html"), "top secret");
+  mkdirSync(join(released, "5"), { recursive: true });
+  writeFileSync(join(released, "5", "own.html"), "<p>own</p>");
+  symlinkSync(outside, join(released, "5", "out"), "junction");
+  symlinkSync(outside, join(released, "7"), "junction");
+  writeFileSync(join(released, "8"), "a file");
+  const server = await start();
+  extra.push(server);
+  const theirs = (path) => send("GET", `/r/${server.reviewerSecret}/${path}`, { port: server.port });
+  assert.equal(server.releaseNumber, 5);
+  assert.equal((await theirs("raw/own.html")).status, 200);
+  for (const path of ["raw/page.html", "raw/out/page.html"]) assertNotFound(await theirs(path), path);
+
+  assert.equal(server.release(), 6);
+  assert.equal(server.release(), 9, "names that are taken are passed over");
+  assert.deepEqual(readdirSync(outside), ["page.html"], "nothing was written through the link");
+
+  // Swapped while the server runs.
+  rmSync(join(released, "9"), cleanup);
+  symlinkSync(outside, join(released, "9"), "junction");
+  assertNotFound(await theirs("raw/page.html"));
+  assert.deepEqual(JSON.parse((await theirs("api/state")).body).screens, []);
+});
+
+test("a link in the place of the folder of releases is neither read nor written", async () => {
+  const released = join(project, ".plumb", "released");
+  const outside = join(project, "outside");
+  mkdirSync(join(outside, "7"), { recursive: true });
+  writeFileSync(join(outside, "7", "page.html"), "top secret");
+  symlinkSync(outside, released, "junction");
+  const server = await start();
+  extra.push(server);
+  assert.equal(server.releaseNumber, 0);
+  assertNotFound(await send("GET", `/r/${server.reviewerSecret}/raw/page.html`, { port: server.port }));
+  const refused = await post(`${o}/api/release`);
+  assert.deepEqual([refused.status, refused.body], [409, '{"error":"linked"}']);
+  assert.deepEqual(readdirSync(outside), ["7"]);
+});
+
+test("a release appears whole or not at all, and what a killed server left is cleared", async (t) => {
+  const released = join(project, ".plumb", "released");
+  mkdirSync(join(released, "unfinished-abc"), { recursive: true });
+  writeFileSync(join(released, "unfinished-abc", "half.html"), "<p>ha");
+  const server = await start();
+  extra.push(server);
+  assert.equal(server.releaseNumber, 0, "a copy that was cut off is no release");
+
+  writeFileSync(join(design, "other.html"), "<p>other</p>");
+  const copy = fs.copyFileSync;
+  const during = [];
+  let fail = true;
+  replaceFs(t, "copyFileSync", (...args) => {
+    during.push(existsSync(join(released, "1")));
+    if (fail && during.length === 2) throw new Error("the disk is full");
+    return copy(...args);
+  });
+  assert.throws(() => server.release(), /the disk is full/);
+  assert.deepEqual([server.releaseNumber, readdirSync(released)], [0, []]);
+  fail = false;
+  assert.equal(server.release(), 1);
+  assert.deepEqual(during, [false, false, false, false], "no release to be seen while it is copied");
+  assert.deepEqual(readdirSync(released), ["1"]);
+  assert.deepEqual(readdirSync(join(released, "1")).sort(), ["landing.html", "other.html"]);
+});
+
 test("raw files carry their type and may be read from a frame without an origin; the API may not", async () => {
   mkdirSync(join(design, "assets"));
   const types = {

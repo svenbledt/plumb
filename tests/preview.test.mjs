@@ -487,6 +487,14 @@ test("release, then status, shows release 1 and no share", async () => {
   assertRun(await run(["unshare"]), 0, "share: none\n");
 });
 
+test("release says so when a link stands where its folder should be", async () => {
+  await serve();
+  symlinkSync(join(project, "design"), join(plumbDir, "released"), "junction");
+  const result = await run(["release"]);
+  assertRun(result, 1, "");
+  assert.equal(result.stderr, `release failed: a link leads to ${join(plumbDir, "released")}, or it is no folder; remove that and release again\n`);
+});
+
 test("share prints the link and its end, and stopping the server ends the tunnel", async () => {
   // Node stands in for the program and runs the file named by its first argument, "tunnel".
   writeFileSync(join(project, "tunnel"), `require("node:fs").writeFileSync("tunnel.pid", String(process.pid));\n${readFileSync(fake, "utf8")}`);

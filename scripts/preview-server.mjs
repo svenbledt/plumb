@@ -2,7 +2,7 @@
 // Requests may come from the internet through a tunnel, so everything in one is untrusted.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { once } from "node:events";
-import { copyFileSync, createReadStream, mkdirSync, readdirSync, realpathSync, rmSync, statSync, watch } from "node:fs";
+import { copyFileSync, createReadStream, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, statSync, watch } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -23,6 +23,8 @@ const PAGE_LIMIT = 5 * 1024 * 1024;
 const CONNECTIONS = 128;
 const WATCH_DEBOUNCE_MS = 150;
 const RELEASES_KEPT = 10;
+// A release is copied under this name first, which is none of a release.
+const UNFINISHED = "unfinished-";
 const REVIEWER_POSTS = 20;
 const REVIEWER_WINDOW_MS = 60_000;
 const IDLE_CHECK_MS = 60_000;
@@ -130,14 +132,35 @@ function copyDesign(root, from, to, parents = []) {
   }
 }
 
+// A cloned project can hold a link in the place of a folder of Plumb's, and what it leads to is nobody's release.
+function isOwnFolder(path) {
+  try {
+    return lstatSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function releaseNumbers(releasedDir) {
   try {
     return readdirSync(releasedDir)
-      .filter((name) => /^[1-9]\d{0,8}$/.test(name))
+      .filter((name) => /^[1-9]\d{0,8}$/.test(name) && isOwnFolder(join(releasedDir, name)))
       .map(Number)
       .sort((a, b) => b - a);
   } catch {
     return [];
+  }
+}
+
+// Windows refuses to rename a folder while another program, such as a virus scanner, reads a file in it.
+function renameFolder(from, to) {
+  for (let left = 20; ; left -= 1) {
+    try {
+      return renameSync(from, to);
+    } catch (error) {
+      if (left === 0 || !["EPERM", "EACCES", "EBUSY"].includes(error.code)) throw error;
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
   }
 }
 
@@ -295,11 +318,12 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   // Asked for at each use, since the user may delete the folder while the server runs.
   const plumbDir = () => ensurePlumbDir(projectDir);
   const releasedDir = join(plumbDir(), "released");
+  const ownReleases = () => isOwnFolder(plumbDir()) && isOwnFolder(releasedDir);
   const ownerSecret = newSecret();
   const reviewerSecret = newSecret();
   const idleCallbacks = [];
   const stopCallbacks = [];
-  let releaseNumber = releaseNumbers(releasedDir)[0] ?? 0;
+  let releaseNumber = ownReleases() ? (releaseNumbers(releasedDir)[0] ?? 0) : 0;
   let revision = 1;
   let reviewerPosts = [];
   let lastRequest = now();
@@ -343,24 +367,31 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
 
   function release() {
     if (folderKey(designDir) === null) throw new StoreError("not-found", "the design folder does not exist");
-    plumbDir();
-    const number = releaseNumber + 1;
-    const target = join(releasedDir, String(number));
+    if (isOwnFolder(plumbDir()) && !lstatSync(releasedDir, { throwIfNoEntry: false })) mkdirSync(releasedDir);
+    if (!ownReleases()) throw new HttpError(409, "linked");
+    let number = releaseNumber + 1;
+    while (lstatSync(join(releasedDir, String(number)), { throwIfNoEntry: false })) number += 1;
+    // Whole or not there at all: a server killed while it copies leaves no half release to be shown.
+    const copy = mkdtempSync(join(releasedDir, UNFINISHED));
     try {
-      copyDesign(designDir, designDir, target);
-    } catch (error) {
-      rmSync(target, { recursive: true, force: true });
-      throw error;
+      copyDesign(designDir, designDir, copy);
+      renameFolder(copy, join(releasedDir, String(number)));
+      releaseNumber = number;
+    } finally {
+      clearReleases();
     }
-    releaseNumber = number;
-    for (const old of releaseNumbers(releasedDir).slice(RELEASES_KEPT)) {
+    return number;
+  }
+
+  function clearReleases() {
+    const unfinished = readdirSync(releasedDir).filter((name) => name.startsWith(UNFINISHED));
+    for (const old of [...unfinished, ...releaseNumbers(releasedDir).slice(RELEASES_KEPT)]) {
       try {
         rmSync(join(releasedDir, String(old)), { recursive: true, force: true });
       } catch {
         // Still open somewhere; the next release tries again.
       }
     }
-    return number;
   }
 
   // Reviewers see releases only, so there is nothing to share before the first one.
@@ -371,7 +402,12 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
 
   const unshare = () => sharing.stop();
 
-  const servedDir = (role) => (role === "owner" ? designDir : join(releasedDir, String(releaseNumber)));
+  // Null for a reviewer when there is no release that is Plumb's own. Looked at each time, as the folder may be swapped.
+  function servedDir(role) {
+    if (role === "owner") return designDir;
+    const release = join(releasedDir, String(releaseNumber));
+    return ownReleases() && isOwnFolder(release) ? release : null;
+  }
 
   function state(role, query) {
     const screens = screensIn(servedDir(role));
@@ -423,8 +459,9 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   }
 
   async function answerRaw(role, address) {
-    const file = rawFile(servedDir(role), address);
-    if (file === null) throw notFound();
+    const folder = servedDir(role);
+    const file = folder && rawFile(folder, address);
+    if (!file) throw notFound();
     const type = TYPES[extname(file).toLowerCase()] ?? "application/octet-stream";
     const body = await (type === HTML ? readPage(file) : openFile(file));
     return { status: 200, headers: { ...RAW_HEADERS, "Content-Type": type }, body };

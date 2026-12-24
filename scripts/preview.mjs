@@ -548,7 +548,10 @@ const RUN = {
   reply: change,
   resolve: change,
   async release(projectDir) {
-    const value = await expect(await server(projectDir), "release", {}, { 404: "release failed: the design folder does not exist" });
+    const value = await expect(await server(projectDir), "release", {}, {
+      404: "release failed: the design folder does not exist",
+      linked: `release failed: a link leads to ${join(projectDir, ".plumb", "released")}, or it is no folder; remove that and release again`,
+    });
     print(`released: ${value.release}`);
   },
   async unshare(projectDir) {
