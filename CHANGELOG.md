@@ -2,6 +2,26 @@
 
 Releases follow semantic versioning; `.claude/rules/releases.md` says what counts as patch, minor and major.
 
+## 0.5.0 - 2026-12-24
+
+Designs are shown in Plumb's own preview, the same in every agent, and can be shared by link with people elsewhere.
+
+- The preview (`scripts/preview.mjs`): a small web server on the user's machine that shows the design, follows every
+  change without a reload, and takes comments, which can point at a place in the design. Every agent can read them,
+  answer them and mark them done. They are kept in `.plumb/comments/` in the project, which git ignores.
+- The design skill no longer builds a Claude Design artifact, in Claude either. It writes `design/<screen>.html` and
+  shows it in the preview; without Node it gives the file's path. Artifacts from earlier versions stay where they are.
+- `plumb:remote-share` skill: shares a design by link through a Cloudflare Quick Tunnel, after telling the user what
+  that means. People with the link see released versions only and need just a name; what they ask for changes the
+  design only after the user's yes. A share ends after 24 hours unless the user picks another limit, and it can be
+  limited to named email addresses.
+- `plumb:setup` offers the tunnel program (`cloudflared`) as an optional item and no longer lists the artifacts
+  connection. `scripts/doctor.mjs` reports whether it is there.
+- `scripts/doctor.mjs` no longer runs a program that lies in the folder it is started from, as Windows did for `gh`.
+- `scripts/screenshot.mjs` keeps the screenshots it took when Windows still holds the browser's temporary folder.
+
+Not built: a link that works while the user's machine is off.
+
 ## 0.4.0 - 2026-12-09
 
 Plumb installs in Codex and Antigravity as well as Claude Code. Codex is untried so far.

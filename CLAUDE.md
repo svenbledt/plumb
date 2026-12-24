@@ -19,9 +19,10 @@ each of which the plugin answers:
 | No design memory between sessions | a design file in the user's project |
 | An open brief falls back to the average | one named direction, grounded in a reference the user supplies or approves |
 
-Owner decisions (2026-12-08): the design is built as a Claude Design artifact the user gives input on; and when the
-user is unhappy with something Plumb guided them to, Plumb recommends opening an issue on this repository (the
-guidance form in `.github/ISSUE_TEMPLATE/`) and may post it for them, only after they have approved the exact text.
+Owner decisions (2026-12-08): the design is built as a Claude Design artifact the user gives input on (reversed on
+2026-12-24, below); and when the user is unhappy with something Plumb guided them to, Plumb recommends opening an issue
+on this repository (the guidance form in `.github/ISSUE_TEMPLATE/`) and may post it for them, only after they have
+approved the exact text.
 Implementing an approved design is the user's choice; it goes through Superpowers when installed, else a similar
 workflow. The design file is `DESIGN.md` at the user's project root.
 
@@ -29,9 +30,21 @@ Owner decisions (2026-12-08, later): once the design is built Plumb looks at it 
 then keeps asking the user what to change and does what they say; the process is done when the user is happy with
 the design. Dependencies are installed together with the user, never left to them unguided.
 
-Status: early. Two skills exist: `skills/design` (`/plumb:design`), designed in `docs/2026-12-08-design-skill.md`,
-and `skills/setup`, with a reviewer agent, two hooks and three scripts around them. What has and has not been tried is at that page's
-end.
+Owner decisions (2026-12-24):
+
+- Plumb's own preview replaces the Claude Design artifact as the way a design is shown, in every agent, Claude
+  included. This reverses the first decision of 2026-12-08 above, which is kept as history.
+- A reviewer's comment changes the design only after the user's yes. The user's own comments count as the user
+  speaking.
+- People a design is shared with see released versions only; the user sees it live.
+- The preview's own frame is always dark. The design inside it is shown as designed.
+- Sharing goes through a tunnel from the user's machine (`cloudflared`, which the user installs). Hosting a design on
+  the user's own server is a later release and is not built; a service hosted by Plumb is not planned.
+
+Status: early. Three skills exist: `skills/design` (`/plumb:design`), designed in `docs/2026-12-08-design-skill.md`;
+`skills/remote-share` (`/plumb:remote-share`), designed with the preview in `docs/2026-12-24-preview-server.md`; and
+`skills/setup` (`/plumb:setup`). Around them are a reviewer agent, two hooks, the preview server and four smaller tools.
+What has and has not been tried is at the end of those two pages.
 
 ## Layout
 
@@ -45,8 +58,9 @@ The repository root is both the plugin and its marketplace.
 .antigravity-plugin/plugin.json   the Antigravity manifest
 rules/design-memory.md            the design memory note for agents without the hooks (Antigravity)
 skills/design/SKILL.md            the design skill: the conversation, the design, the design file
-skills/design/*.md                its reference files (rework, seeing, unchosen parts, techniques, stack, design file,
-                                  implementing, reporting a fault)
+skills/design/*.md                its reference files (the preview and its comments, rework, seeing, unchosen parts,
+                                  techniques, stack, design file, implementing, reporting a fault)
+skills/remote-share/SKILL.md      shares a design by link with people elsewhere, and stops sharing it
 skills/<name>/SKILL.md            one folder per further skill, with its reference files beside it
 claude-code/agents/design-critic.md  the reviewer: an agent in Claude Code, and the brief a read-only subagent gets elsewhere
 hooks/claude-code.json            the hooks (Claude Code only): design memory at session start, colour drift after an edit
@@ -56,7 +70,16 @@ scripts/contrast.mjs              a contrast ratio tool the skill runs
 scripts/screenshot.mjs            screenshots of a design, so the skill can look at what it built
 scripts/doctor.mjs                reports which programs Plumb uses are present
 scripts/tokens.mjs                prints a stylesheet's custom properties, to build a design from real values
-tests/                            tests for the hooks and scripts
+scripts/preview.mjs               the preview's command line: serve, release, share, comments and the rest
+scripts/preview-server.mjs        its web server: the owner's live link and the reviewers' released one
+scripts/preview-page.mjs          the page around the design, with the comment panel
+scripts/preview-pointer.mjs       the script put into a shown design, to point at a place in it
+scripts/preview-store.mjs         the comment files in the user's project
+scripts/preview-tunnel.mjs        finds and runs the tunnel program, and ends a share on time
+scripts/on-path.mjs               finds a program through PATH alone, never in the working folder
+tests/*.test.mjs                  tests for the hooks, scripts and manifests
+tests/browser.mjs                 a headless browser the page tests drive
+tests/fixtures/                   stand-ins for the tests (a tunnel program that uses no network)
 commands/                         slash commands, when a skill needs an explicit entry point
 docs/                             designs and decisions, as dated pages (docs/YYYY-MM-DD-<topic>.md)
 .github/                          issue forms (guidance, bug, idea) and the pull request template

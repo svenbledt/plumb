@@ -18,13 +18,16 @@
   - patch: wording fixes that do not change what a skill does
   - minor: a new skill or command, or a skill that does more
   - major: a breaking change, which here means a renamed or removed skill or command, or a change to the name, place
-    or format of the design file the plugin writes into users' projects
+    or format of the files the plugin keeps in users' projects: the design file, and since 0.5.0 the comment files,
+    `.plumb/comments/<screen>.json` in format 1. The rest of `.plumb/` is working state and may change
+- The skills are `design`, `setup` and `remote-share`; in Claude Code each is also a command (`/plumb:remote-share`).
 - A release is a commit on `main` that bumps the version, tagged `v<version>`, with a line in `CHANGELOG.md`.
 - The plugin bundles no dependencies and runs no install step of its own. What it uses from the user's machine
-  (Node, a browser, the GitHub CLI) and from their Claude setup (a browser tool, the artifacts connection,
-  a documentation or search tool, Superpowers) is checked by `plumb:setup`, which installs what is missing together with the user, one item at a
-  time and only on their yes (owner decision, 2026-12-08). A skill never leaves the user with a bare error, and never
-  installs anything silently. Every such item stays optional: the skill says what it does instead.
+  (Node, a browser, the GitHub CLI, the tunnel program `cloudflared`) and from their coding agent's setup (a browser
+  tool, a documentation or search tool, Superpowers) is checked by `plumb:setup`, which installs what is missing
+  together with the user, one item at a time and only on their yes (owner decision, 2026-12-08). A skill never leaves
+  the user with a bare error, and never installs anything silently. Every such item stays optional: the skill says
+  what it does instead.
 - Hooks and scripts are plain Node modules (`.mjs`) using only Node's built-in modules, so nothing is installed.
   They need Node 20 or newer on the user's machine; the skills work without it.
 - Every pull request that changes what the plugin ships (skills, agents, hooks, scripts, manifests) raises the
@@ -35,4 +38,8 @@
   worth adding, anything superseded), the text is corrected, and the "Last reviewed" date is set. The workflow
   `.github/workflows/techniques-review.yml` opens an issue for it on the first of each month. A review with no
   changes still updates the date. A correction is a patch release; a new kind of technique is a minor one.
-- The plugin never collects or sends anything. It reads and writes only inside the user's project.
+- The plugin collects nothing and sends nothing, with one exception (owner decision, 2026-12-24): a design is served
+  to other people when, and only while, the user has asked Plumb to share it, through a tunnel program the user
+  installed, after being told what that means. A feedback issue is the user's own post: it goes out from their GitHub
+  account, once they have approved its exact text. `README.md` says the same; the two change together.
+- The plugin reads and writes only inside the user's project.

@@ -6,7 +6,7 @@ Ask a coding agent for a dashboard and you get the average dashboard. Plumb make
 default: it talks the screen through with you first, settles on one direction tied to a real reference, writes the
 decisions into a design file your project keeps, and checks the built result by looking at it.
 
-**Status: early.** One skill, new and lightly tried. Reports are welcome.
+**Status: early.** Three skills, lightly tried; the preview and sharing are new in 0.5.0. Reports are welcome.
 
 ## The same request, with and without
 
@@ -55,9 +55,11 @@ Ask for a page, a screen or a redesign and Plumb takes over before any code is w
    the direction, typefaces, colour, and the techniques that would bring it to life on your stack (texture, depth
    on scroll, transitions, motion), looked up at the time when a documentation or search tool is there, and marked as from memory when not. In a new project it also guides you through
    choosing what to build it with.
-3. It builds the design as a Claude Design artifact (or a local HTML file) with realistic content.
-4. It looks at the rendered page itself, at desktop and phone width, and fixes what it sees before showing you.
-5. It asks what you want changed, does that, looks again, and asks again. It is done when you are happy, not before.
+3. It builds the design as an HTML file with realistic content and shows it in a preview on your machine, which
+   follows every change as it is made.
+4. It looks at the rendered page itself, at desktop and phone width, and fixes what it sees before asking you about it.
+5. It asks what you want changed, does that, looks again, and asks again. You answer in the conversation, or comment
+   in the preview and point at the part you mean. It is done when you are happy, not before.
 6. It writes the decisions to `DESIGN.md` in your project, so later sessions follow them.
 
 Afterwards it can implement the design if you ask: through [Superpowers](https://github.com/obra/superpowers) when
@@ -74,21 +76,45 @@ It lists what your interface is known by and asks what you want to keep; what yo
 It shows counts and screenshots of the habits it found in your code and asks whether that is what you mean, and it
 tells you what it would remove before it builds anything.
 
+## Sharing a design
+
+To show a design to a customer or a colleague, ask Plumb to share it, or run `/plumb:remote-share`. They need the link
+and a name to comment under, no account. They see the last version Plumb released, not the work in progress, and can
+point at the part they mean. Plumb tells you what they said and what it would change; the design changes only when you
+say yes.
+
+Before every share Plumb tells you what it means, and asks:
+
+- Anyone with the link can see the design and comment on it. You can limit it to email addresses you name instead;
+  Cloudflare then emails each person a code.
+- The traffic passes through Cloudflare, by a tunnel from your machine. It needs the program `cloudflared`, which
+  Plumb helps you install, and no Cloudflare account.
+- The link works for 24 hours, or for the 1 to 168 hours you choose, and ends earlier when you stop it or the preview
+  stops, which closing your session may do. While your machine sleeps it cannot be reached.
+- Comments are kept in `.plumb/` in your project, which git ignores.
+
+To stop, tell Plumb to stop sharing, or run `/plumb:remote-share` again. A link that works while your machine is off,
+from your own server, is planned and not built. Plumb runs no service of its own.
+
 ## What is in it
 
-- **A skill**, `plumb:design`: the conversation, the design, the design file.
-- **A reviewer agent**, `plumb:design-critic`: reads a draft with fresh eyes before you see it and reports where it
-  fails the person it is for.
+- **The design skill**, `plumb:design`: the conversation, the design, the design file.
+- **A reviewer agent**, `plumb:design-critic`: reads a draft with fresh eyes and reports where it fails the person it
+  is for.
 - **Two hooks**, in Claude Code. At session start, a project with a `DESIGN.md` tells Claude to read it before touching any
   interface. After an edit to a stylesheet or component, a note names any colour the edit added that the design file
   does not hold, whether written as hex, `rgb()`, `hsl()` or a colour keyword. Both only advise; neither blocks anything.
   In Antigravity a short rule does the first job: it tells the agent to read `DESIGN.md` before
   interface work.
+- **The preview**: a small web server, reachable from your machine only until you share it, that shows the design and
+  keeps the comments on it in your project. Unless a design is being shared, it stops by itself after 12 hours
+  without use.
 - **Four small tools** the skills run: contrast ratios, so text contrast is computed and not guessed; screenshots
   through a browser already on your machine, so Plumb sees what it built; your stylesheet's real token values; and
   a check of what is installed.
 - **A setup skill**, `plumb:setup`: checks what Plumb can use on your machine and installs what is missing together
   with you, one item at a time and only when you say yes.
+- **A sharing skill**, `plumb:remote-share`: gives other people a link to a design, and ends it.
 
 ## What it uses
 
@@ -97,15 +123,17 @@ you through adding it.
 
 | | Used for |
 | --- | --- |
-| Node 20 or newer | the hooks and the tools |
+| Node 20 or newer | the preview, the hooks and the tools |
 | Chrome, Edge or Chromium | Plumb looking at its own designs |
 | A browser tool in your agent | checking hover, focus and other states |
-| The Claude artifacts connection (Claude only) | designs as Claude Design artifacts instead of local files |
+| `cloudflared` | sharing a design by link; 2026.9.2 or newer to limit it to named people |
 | Superpowers | implementing a finished design |
 | A documentation or search tool in your agent | checking that a recommended library or feature is current |
 | GitHub CLI | posting a feedback issue for you |
 
-Plumb collects nothing and sends nothing.
+Plumb collects nothing and sends nothing, with one exception: a design is served to other people when, and only while,
+you have asked Plumb to share it, through a tunnel program you installed, after being told what that means. A feedback
+issue is your own post: it goes out from your GitHub account, once you have approved its exact text.
 
 ## Install
 
@@ -136,7 +164,7 @@ The design conversation, the design, the visual check and `DESIGN.md` are the sa
 
 | | Claude Code | Antigravity | Codex |
 | --- | --- | --- | --- |
-| The design is built as | a Claude Design artifact, or a local HTML file | a local HTML file | a local HTML file |
+| The design is shown in | Plumb's preview | Plumb's preview | Plumb's preview |
 | `DESIGN.md` is brought up when a session starts | by a hook | by a rule | no; the skill reads it when it runs |
 | A note when an edit adds a colour the design file lacks | yes | no | no |
 | The reviewer | its own agent | a read-only subagent given the reviewer's brief | a read-only subagent given the reviewer's brief |
@@ -152,7 +180,7 @@ If Plumb steered a design somewhere you did not want, that is a fault in Plumb w
 ```
 claude plugin validate .      check the Claude manifests
 agy plugin validate .         check the Antigravity manifest
-node --test "tests/*.test.mjs"   test the hooks and the contrast tool
+node --test "tests/*.test.mjs"   test the hooks and the scripts
 claude --plugin-dir .         run a session with the working copy loaded
 ```
 

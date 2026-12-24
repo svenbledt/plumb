@@ -12,7 +12,7 @@
 
 - Request given:
 - What Plumb did:
-- Design looked at (artifact or file, and what you saw):
+- Design looked at (in the preview or as a file, and what you saw):
 
 ## AI use
 
@@ -32,4 +32,4 @@ Model and tool: <!-- for example: Claude Opus 5.5 in Claude Code; write "none" i
 - [ ] The wording is this project's own, not copied from an article, another plugin or a prompt collection
 - [ ] `README.md` still matches what the plugin does
 - [ ] Commit messages follow Conventional Commits (`.claude/rules/commits.md`), with no tool or AI attribution
-- [ ] Breaking change (a renamed skill or command, or a change to the design file's name, place or format): marked with `!` and noted above, or not applicable
+- [ ] Breaking change (a renamed skill or command, or a change to the name, place or format of the design file or the comment files): marked with `!` and noted above, or not applicable

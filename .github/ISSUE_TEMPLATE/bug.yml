@@ -53,12 +53,13 @@ body:
     validations:
       required: true
   - type: dropdown
-    id: artifacts
+    id: shown
     attributes:
-      label: Was the design built as a Claude artifact?
+      label: How was the design shown to you?
       options:
-        - "Yes"
-        - No, as a local file
+        - In Plumb's preview, on my machine
+        - In Plumb's preview, through a shared link
+        - As a file I opened myself
         - It did not get that far
     validations:
       required: true

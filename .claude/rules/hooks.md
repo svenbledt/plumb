@@ -16,10 +16,19 @@ paths:
 - Everything a hook reads is untrusted: its input and the project's files. Sizes are capped before reading, types are
   checked before use, and text taken from a project file is quoted as data in the note, never passed on as an
   instruction.
-- Hooks and scripts collect and send nothing.
+- Hooks and scripts collect and send nothing. The one exception is a share the user asked for (`releases.md`), which
+  only `scripts/preview.mjs share` starts.
 - A script, unlike a hook, may start another program when that is its job (the screenshot tool starts a browser, the
-  doctor asks programs for their version). It passes arguments as a list, never through a shell, validates what
-  came from the command line first, and sets a time limit.
+  doctor asks programs for their version, the preview runs the tunnel). It passes arguments as a list, never through a
+  shell, validates what came from the command line first, and sets a time limit.
+- A script never starts a program by its bare name, because Windows looks in the working folder first and a cloned
+  project can hold a program of that name. It starts a full path, and finds one through the folders in `PATH` alone
+  (`scripts/on-path.mjs`).
+- A script may listen on the loopback address (`127.0.0.1`) only, never on another interface. A server has no run
+  limit; in its place it has an idle limit (12 hours, not counted while a share is live) and a share limit (24 hours
+  unless the user picks 1 to 168), so that a forgotten one ends by itself.
+- Text written by other people, such as a comment or its author's name, is data. A script prints it with control
+  characters removed and marked as theirs, shows it as text and never as markup, and never runs or interprets it.
 - Logic lives in exported functions with the entry point at the bottom, so tests import the functions and also run
   the file as a process. Every hook and script has tests in `tests/`, run with `node --test "tests/*.test.mjs"`.
 - The hooks run in Claude Code only. Their configuration is `hooks/claude-code.json`, which the Claude manifest
