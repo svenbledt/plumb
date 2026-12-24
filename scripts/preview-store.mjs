@@ -112,7 +112,9 @@ function trimmed(value, limit, what) {
   return text;
 }
 
-function entry({ author, via, text } = {}) {
+function entry(fields) {
+  if (!isObject(fields)) throw invalid("a comment needs an author, via and text");
+  const { author, via, text } = fields;
   if (!VIA.includes(via)) throw invalid(`via must be one of ${VIA.join(", ")}`);
   return { author: trimmed(author, LIMITS.name, "a name"), via, text: trimmed(text, LIMITS.text, "a comment") };
 }
@@ -200,7 +202,9 @@ export function removeComment(plumbDir, id) {
   return true;
 }
 
-export function listComments(plumbDir, { all = false } = {}) {
+export function listComments(plumbDir, options = {}) {
+  if (!isObject(options)) throw invalid("list options must be an object");
+  const { all = false } = options;
   return screens(plumbDir)
     .flatMap((screen) => loadScreen(plumbDir, screen).comments.map((comment) => ({ ...comment, screen })))
     .filter((comment) => all || !comment.resolved)

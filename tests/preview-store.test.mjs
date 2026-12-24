@@ -54,6 +54,7 @@ test("empty or over-long text and names are refused", () => {
     assert.throws(() => addComment(dir, "landing", input(bad)), { code: "invalid" }, JSON.stringify(bad));
   }
   assert.throws(() => addComment(dir, "landing"), StoreError);
+  assert.throws(() => addComment(dir, "landing", null), { code: "invalid" });
   assert.deepEqual(loadScreen(dir, "landing").comments, []);
   const longest = addComment(dir, "landing", input({ author: ` ${"n".repeat(LIMITS.name)} `, text: ` ${"x".repeat(LIMITS.text)} ` }));
   assert.equal(longest.author.length, 60);
@@ -105,6 +106,7 @@ test("reply, resolve and remove find a comment by id across screens, and report 
   assert.deepEqual(stored("landing").comments[0], replied);
   assert.throws(() => addReply(dir, c.id, reply({ text: " " })), { code: "invalid" });
   assert.throws(() => addReply(dir, c.id, reply({ via: "admin" })), { code: "invalid" });
+  assert.throws(() => addReply(dir, c.id, null), { code: "invalid" });
 
   assert.equal(setResolved(dir, c.id, true).resolved, true);
   assert.equal(stored("landing").comments[0].resolved, true);
@@ -122,6 +124,7 @@ test("reply, resolve and remove find a comment by id across screens, and report 
 
 test("listComments leaves resolved ones out unless all is asked", () => {
   assert.deepEqual(listComments(dir), []);
+  assert.throws(() => listComments(dir, null), { code: "invalid" });
   writeScreen("about", [record("c2", { at: "2026-12-24T12:00:00.000Z" })]);
   writeScreen("landing", [record("c1"), record("c3", { at: "2026-12-24T11:00:00.000Z", resolved: true })]);
   writeFileSync(join(dir, "comments", "notes.txt"), "not a comment file");
