@@ -164,7 +164,7 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
   const design = (html, name = "landing") => writeFileSync(join(project, "design", `${name}.html`), `<!doctype html><body>${html}</body>`);
   async function show(hash = "") {
     // Until the server has noticed the test's own files; the page would otherwise load the design a second time.
-    await sleep(500);
+    for (let quiet = null; quiet !== preview.revision; await sleep(500)) quiet = preview.revision;
     page = await browser.open(preview.ownerUrl + hash);
   }
   const press = (id) => page.run(`document.getElementById(${JSON.stringify(id)}).click()`);
@@ -384,9 +384,11 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
     t.after(() => requests.unsubscribe(note));
     design('<h1>Bread</h1><script>addEventListener("load", () => setTimeout(() => { const end = Date.now() + 2500; while (Date.now() < end); }))</script>');
     await show();
+    const shown = preview.revision;
     await page.untilInDesign("document.querySelector('h1') !== null && document.readyState === 'complete'");
     await sleep(4000);
-    assert.equal(asked, 1, "the design was asked for once");
+    // A system that reports the test's own file late has the page load it once more, which is not the matter here.
+    assert.ok(asked >= 1 && asked <= 1 + preview.revision - shown, `the design was asked for ${asked} times`);
     assert.equal(await page.run("document.getElementById('notice').textContent"), "");
     assert.equal(await page.run("document.getElementById('left').hidden"), true);
     assert.equal(await page.run("document.getElementById('design').hidden"), false);
