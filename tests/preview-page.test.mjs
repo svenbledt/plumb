@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
-import { promisify } from "node:util";
+import { after, afterEach, before, beforeEach, describe, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createContext, Script } from "node:vm";
 
 import { FRAME_CSP, framePage, injectPointer, readPin } from "../scripts/preview-page.mjs";
 import { createPreview } from "../scripts/preview-server.mjs";
 import { findBrowser } from "../scripts/screenshot.mjs";
+import { startBrowser } from "./browser.mjs";
 
-const browser = findBrowser();
+const browserPath = findBrowser();
 const cleanup = { recursive: true, force: true, maxRetries: 5, retryDelay: 200 };
 const ROLES = ["owner", "reviewer"];
 const scriptsIn = (html) => [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
@@ -127,6 +127,13 @@ test("a pin from the design is checked before it is used, and copied field by fi
   for (const change of wrong) assert.equal(readPin({ ...pin, ...change }), null, JSON.stringify(change));
 });
 
+test("the page is dark whatever the system says, and hands no colour scheme to the design", () => {
+  const style = /<style[^>]*>([\s\S]*?)<\/style>/.exec(framePage({ role: "owner", nonce: "n" }))[1];
+  assert.doesNotMatch(style, /prefers-color-scheme|light-dark\(/);
+  assert.match(style, /:root \{[^}]*color-scheme: dark;/);
+  assert.match(style, /#design \{[^}]*color-scheme: normal;/);
+});
+
 test("the policy allows nothing from elsewhere", () => {
   assert.equal(
     FRAME_CSP("n"),
@@ -134,42 +141,201 @@ test("the policy allows nothing from elsewhere", () => {
   );
 });
 
-async function rendered(url, profile) {
-  // The virtual clock runs ahead of a frame in another process, which a sandboxed frame is unless told otherwise.
-  const args = [
-    "--disable-features=IsolateSandboxedIframes",
-    "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-    "--virtual-time-budget=8000", `--user-data-dir=${profile}`, "--window-size=1280,900", "--dump-dom", url,
-  ];
-  return (await promisify(execFile)(browser, args, { timeout: 45_000, maxBuffer: 8 * 1024 * 1024 })).stdout;
-}
+describe("in a browser", { skip: browserPath === null && "no browser on this machine" }, () => {
+  const PIN = { selector: "h1", x: 0.5, y: 0.5, width: 900 };
+  const LOST = "[...document.querySelectorAll('.lost')].filter((one) => !one.hidden).map((one) => one.textContent).join()";
+  let browser;
+  let project;
+  let preview;
+  let page;
 
-test("in a browser, markup in a comment is text and a lost place is said to be lost", { skip: browser === null && "no browser on this machine" }, async () => {
-  const project = mkdtempSync(join(tmpdir(), "plumb-page-"));
-  mkdirSync(join(project, "design"));
-  writeFileSync(join(project, "design", "landing.html"), "<!doctype html><body><h1>Bread</h1></body>");
-  const preview = await createPreview({ projectDir: project, root: "design", port: 0 });
-  try {
-    const post = async (path, body) => {
-      const answer = await fetch(preview.ownerUrl + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      assert.equal(answer.status, 201);
-      return answer.json();
-    };
-    const hostile = "<img src=x onerror=alert(1)></script><b>bold</b>";
-    const pin = { x: 0.5, y: 0.5, width: 900 };
-    const { id } = await post("api/comments", { screen: "landing", author: "<i>Ana</i>", text: hostile, pin: { ...pin, selector: "h1" } });
-    await post(`api/comments/${id}/replies`, { author: "<u>Bo</u>", text: hostile });
-    await post("api/comments", { screen: "landing", author: "Cy", text: "gone", pin: { ...pin, selector: "footer > img" } });
+  const design = (html, name = "landing") => writeFileSync(join(project, "design", `${name}.html`), `<!doctype html><body>${html}</body>`);
+  const show = async () => (page = await browser.open(preview.ownerUrl));
+  const press = (id) => page.run(`document.getElementById(${JSON.stringify(id)}).click()`);
+  const fromDesign = (message) => page.inDesign(`parent.postMessage(${JSON.stringify({ plumb: message[0], ...message[1] })}, "*")`);
+  // Long enough for a message to have been handled, for the checks that nothing happens.
+  const settle = () => sleep(200);
+  const polls = (count) => page.until(`performance.getEntriesByType("resource").filter(({ name }) => name.includes("api/state")).length >= ${count}`);
 
-    const html = (await rendered(preview.ownerUrl, join(project, "browser"))).replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "");
-    assert.equal(html.match(/&lt;img src=x onerror=alert\(1\)&gt;&lt;\/script&gt;&lt;b&gt;bold&lt;\/b&gt;/g)?.length, 2, "comment and reply");
-    assert.match(html, /&lt;i&gt;Ana&lt;\/i&gt;/);
-    assert.match(html, /&lt;u&gt;Bo&lt;\/u&gt;/);
-    assert.doesNotMatch(html, /<(img|b|i|u)\b/);
-    const lost = [...html.matchAll(/<p class="lost"([^>]*)>([^<]*)/g)].filter(([, attributes]) => !attributes.includes("hidden"));
-    assert.deepEqual(lost.map(([, , words]) => words), ["Place 2 is no longer on the page"]);
-  } finally {
+  async function post(path, body) {
+    const answer = await fetch(preview.ownerUrl + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    assert.equal(answer.status, 201);
+    return answer.json();
+  }
+  const comment = (over) => post("api/comments", { screen: "landing", author: "Ana", text: "too small", pin: null, ...over });
+
+  before(async () => {
+    browser = await startBrowser(browserPath);
+  });
+  after(() => browser?.close());
+  beforeEach(async () => {
+    project = mkdtempSync(join(tmpdir(), "plumb-page-"));
+    mkdirSync(join(project, "design"));
+    design("<h1>Bread</h1>");
+    preview = await createPreview({ projectDir: project, root: "design", port: 0 });
+  });
+  afterEach(async () => {
+    await page?.close();
+    page = null;
     await preview.close();
     rmSync(project, cleanup);
-  }
+  });
+
+  test("markup in a comment is text, and a lost place is said to be lost", async () => {
+    const hostile = "<img src=x onerror=alert(1)></script><b>bold</b>";
+    const { id } = await comment({ author: "<i>Ana</i>", text: hostile, pin: PIN });
+    await post(`api/comments/${id}/replies`, { author: "<u>Bo</u>", text: hostile });
+    await comment({ pin: { ...PIN, selector: "footer > img" } });
+    await show();
+    await page.until(`${LOST} === "Place 2 is no longer on the page"`);
+    assert.deepEqual(await page.run("[...document.querySelectorAll('.words')].map((one) => one.textContent)"), [hostile, hostile, "too small"]);
+    assert.deepEqual(await page.run("[...document.querySelectorAll('.author')].map((one) => one.textContent)"), ["<i>Ana</i>", "<u>Bo</u>", "Ana"]);
+    assert.equal(await page.run("document.querySelectorAll('.panel img, .panel b, .panel i, .panel u').length"), 0);
+  });
+
+  test("only the design's own window is listened to", async () => {
+    await comment({ pin: PIN });
+    await show();
+    await page.untilInDesign("document.querySelector('plumb-marks') !== null");
+    await settle();
+    await page.run("postMessage({ plumb: 'pins', missing: [1] }, '*')");
+    await settle();
+    assert.equal(await page.run(LOST), "", "the same words from the page's own window");
+    await fromDesign(["pins", { missing: [1] }]);
+    await page.until(`${LOST} === "Place 1 is no longer on the page"`);
+  });
+
+  test("a pin is taken only while pointing, and only when it is valid", async () => {
+    await show();
+    await page.untilInDesign("document.querySelector('h1') !== null");
+    await page.until("document.title.startsWith('landing')");
+    await fromDesign(["pointed", { pin: PIN }]);
+    await settle();
+    assert.equal(await page.run("document.getElementById('place').hidden"), true, "nobody asked for it");
+
+    await press("point");
+    await fromDesign(["pointed", { pin: { ...PIN, x: 7 } }]);
+    await page.until("document.getElementById('notice').textContent.startsWith('That place could not be marked')");
+    assert.equal(await page.run("document.getElementById('place').hidden"), true);
+
+    await press("point");
+    await fromDesign(["pointed", { pin: PIN }]);
+    await page.until("!document.getElementById('place').hidden");
+  });
+
+  test("a changed file shows by itself, scrolled to where it was", async () => {
+    const tall = (title) => design(`<h1>${title}</h1><div style="height: 5000px"></div>`);
+    tall("Bread");
+    await show();
+    await page.untilInDesign("document.querySelector('h1').textContent === 'Bread' && document.readyState === 'complete'");
+    await settle();
+    await page.inDesign("scrollTo(0, 1200)");
+    await settle();
+    tall("Rye");
+    await page.untilInDesign("document.querySelector('h1').textContent === 'Rye' && scrollY === 1200");
+  });
+
+  test("comments appear by themselves and are drawn again only when they changed", async () => {
+    const { id } = await comment();
+    await post(`api/comments/${id}/replies`, { author: "Bo", text: "first" });
+    await show();
+    await page.until("document.querySelector('.replies > li') !== null");
+    await page.run("document.querySelector('.replies > li').kept = true");
+    await polls((await page.run("performance.getEntriesByType('resource').filter(({ name }) => name.includes('api/state')).length")) + 2);
+    assert.equal(await page.run("document.querySelector('.replies > li').kept"), true);
+    await post(`api/comments/${id}/replies`, { author: "Bo", text: "second" });
+    await page.until("document.querySelectorAll('.replies > li').length === 2");
+  });
+
+  test("a late answer for the screen before does not show over the new one", async () => {
+    design("<h1>About</h1>", "about");
+    await comment({ text: "on landing" });
+    await comment({ text: "on about", screen: "about" });
+    page = await browser.open(`${preview.ownerUrl}#screen=landing`);
+    const words = "document.getElementById('open').textContent";
+    await page.until(`${words}.includes("on landing")`);
+    await page.run(`(() => {
+      const real = fetch;
+      window.fetch = async (...request) => {
+        const answer = await real(...request);
+        if (!window.release && String(request[0]).includes("screen=landing")) await new Promise((go) => (window.release = go));
+        return answer;
+      };
+    })()`);
+    await page.until("window.release !== undefined");
+    await page.run("(() => { const list = document.getElementById('screens'); list.value = 'about'; list.dispatchEvent(new Event('change')); })()");
+    await page.until(`${words}.includes("on about")`);
+    const after = await page.run(`(async () => { release(); await new Promise((go) => setTimeout(go, 100)); return ${words}; })()`);
+    assert.match(after, /on about/);
+    assert.doesNotMatch(after, /on landing/);
+  });
+
+  test("a design that leaves by itself is put back once, then the page stops and says so", async () => {
+    design("<h1>Bread</h1><script>setTimeout(() => (location.href = 'https://plumb.invalid/'), 50)</script>");
+    // The write is a new version, and each version may be put back once.
+    while (preview.revision === 1) await sleep(50);
+    await sleep(500);
+    await show();
+    await page.run("(() => { window.loads = 0; document.getElementById('design').addEventListener('load', () => (loads += 1)); })()");
+    await page.until("!document.getElementById('left').hidden");
+    const loads = await page.run("loads");
+    assert.ok(loads <= 4, `two of its own and two refused, not ${loads}`);
+    await sleep(3000);
+    assert.equal(await page.run("loads"), loads, "and no more");
+    assert.match(await page.run("document.getElementById('left').innerText"), /by itself/);
+    assert.equal(await page.run("document.getElementById('notice').textContent"), "", "no word that it was put back");
+
+    await press("again");
+    await page.until(`loads > ${loads} && !document.getElementById('left').hidden`);
+    design("<h1>Stays</h1>");
+    await page.untilInDesign("document.querySelector('h1').textContent === 'Stays'");
+    await sleep(1500);
+    assert.equal(await page.run("document.getElementById('left').hidden"), true);
+  });
+
+  test("a followed link that leaves the design brings it back", async () => {
+    await show();
+    await page.untilInDesign("document.querySelector('h1') !== null && document.readyState === 'complete'");
+    await sleep(1500);
+    await page.inDesign("setTimeout(() => (location.href = 'https://plumb.invalid/'))");
+    await page.until("document.getElementById('notice').textContent.startsWith('That page is not part of the preview')");
+    await page.untilInDesign("document.querySelector('h1') !== null");
+    assert.equal(await page.run("document.getElementById('left').hidden"), true);
+  });
+
+  test("a part of an open modal dialog can be pointed at, and does not notice", async () => {
+    design(`<h1>Bread</h1><dialog><button id="buy">Buy</button></dialog><script>
+      window.noticed = [];
+      const buy = document.getElementById("buy");
+      for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) buy.addEventListener(type, () => noticed.push(type));
+      document.querySelector("dialog").showModal();
+    </script>`);
+    await show();
+    await page.untilInDesign("document.querySelector('dialog').open");
+    await page.until("document.title.startsWith('landing')");
+    await settle();
+    await press("point");
+    await settle();
+    const [left, top] = await page.run("(() => { const { x, y } = document.getElementById('design').getBoundingClientRect(); return [x, y]; })()");
+    const [x, y] = await page.inDesign("(() => { const { x, y, width, height } = buy.getBoundingClientRect(); return [x + width / 2, y + height / 2]; })()");
+    await page.click(left + x, top + y);
+    await page.until("!document.getElementById('place').hidden");
+    assert.deepEqual(await page.inDesign("noticed"), []);
+    assert.equal(await page.inDesign("document.querySelector('dialog').open"), true);
+    assert.equal(await page.inDesign("document.querySelector('plumb-marks').matches(':popover-open')"), true, "the mark is above the dialog");
+    await page.click(left + x, top + y);
+    await page.untilInDesign("noticed.includes('click')");
+
+    await page.run("(() => { document.getElementById('name').value = 'Ana'; document.getElementById('text').value = 'Bigger'; document.getElementById('composer').requestSubmit(); })()");
+    await page.until("document.querySelector('#open .mark') !== null");
+    const { comments } = await (await fetch(`${preview.ownerUrl}api/state?screen=landing`)).json();
+    assert.equal(comments[0].pin.selector, "#buy");
+  });
+
+  test("the dark page does not turn the design dark", async () => {
+    await show();
+    await page.untilInDesign("document.querySelector('h1') !== null");
+    assert.equal(await page.inDesign("matchMedia('(prefers-color-scheme: dark)').matches"), false, "the machine is set to light");
+    assert.equal(await page.run("getComputedStyle(document.documentElement).colorScheme"), "dark");
+  });
 });

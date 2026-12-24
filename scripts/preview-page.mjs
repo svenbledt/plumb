@@ -1,11 +1,6 @@
-// The page around a design in the preview: the design in a sandboxed frame, the comments beside it, and the small
-// script put into the design that finds and marks the places comments point at.
-//
-// The two talk by postMessage only, in objects with a `plumb` field:
-//   page to design:  scroll { y }, pins { pins: [{ n, selector, x, y }] }, point { on }
-//   design to page:  screen { screen } once it runs, scroll { y }, pins { missing: [n] }, pointed { pin }, where a pin
-//                    of null means the user gave up pointing
-// Functions named ...Script are sent to the browser as their own source, so they use nothing from this module.
+// The page around a design in the preview: the design in a sandboxed frame and the comments beside it. The script it
+// puts into the design is in preview-pointer.mjs, with the messages the two send each other.
+export { injectPointer } from "./preview-pointer.mjs";
 
 export function FRAME_CSP(nonce) {
   return (
@@ -22,224 +17,12 @@ export function readPin(value) {
   return within(x, 0, 1) && within(y, 0, 1) && within(width, 100, 8000) ? { selector, x, y, width } : null;
 }
 
-function designScript() {
-  "use strict";
-  // Taken out again, so rules such as :last-child see the design as it was written.
-  document.currentScript.remove();
-  if (window.parent === window) return;
-
-  const MARK = 24;
-  const OUTLINE_GAP = 4;
-  const PLACE_MS = 500;
-  // Someone else's page: neither its styles nor its layout may touch what is drawn here, or the other way round.
-  const HOST_STYLE =
-    "all: initial !important; position: fixed !important; inset: 0 !important; display: block !important; " +
-    "z-index: 2147483647 !important; pointer-events: none !important";
-  const MARK_STYLE =
-    `position: absolute; top: 0; left: 0; box-sizing: border-box; min-width: ${MARK}px; height: ${MARK}px; padding: 0 5px; ` +
-    "border: 2px solid #ffffff; border-radius: 12px 12px 12px 0; background: #1d1d1d; color: #ffffff; " +
-    "box-shadow: 0 0 0 1px #1d1d1d; font: 700 12px/20px system-ui, sans-serif; text-align: center";
-  const OUTLINE_STYLE =
-    "position: absolute; top: 0; left: 0; display: none; box-sizing: border-box; border: 2px solid #1d1d1d; " +
-    "box-shadow: 0 0 0 2px #ffffff, inset 0 0 0 2px #ffffff";
-  const SHIELD_STYLE = "position: absolute; inset: 0; pointer-events: auto; cursor: crosshair";
-  const POINTABLE = "img, svg, video, canvas, input, select, textarea, button, iframe";
-
-  let host = null;
-  let root = null;
-  let marks = [];
-  let reported = null;
-  let placing = null;
-  let pointing = null;
-  let frameAsked = false;
-
-  const tell = (message) => window.parent.postMessage(message, location.origin);
-
-  function draw(style, text = "") {
-    if (host === null) {
-      host = document.createElement("plumb-marks");
-      host.setAttribute("aria-hidden", "true");
-      host.style.cssText = HOST_STYLE;
-      root = host.attachShadow({ mode: "closed" });
-    }
-    const part = document.createElement("div");
-    part.style.cssText = style;
-    part.textContent = text;
-    root.append(part);
-    return part;
-  }
-
-  function find(selector) {
-    try {
-      return document.querySelector(selector);
-    } catch {
-      return null;
-    }
-  }
-
-  function placeMarks() {
-    const missing = [];
-    for (const { n, selector, x, y, part } of marks) {
-      const element = find(selector);
-      if (element === null) missing.push(n);
-      const box = element?.getBoundingClientRect();
-      const visible = box !== undefined && (box.width > 0 || box.height > 0);
-      part.style.display = visible ? "block" : "none";
-      if (!visible) continue;
-      // The mark's lower left corner is the place itself, unless that would put it off the page.
-      const left = Math.min(box.left + x * box.width, document.documentElement.clientWidth - part.offsetWidth);
-      const top = Math.max(box.top + y * box.height - MARK, -window.scrollY);
-      part.style.transform = `translate(${left}px, ${top}px)`;
-    }
-    if (missing.join() === reported) return;
-    reported = missing.join();
-    tell({ plumb: "pins", missing });
-  }
-
-  function setMarks(pins) {
-    for (const { part } of marks) part.remove();
-    marks = pins.map((pin) => ({ ...pin, part: draw(MARK_STYLE, pin.n) }));
-    reported = null;
-    refresh();
-    clearInterval(placing);
-    // A design can show, hide and add things by itself at any time, and says so to nobody.
-    if (marks.length > 0) placing = setInterval(refresh, PLACE_MS);
-  }
-
-  function aim(element) {
-    pointing.target = element;
-    const box = element.getBoundingClientRect();
-    // Around the element, not over its letters, but inside the window at the sides.
-    const left = Math.max(box.left - OUTLINE_GAP, 0);
-    const right = Math.min(box.right + OUTLINE_GAP, document.documentElement.clientWidth);
-    pointing.outline.style.display = "block";
-    pointing.outline.style.width = `${right - left}px`;
-    pointing.outline.style.height = `${box.height + 2 * OUTLINE_GAP}px`;
-    pointing.outline.style.transform = `translate(${left}px, ${box.top - OUTLINE_GAP}px)`;
-  }
-
-  function refresh() {
-    if (host !== null && !host.isConnected) document.documentElement.append(host);
-    placeMarks();
-    if (pointing?.target) aim(pointing.target);
-  }
-
-  function selectorOf(element) {
-    const steps = [];
-    for (let one = element; one !== null; one = one.parentElement) {
-      const id = one.getAttribute("id");
-      if (id && document.querySelectorAll(`#${CSS.escape(id)}`).length === 1) {
-        steps.unshift(`#${CSS.escape(id)}`);
-        break;
-      }
-      const alike = [...(one.parentElement?.children ?? [])].filter((other) => other.localName === one.localName);
-      steps.unshift(CSS.escape(one.localName) + (alike.length > 1 ? `:nth-of-type(${alike.indexOf(one) + 1})` : ""));
-    }
-    return steps.join(" > ");
-  }
-
-  // The element's pin, or that of the nearest one around it whose selector is short enough and finds it again.
-  function pinAt(element, clientX, clientY) {
-    const part = (at, start, size) => (size > 0 ? Math.min(1, Math.max(0, (at - start) / size)) : 0);
-    for (let one = element; one !== null; one = one.parentElement) {
-      const selector = selectorOf(one);
-      if (selector.length >= 500 || find(selector) !== one) continue;
-      const box = one.getBoundingClientRect();
-      return { selector, x: part(clientX, box.left, box.width), y: part(clientY, box.top, box.height), width: window.innerWidth };
-    }
-    return null;
-  }
-
-  function finish(pin) {
-    stopPointing();
-    tell({ plumb: "pointed", pin });
-  }
-
-  const under = ({ clientX, clientY }) =>
-    document.elementsFromPoint(clientX, clientY).find((element) => element !== host) ?? document.documentElement;
-
-  const hasOwnText = (element) => [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim() !== "");
-
-  function aimNext(step) {
-    const all = [...document.body.querySelectorAll("*")].filter((element) => {
-      const { width, height } = element.getBoundingClientRect();
-      return width > 0 && height > 0 && (element.matches(POINTABLE) || hasOwnText(element));
-    });
-    const now = all.indexOf(pointing.target);
-    const next = now === -1 ? all.find((element) => element.getBoundingClientRect().bottom > 0) : all[now + step];
-    if (!next) return;
-    next.scrollIntoView({ block: "nearest", behavior: "instant" });
-    aim(next);
-  }
-
-  function onKey(event) {
-    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-    if (event.key === "Escape") finish(null);
-    else if (step) aimNext(step);
-    else if (event.key !== "Enter" && event.key !== " ") return;
-    else if (pointing.target) {
-      const { left, top } = pointing.target.getBoundingClientRect();
-      finish(pinAt(pointing.target, left, top));
-    }
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  }
-
-  function startPointing() {
-    if (pointing) return;
-    // A sheet over the design takes the pointer, so no link is followed and no button pressed by pointing at it.
-    const shield = draw(SHIELD_STYLE);
-    pointing = { shield, outline: draw(OUTLINE_STYLE), target: null };
-    shield.addEventListener("pointermove", (event) => aim(under(event)));
-    shield.addEventListener("click", (event) => {
-      event.stopPropagation();
-      finish(pinAt(under(event), event.clientX, event.clientY));
-    });
-    window.addEventListener("keydown", onKey, true);
-    refresh();
-  }
-
-  function stopPointing() {
-    if (!pointing) return;
-    pointing.shield.remove();
-    pointing.outline.remove();
-    pointing = null;
-    window.removeEventListener("keydown", onKey, true);
-  }
-
-  function onMove() {
-    if (frameAsked) return;
-    frameAsked = true;
-    requestAnimationFrame(() => {
-      frameAsked = false;
-      tell({ plumb: "scroll", y: window.scrollY });
-      refresh();
-    });
-  }
-
-  window.addEventListener("message", ({ source, data }) => {
-    if (source !== window.parent || data === null || typeof data !== "object") return;
-    if (data.plumb === "point") data.on === true ? startPointing() : stopPointing();
-    if (data.plumb === "pins" && Array.isArray(data.pins)) setMarks(data.pins);
-    if (data.plumb === "scroll" && Number.isFinite(data.y) && data.y >= 0) window.scrollTo({ top: data.y, behavior: "instant" });
-  });
-  window.addEventListener("scroll", onMove, { capture: true, passive: true });
-  window.addEventListener("resize", onMove);
-  tell({ plumb: "screen", screen: /\/raw\/([^/]+)\.html$/.exec(location.pathname)?.[1] ?? null });
-}
-
-const POINTER = `<script>(${designScript})()</script>`;
-
-export function injectPointer(html) {
-  const at = [...html.matchAll(/<\/body\s*>/gi)].at(-1)?.index ?? html.length;
-  return html.slice(0, at) + POINTER + html.slice(at);
-}
-
+// Sent to the browser as its own source, like readPin, so neither uses anything else from this module.
 function pageScript(readPin) {
   "use strict";
   const POLL_MS = 1500;
   const WAIT_MS = 10_000;
-  const START_MS = 300;
+  const ANSWER_MS = 1000;
   const NAME_KEY = "plumb-name";
   const NAME_LIMIT = 60;
   const VIA = { owner: "owner", agent: "agent" };
@@ -267,8 +50,10 @@ function pageScript(readPin) {
   let shown = null;
   let scrollY = 0;
   let restoring = false;
-  let started = false;
-  let startsAlways = false;
+  let spoke = false;
+  let answered = false;
+  let checking;
+  let putBack = "";
   let draft = null;
   let missing = new Set();
   let pointing = false;
@@ -368,7 +153,10 @@ function pageScript(readPin) {
     shown = loaded ? revision : null;
     showScreens();
     draw();
-    if (screen === null) return;
+    if (screen === null) {
+      spoke = false;
+      return;
+    }
     history.replaceState(null, "", `#${new URLSearchParams({ screen })}`);
     refresh();
   }
@@ -377,11 +165,32 @@ function pageScript(readPin) {
   function loadDesign() {
     shown = revision;
     restoring = true;
+    spoke = false;
+    clearTimeout(checking);
+    showDesign(true);
     frame.contentWindow.location.replace(new URL(`raw/${encodeURIComponent(screen)}.html`, location.href));
   }
 
+  function showDesign(there) {
+    frame.hidden = !there;
+    byId("left").hidden = there;
+  }
+
+  // Once per version: a design that leaves by itself would otherwise be fetched again without end, in every open tab.
+  function designLeft() {
+    const version = `${screen}/${revision}`;
+    if (pointing) setPointing(false);
+    if (putBack === version) {
+      notice.textContent = "";
+      return showDesign(false);
+    }
+    putBack = version;
+    loadDesign();
+    notice.textContent = "That page is not part of the preview, so the design was put back.";
+  }
+
   function designStarted(its) {
-    started = true;
+    spoke = true;
     if (!restoring) scrollY = 0;
     // A link inside the design leads to another of its screens; the comments follow.
     if (its !== screen && screens.includes(its)) openScreen(its, { loaded: true });
@@ -394,18 +203,17 @@ function pageScript(readPin) {
   frame.addEventListener("load", () => {
     // Once more: before its pictures arrived the page may have been too short to scroll this far.
     if (restoring) tellDesign({ plumb: "scroll", y: scrollY });
-    const ours = restoring;
     restoring = false;
-    // The design's word that it started may come just after this event.
-    setTimeout(() => {
-      if (ours) startsAlways = started;
-      else if (startsAlways && !started) {
-        notice.textContent = "That link leads out of the design, so the preview did not follow it.";
-        loadDesign();
-      }
-      started = false;
-    }, START_MS);
+    // The design answers every list of pins. If it spoke before and is silent now, something else is in the frame.
+    answered = false;
+    sentPins = "";
+    sendPins();
+    clearTimeout(checking);
+    checking = setTimeout(() => {
+      if (spoke && !answered) designLeft();
+    }, ANSWER_MS);
   });
+  byId("again").addEventListener("click", loadDesign);
 
   addEventListener("message", ({ source, data }) => {
     if (source !== frame.contentWindow || data === null || typeof data !== "object") return;
@@ -413,6 +221,9 @@ function pageScript(readPin) {
     if (data.plumb === "scroll" && !restoring && Number.isFinite(data.y)) scrollY = Math.max(0, data.y);
     if (data.plumb === "pointed" && pointing) pointed(data.pin);
     if (data.plumb === "pins" && Array.isArray(data.missing)) {
+      answered = true;
+      // It was only slow to answer.
+      if (frame.hidden) showDesign(true);
       missing = new Set(data.missing.filter(Number.isInteger));
       draw();
     }
@@ -658,14 +469,11 @@ function pageScript(readPin) {
   refresh();
 }
 
-// Greys only, so the page lends the design no colour. Each text pair is above 4.5 to 1 and each edge above 3 to 1.
+// Always dark, and greys only, so the page lends the design no colour. Every text and edge is above 4.5 to 1.
 const STYLE = `
 :root {
-  color-scheme: light dark;
-  --stage: #e6e6e6; --panel: #ffffff; --text: #1d1d1d; --quiet: #5a5a5a; --line: #d2d2d2; --edge: #767676;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --stage: #121212; --panel: #1f1f1f; --text: #ececec; --quiet: #b0b0b0; --line: #3b3b3b; --edge: #8a8a8a; }
+  color-scheme: dark;
+  --stage: #121212; --panel: #1f1f1f; --text: #ececec; --quiet: #b0b0b0; --line: #3b3b3b; --edge: #8a8a8a;
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -694,7 +502,7 @@ input[type=radio] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--te
 
 .bar {
   grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; min-height: 3rem; padding: 0.375rem 1rem;
-  background: var(--panel); border-bottom: 1px solid var(--line);
+  background: var(--panel); border-bottom: 1px solid var(--edge);
 }
 .bar label, #widths { display: flex; align-items: center; gap: 0.5rem; }
 #widths { gap: 1rem; }
@@ -705,14 +513,18 @@ input[type=radio] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--te
 #skip:not(:focus) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 
 #stage { grid-area: stage; display: grid; justify-items: center; min-width: 0; }
-#design { display: block; width: 100%; height: 100%; border: 0; background: Canvas; }
-.phone #design { width: 390px; max-width: 100%; box-shadow: 0 0 0 1px var(--line); }
-#waiting { display: none; align-self: center; max-width: 26rem; padding: 1.5rem; font-size: 1.0625rem; }
+/* A browser tells the design the colour scheme of its frame, so the page's own must not be inherited here. */
+#design { display: block; width: 100%; height: 100%; border: 0; color-scheme: normal; background: Canvas; }
+#design:focus-visible { outline-offset: -2px; }
+.phone #design { width: 390px; max-width: 100%; box-shadow: 0 0 0 1px var(--edge); }
+#waiting, #left { align-self: center; max-width: 26rem; padding: 1.5rem; font-size: 1.0625rem; }
+#waiting { display: none; }
+#again { margin-top: 1rem; font-size: 0.9375rem; }
 .empty { grid-template: "bar" auto "stage" minmax(0, 1fr) / minmax(0, 1fr); }
 .empty #waiting { display: block; }
-.empty #design, .empty .panel, .empty #skip, .empty #widths { display: none; }
+.empty #design, .empty #left, .empty .panel, .empty #skip, .empty #widths { display: none; }
 
-.panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--line); }
+.panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--edge); }
 #title { padding: 0.75rem 1rem 0; font-size: 1.0625rem; font-weight: 600; }
 #composer { padding: 0.5rem 1rem 1rem; border-bottom: 1px solid var(--line); }
 #composer label { display: block; margin: 0.375rem 0 0.25rem; }
@@ -787,6 +599,10 @@ export function framePage({ role, nonce }) {
 <main id="stage">
 <iframe id="design" title="The design" sandbox="allow-scripts allow-forms"></iframe>
 <p id="waiting">${WAITING[role]}</p>
+<div id="left" hidden>
+<p>The design went to a page that is not part of the preview again, so it was not put back. If nobody followed a link, the design does this by itself.</p>
+<button type="button" id="again">Show the design again</button>
+</div>
 </main>
 <aside class="panel" aria-labelledby="title">
 <h1 id="title" tabindex="-1">Comments</h1>

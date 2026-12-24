@@ -1,0 +1,101 @@
+// A headless browser for tests, driven over a pipe, so tests can click and wait instead of guessing at timing.
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const WAIT_MS = 15_000;
+
+export async function startBrowser(path) {
+  const profile = mkdtempSync(join(tmpdir(), "plumb-browser-"));
+  const args = [
+    "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+    // Keeps the sandboxed design in the page's process, so one session reaches both.
+    "--disable-features=IsolateSandboxedIframes",
+    // A machine set to light, whatever this one is set to.
+    "--blink-settings=preferredColorScheme=1",
+    "--remote-debugging-pipe", `--user-data-dir=${profile}`, "about:blank",
+  ];
+  const child = spawn(path, args, { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+  const waiting = new Map();
+  const listeners = new Set();
+  let lastId = 0;
+  let rest = "";
+  child.stdio[3].on("error", () => {});
+  child.stdio[4].setEncoding("utf8").on("data", (chunk) => {
+    const parts = (rest + chunk).split("\0");
+    rest = parts.pop();
+    for (const message of parts.map((part) => JSON.parse(part))) {
+      if (message.id) waiting.get(message.id)(message);
+      else for (const listener of listeners) listener(message);
+    }
+  });
+
+  function send(method, params = {}, sessionId) {
+    lastId += 1;
+    child.stdio[3].write(`${JSON.stringify({ id: lastId, method, params, sessionId })}\0`);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`the browser did not answer ${method}`)), WAIT_MS);
+      waiting.set(lastId, ({ result, error }) => {
+        clearTimeout(timer);
+        if (error) reject(new Error(`${method}: ${error.message}`));
+        else resolve(result);
+      });
+    });
+  }
+
+  async function open(url) {
+    const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    let contexts = [];
+    listeners.add(({ method, params, sessionId: from }) => {
+      if (from !== sessionId) return;
+      if (method === "Runtime.executionContextCreated") contexts.push(params.context);
+      if (method === "Runtime.executionContextDestroyed") contexts = contexts.filter(({ id }) => id !== params.executionContextId);
+      if (method === "Runtime.executionContextsCleared") contexts = [];
+    });
+    const call = (method, params) => send(method, params, sessionId);
+    await call("Runtime.enable");
+    await call("Page.enable");
+    await call("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await call("Page.navigate", { url });
+
+    async function run(expression, contextId) {
+      const { result, exceptionDetails } = await call("Runtime.evaluate", { expression, contextId, awaitPromise: true, returnByValue: true });
+      if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+      return result.value;
+    }
+    // In the design: the newest context of a frame that is not the page itself.
+    const inDesign = (expression) => run(expression, contexts.findLast(({ auxData }) => auxData.frameId !== targetId)?.id ?? -1);
+
+    async function until(expression, evaluate = run) {
+      const end = Date.now() + WAIT_MS;
+      let last;
+      while (Date.now() < end) {
+        // A frame being replaced has no context for a moment, which is a "not yet" like any other.
+        last = await evaluate(expression).catch((error) => error);
+        if (last && !(last instanceof Error)) return last;
+        await sleep(50);
+      }
+      throw new Error(`never came true: ${expression} (last: ${last})`);
+    }
+
+    async function click(x, y) {
+      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+        await call("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 });
+      }
+    }
+    return { run, inDesign, until, untilInDesign: (expression) => until(expression, inDesign), click, close: () => send("Target.closeTarget", { targetId }) };
+  }
+
+  async function close() {
+    const gone = once(child, "exit");
+    child.kill();
+    await gone;
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+
+  return { open, close };
+}
