@@ -235,6 +235,27 @@ function folderKey(folder) {
   }
 }
 
+// The names, sizes and times of the files in a folder as one text, which differs after any change to them.
+function contentsKey(folder) {
+  const parts = [];
+  const look = (path, listed) => {
+    if (listed) {
+      for (const entry of readdirSync(path, { withFileTypes: true })) {
+        if (!entry.name.startsWith(".")) look(join(path, entry.name), entry.isDirectory());
+      }
+    }
+    const found = statSync(path, { bigint: true, throwIfNoEntry: false });
+    // A folder's own time also changes with its dot files, which do not count.
+    parts.push(found?.isFile() ? `${path}|${found.ino}|${found.size}|${found.mtimeNs}` : path);
+  };
+  try {
+    look(folder, true);
+  } catch {
+    parts.push("unreadable");
+  }
+  return parts.join("\n");
+}
+
 function listen(server, port) {
   return new Promise((done, fail) => {
     server.once("error", fail);
@@ -284,12 +305,22 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   let lastRequest = now();
   let watcher = null;
   let watchedKey = folderKey(designDir);
+  let contents = contentsKey(designDir);
   let debounce;
 
   function changed() {
     clearTimeout(debounce);
     debounce = setTimeout(() => {
+      // A system may report a change late or twice, above all to a watcher that has just started.
+      const found = contentsKey(designDir);
+      if (found === contents) return;
+      contents = found;
       revision += 1;
+      // On Linux Node watches each file and not its name, and would miss a later write to a file that was replaced.
+      // Nothing is lost in between: whoever asks for this revision reads the files after this.
+      watcher?.close();
+      watcher = null;
+      keepWatching();
     }, WATCH_DEBOUNCE_MS).unref();
   }
 
@@ -299,6 +330,7 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
       watcher?.close();
       watcher = null;
       watchedKey = key;
+      contents = contentsKey(designDir);
       revision += 1;
     }
     if (watcher === null && key !== null) {

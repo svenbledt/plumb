@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { channel } from "node:diagnostics_channel";
 import { once } from "node:events";
-import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { Agent, request } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { connect } from "node:net";
@@ -72,15 +72,16 @@ function assertNotFound(answer, message) {
   assert.equal(answer.body, "", message);
 }
 
-// Puts a stand-in for createReadStream into the server's own import of it, for one test.
-function replaceOpen(t, stand) {
-  t.mock.method(fs, "createReadStream", stand);
+// Puts a stand-in for a function of node:fs into the server's own import of it, for one test.
+function replaceFs(t, name, stand) {
+  t.mock.method(fs, name, stand);
   syncBuiltinESMExports();
   t.after(() => {
     t.mock.restoreAll();
     syncBuiltinESMExports();
   });
 }
+const replaceOpen = (t, stand) => replaceFs(t, "createReadStream", stand);
 
 // Every request the server receives during one test, as it sees them.
 function watchRequests(t) {
@@ -98,6 +99,14 @@ function silentClient() {
   const socket = connect(preview.port, "127.0.0.1");
   socket.on("error", () => {});
   return socket.pause();
+}
+
+// The revision once it has stopped rising: a system may report the test's own first files late.
+async function settled(server) {
+  for (let quiet = server.revision; ; quiet = server.revision) {
+    await sleep(500);
+    if (server.revision === quiet) return quiet;
+  }
 }
 
 async function until(check, what, limitMs = 5000) {
@@ -634,15 +643,57 @@ test("state lists the screens, the comments of the asked screen and the revision
 });
 
 test("a change to the design raises the revision; reading it and commenting on it do not", async () => {
-  await sleep(400);
-  const quiet = preview.revision;
+  const quiet = await settled(preview);
   for (let n = 0; n < 5; n += 1) await get(`${o}/raw/landing.html`);
   await post(`${o}/api/comments`, comment());
-  await sleep(400);
-  assert.equal((await state(o)).revision, quiet);
+  assert.equal(await settled(preview), quiet);
   writeFileSync(file, "<p>second</p>");
   await until(async () => (await state(o)).revision > quiet, "a new revision");
   assert.equal((await state(r)).revision, 0, "reviewers hear of releases only");
+});
+
+test("a file that was replaced by another raises the revision, and so does a write to it afterwards", async () => {
+  const beside = join(project, "new.html");
+  for (const round of [1, 2]) {
+    const before = await settled(preview);
+    writeFileSync(beside, `<p>replaced ${round}</p>`);
+    renameSync(beside, file);
+    await until(() => preview.revision > before, "the replaced file");
+    const replaced = await settled(preview);
+    writeFileSync(file, `<p>written in place, round ${round}</p>`);
+    await until(() => preview.revision > replaced, "the write in place");
+  }
+});
+
+test("each change has the folder watched afresh, and a report without a change counts for nothing", async (t) => {
+  // Its watcher sees the same folder.
+  await preview.close();
+  const watchers = [];
+  replaceFs(t, "watch", (_folder, _options, seen) => {
+    const watcher = { seen, closed: false, on: () => {}, close: () => (watcher.closed = true) };
+    watchers.push(watcher);
+    return watcher;
+  });
+  const server = await start();
+  extra.push(server);
+  const report = () => watchers.at(-1).seen("change", "landing.html");
+  const closed = () => watchers.map((watcher) => watcher.closed);
+
+  report();
+  await sleep(300);
+  assert.deepEqual([server.revision, closed()], [1, [false]], "nothing has changed");
+  writeFileSync(file, "<p>second</p>");
+  report();
+  await until(() => server.revision === 2, "the change");
+  assert.deepEqual(closed(), [true, false]);
+  report();
+  await sleep(300);
+  assert.deepEqual([server.revision, closed()], [2, [true, false]], "the same change told again");
+
+  rmSync(design, cleanup);
+  report();
+  await until(() => server.revision > 2, "the folder's end");
+  assert.equal((await send("GET", `/o/${server.ownerSecret}/api/state`, { port: server.port })).status, 200);
 });
 
 test("a comment does not raise the revision when the design folder is the project folder", async () => {
@@ -651,13 +702,11 @@ test("a comment does not raise the revision when the design folder is the projec
   writeFileSync(join(project, "index.html"), "<p>index</p>");
   const whole = await start({ root: project });
   extra.push(whole);
-  await sleep(400);
-  const quiet = whole.revision;
+  const quiet = await settled(whole);
   const body = JSON.stringify(comment({ screen: "index" }));
   assert.equal((await send("POST", `/o/${whole.ownerSecret}/api/comments`, { body, type: JSON_TYPE, port: whole.port })).status, 201);
   assert.equal(whole.release(), 1);
-  await sleep(400);
-  assert.equal(whole.revision, quiet);
+  assert.equal(await settled(whole), quiet);
   assert.deepEqual(readdirSync(join(project, ".plumb", "released", "1")).sort(), ["index.html", "secret.txt"]);
 });
 
@@ -684,8 +733,7 @@ test("a removed design folder is 404, and is served and watched again once it is
   writeFileSync(file, "<p>back</p>");
   assert.match(await text(`${o}/raw/landing.html`), /back/);
   await until(async () => (await state(o)).revision > gone, "the folder's return");
-  await sleep(400);
-  const back = preview.revision;
+  const back = await settled(preview);
   writeFileSync(file, "<p>again</p>");
   await until(async () => (await state(o)).revision > back, "a change after the return");
 });
