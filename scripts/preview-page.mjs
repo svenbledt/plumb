@@ -22,7 +22,8 @@ function pageScript(readPin) {
   "use strict";
   const POLL_MS = 1500;
   const WAIT_MS = 10_000;
-  const ANSWER_MS = 1000;
+  // How long a message already on its way may take, however busy the design is.
+  const MESSAGE_MS = 1000;
   const NAME_KEY = "plumb-name";
   const NAME_LIMIT = 60;
   const VIA = { owner: "owner", agent: "agent" };
@@ -51,8 +52,8 @@ function pageScript(readPin) {
   let scrollY = 0;
   let restoring = false;
   let spoke = false;
-  let answered = false;
-  let checking;
+  let loaded = false;
+  let checking = null;
   let putBack = "";
   let draft = null;
   let missing = new Set();
@@ -166,9 +167,15 @@ function pageScript(readPin) {
     shown = revision;
     restoring = true;
     spoke = false;
-    clearTimeout(checking);
+    loaded = false;
+    stopChecking();
     showDesign(true);
     frame.contentWindow.location.replace(new URL(`raw/${encodeURIComponent(screen)}.html`, location.href));
+  }
+
+  function stopChecking() {
+    clearTimeout(checking);
+    checking = null;
   }
 
   function showDesign(there) {
@@ -204,25 +211,28 @@ function pageScript(readPin) {
     // Once more: before its pictures arrived the page may have been too short to scroll this far.
     if (restoring) tellDesign({ plumb: "scroll", y: scrollY });
     restoring = false;
-    // The design answers every list of pins. If it spoke before and is silent now, something else is in the frame.
-    answered = false;
     sentPins = "";
     sendPins();
-    clearTimeout(checking);
+    // A design says "loaded" before the frame reports its load. If it spoke before and this document never says so,
+    // the frame has left. No answer is asked for: a busy design gives one late.
+    stopChecking();
+    if (loaded) return void (loaded = false);
     checking = setTimeout(() => {
-      if (spoke && !answered) designLeft();
-    }, ANSWER_MS);
+      checking = null;
+      if (spoke) designLeft();
+    }, MESSAGE_MS);
   });
   byId("again").addEventListener("click", loadDesign);
 
   addEventListener("message", ({ source, data }) => {
     if (source !== frame.contentWindow || data === null || typeof data !== "object") return;
     if (data.plumb === "screen") designStarted(data.screen);
+    // It may arrive just after the load it belongs to.
+    if (data.plumb === "loaded") checking === null ? (loaded = true) : stopChecking();
     if (data.plumb === "scroll" && !restoring && Number.isFinite(data.y)) scrollY = Math.max(0, data.y);
     if (data.plumb === "pointed" && pointing) pointed(data.pin);
     if (data.plumb === "pins" && Array.isArray(data.missing)) {
-      answered = true;
-      // It was only slow to answer.
+      // Only the design answers, so it is there after all.
       if (frame.hidden) showDesign(true);
       missing = new Set(data.missing.filter(Number.isInteger));
       draw();

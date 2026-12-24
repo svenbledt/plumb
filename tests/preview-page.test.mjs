@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { channel } from "node:diagnostics_channel";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -319,6 +320,23 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
     await page.until("document.getElementById('notice').textContent.startsWith('That page is not part of the preview')");
     await page.untilInDesign("document.querySelector('h1') !== null");
     assert.equal(await page.run("document.getElementById('left').hidden"), true);
+  });
+
+  // A round trip to the design takes as long as the design is busy, which says nothing about where its frame is.
+  test("a design busy after it loaded is not said to have left, and is not loaded again", async (t) => {
+    let asked = 0;
+    const requests = channel("http.server.request.start");
+    const note = ({ request }) => (asked += request.url.includes("/raw/") ? 1 : 0);
+    requests.subscribe(note);
+    t.after(() => requests.unsubscribe(note));
+    design('<h1>Bread</h1><script>addEventListener("load", () => setTimeout(() => { const end = Date.now() + 2500; while (Date.now() < end); }))</script>');
+    await show();
+    await page.untilInDesign("document.querySelector('h1') !== null && document.readyState === 'complete'");
+    await sleep(4000);
+    assert.equal(asked, 1, "the design was asked for once");
+    assert.equal(await page.run("document.getElementById('notice').textContent"), "");
+    assert.equal(await page.run("document.getElementById('left').hidden"), true);
+    assert.equal(await page.run("document.getElementById('design').hidden"), false);
   });
 
   test("a part of an open modal dialog can be pointed at, and does not notice", async () => {

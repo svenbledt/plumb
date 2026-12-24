@@ -2,8 +2,9 @@
 //
 // It and the page around the design (preview-page.mjs) talk by postMessage only, in objects with a `plumb` field:
 //   page to design:  scroll { y }, pins { pins: [{ n, selector, x, y }] }, point { on }
-//   design to page:  screen { screen } once it runs, scroll { y }, pins { missing: [n] } in answer to every pins and
-//                    whenever it changes, pointed { pin }, where a pin of null means the user gave up pointing
+//   design to page:  screen { screen } once it runs, loaded {} at its load event, scroll { y }, pins { missing: [n] }
+//                    in answer to every pins and whenever it changes, pointed { pin }, where a pin of null means the
+//                    user gave up pointing
 
 // Sent to the browser as its own source, so it uses nothing from outside itself.
 function designScript() {
@@ -252,6 +253,8 @@ function designScript() {
   });
   window.addEventListener("scroll", onMove, { capture: true, passive: true });
   window.addEventListener("resize", onMove);
+  // Sent before the frame reports its load, which is how the page knows that the load was this design's.
+  window.addEventListener("load", () => tell({ plumb: "loaded" }), true);
   tell({ plumb: "screen", screen: /\/raw\/([^/]+)\.html$/.exec(location.pathname)?.[1] ?? null });
 }
 
