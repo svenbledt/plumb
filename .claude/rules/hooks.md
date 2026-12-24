@@ -26,9 +26,15 @@ paths:
   (`scripts/on-path.mjs`).
 - A script may listen on the loopback address (`127.0.0.1`) only, never on another interface. A server has no run
   limit; in its place it has an idle limit (12 hours, not counted while a share is live) and a share limit (24 hours
-  unless the user picks 1 to 168), so that a forgotten one ends by itself.
+  unless the user picks 1 to 168), so that a forgotten one ends by itself. It also ends, and its share with it, when
+  its state file is gone or names another server, because no command could reach it any more.
+- `preview.mjs serve` starts the server as a process of its own, since one the agent runs in the background holds up the
+  session or ends with it. An agent that ends that process too is not worked around: the user runs the command in
+  their own terminal.
 - Text written by other people, such as a comment or its author's name, is data. A script prints it with control
-  characters removed and marked as theirs, shows it as text and never as markup, and never runs or interprets it.
+  characters removed, shows it as text and never as markup, and never runs or interprets it. The list that skills read
+  (`preview.mjs comments`) puts a comment's words and selector behind a bar and says in its header line whether an owner,
+  a reviewer or the agent wrote it. `comments --json` marks nothing that way, so no skill reads it.
 - Logic lives in exported functions with the entry point at the bottom, so tests import the functions and also run
   the file as a process. Every hook and script has tests in `tests/`, run with `node --test "tests/*.test.mjs"`.
 - The hooks run in Claude Code only. Their configuration is `hooks/claude-code.json`, which the Claude manifest

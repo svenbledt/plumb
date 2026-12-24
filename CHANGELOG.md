@@ -4,17 +4,24 @@ Releases follow semantic versioning; `.claude/rules/releases.md` says what count
 
 ## 0.5.0 - 2026-12-24
 
-Designs are shown in Plumb's own preview, the same in every agent, and can be shared by link with people elsewhere.
+Designs are shown in Plumb's own preview instead of a Claude Design artifact, and can be shared by link with people
+elsewhere. The preview was tried in Claude Code and Antigravity, on Windows. Codex is still untried, and so is a real
+share through Cloudflare.
 
 - The preview (`scripts/preview.mjs`): a small web server on the user's machine that shows the design, follows every
   change without a reload, and takes comments, which can point at a place in the design. Every agent can read them,
   answer them and mark them done. They are kept in `.plumb/comments/` in the project, which git ignores.
+- The preview is a program of its own and keeps running after the session, until it is stopped or has gone 12 hours
+  without use; the hours do not count while a design is shared. `serve --foreground` runs it in the terminal instead. An
+  agent that ends what it starts, as Antigravity did when tried, gives the user the command to run in their own
+  terminal.
+- The design skill also starts when the user says someone commented on a design, and takes up the comments.
 - The design skill no longer builds a Claude Design artifact, in Claude either. It writes `design/<screen>.html` and
   shows it in the preview; without Node it gives the file's path. Artifacts from earlier versions stay where they are.
 - `plumb:remote-share` skill: shares a design by link through a Cloudflare Quick Tunnel, after telling the user what
-  that means. People with the link see released versions only and need just a name; what they ask for changes the
-  design only after the user's yes. A share ends after 24 hours unless the user picks another limit, and it can be
-  limited to named email addresses.
+  that means. People with the link see released versions only and need a name but no account; what they ask for
+  changes the design only after the user's yes. A share ends after 24 hours unless the user picks another limit. It can
+  be limited to named email addresses, and those people then also need the code Cloudflare emails them.
 - `plumb:setup` offers the tunnel program (`cloudflared`) as an optional item and no longer lists the artifacts
   connection. `scripts/doctor.mjs` reports whether it is there.
 - `scripts/doctor.mjs` no longer runs a program that lies in the folder it is started from, as Windows did for `gh`.

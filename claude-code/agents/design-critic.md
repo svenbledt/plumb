@@ -1,6 +1,6 @@
 ---
 name: design-critic
-description: Reviews a draft interface design against its stated purpose and decisions, with fresh eyes, before the user sees it. Give it the purpose, the decisions made, and the path of the design file or screenshots. It reports; it does not edit.
+description: Reviews a draft interface design against its stated purpose and decisions, with fresh eyes, before it is called done. Give it the purpose, the decisions made, and the path of the design file or screenshots. It reports; it does not edit.
 tools: Read, Glob, Grep
 ---
 

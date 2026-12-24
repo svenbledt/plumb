@@ -44,7 +44,8 @@ Owner decisions (2026-12-24):
 Status: early. Three skills exist: `skills/design` (`/plumb:design`), designed in `docs/2026-12-08-design-skill.md`;
 `skills/remote-share` (`/plumb:remote-share`), designed with the preview in `docs/2026-12-24-preview-server.md`; and
 `skills/setup` (`/plumb:setup`). Around them are a reviewer agent, two hooks, the preview server and four smaller tools.
-What has and has not been tried is at the end of those two pages.
+Codex and a real share through the tunnel are untried. What else has and has not been tried is at the end of those two
+pages.
 
 ## Layout
 
@@ -79,7 +80,8 @@ scripts/preview-tunnel.mjs        finds and runs the tunnel program, and ends a 
 scripts/on-path.mjs               finds a program through PATH alone, never in the working folder
 tests/*.test.mjs                  tests for the hooks, scripts and manifests
 tests/browser.mjs                 a headless browser the page tests drive
-tests/fixtures/                   stand-ins for the tests (a tunnel program that uses no network)
+tests/fixtures/                   helpers for the tests (a stand-in tunnel program that uses no network, and a preload
+                                  that notes every preview server a test starts)
 commands/                         slash commands, when a skill needs an explicit entry point
 docs/                             designs and decisions, as dated pages (docs/YYYY-MM-DD-<topic>.md)
 .github/                          issue forms (guidance, bug, idea) and the pull request template

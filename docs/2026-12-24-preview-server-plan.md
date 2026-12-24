@@ -1,5 +1,7 @@
 # Preview Server Implementation Plan
 
+> Executed on 2026-12-24 and kept as written; where the build departed from it is under "What the build changed" and "How it works" in `docs/2026-12-24-preview-server.md`, and what was tried is under "Tried" there.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

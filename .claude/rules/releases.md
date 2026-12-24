@@ -42,4 +42,7 @@
   to other people when, and only while, the user has asked Plumb to share it, through a tunnel program the user
   installed, after being told what that means. A feedback issue is the user's own post: it goes out from their GitHub
   account, once they have approved its exact text. `README.md` says the same; the two change together.
-- The plugin reads and writes only inside the user's project.
+- What the plugin keeps (the design file, the designs, `.plumb/`) is in the user's project. Outside it there are three
+  things: the screenshots, which go to the folder the agent names; the browser profile `scripts/screenshot.mjs` makes in
+  the system's temporary folder, which it deletes afterwards but may leave there when Windows still holds it; and the
+  preview server, a process that goes on after the session until it is stopped or idle for 12 hours (`hooks.md`).

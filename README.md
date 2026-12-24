@@ -6,7 +6,9 @@ Ask a coding agent for a dashboard and you get the average dashboard. Plumb make
 default: it talks the screen through with you first, settles on one direction tied to a real reference, writes the
 decisions into a design file your project keeps, and checks the built result by looking at it.
 
-**Status: early.** Three skills, lightly tried; the preview and sharing are new in 0.5.0. Reports are welcome.
+**Status: early.** Three skills, lightly tried. The preview is new in 0.5.0 and has been tried in short unattended runs;
+sharing by link is new too, and no design has been shared through it yet. [What has been tried](#what-has-been-tried)
+says more. Reports are welcome.
 
 ## The same request, with and without
 
@@ -78,10 +80,10 @@ tells you what it would remove before it builds anything.
 
 ## Sharing a design
 
-To show a design to a customer or a colleague, ask Plumb to share it, or run `/plumb:remote-share`. They need the link
-and a name to comment under, no account. They see the last version Plumb released, not the work in progress, and can
-point at the part they mean. Plumb tells you what they said and what it would change; the design changes only when you
-say yes.
+To show a design to a customer or a colleague, ask Plumb to share it, or run `/plumb:remote-share` in Claude Code.
+They need the link and a name to comment under, no account; if you limit the link to people you name, also a code they
+get by email. They see the last version Plumb released, not the work in progress, and can point at the part they mean.
+Plumb tells you what they said and what it would change; the design changes only when you say yes.
 
 Before every share Plumb tells you what it means, and asks:
 
@@ -90,11 +92,12 @@ Before every share Plumb tells you what it means, and asks:
 - The traffic passes through Cloudflare, by a tunnel from your machine. It needs the program `cloudflared`, which
   Plumb helps you install, and no Cloudflare account.
 - The link works for 24 hours, or for the 1 to 168 hours you choose, and ends earlier when you stop it or the preview
-  stops, which closing your session may do. While your machine sleeps it cannot be reached.
+  stops. Closing your session does not end it; shutting your machine down does. While your machine sleeps it cannot be
+  reached.
 - Comments are kept in `.plumb/` in your project, which git ignores.
 
-To stop, tell Plumb to stop sharing, or run `/plumb:remote-share` again. A link that works while your machine is off,
-from your own server, is planned and not built. Plumb runs no service of its own.
+To stop, tell Plumb to stop sharing, or run `/plumb:remote-share` again in Claude Code. A link that works while your
+machine is off, from your own server, is planned and not built. Plumb runs no service of its own.
 
 ## What is in it
 
@@ -107,8 +110,9 @@ from your own server, is planned and not built. Plumb runs no service of its own
   In Antigravity a short rule does the first job: it tells the agent to read `DESIGN.md` before
   interface work.
 - **The preview**: a small web server, reachable from your machine only until you share it, that shows the design and
-  keeps the comments on it in your project. Unless a design is being shared, it stops by itself after 12 hours
-  without use.
+  keeps the comments on it in your project. It is a program of its own that goes on running when your session ends,
+  until you ask Plumb to stop it or it has gone 12 hours without use; while a design is shared, those hours do not
+  count. It also stops, and ends its share, when its files in `.plumb/` are deleted.
 - **Four small tools** the skills run: contrast ratios, so text contrast is computed and not guessed; screenshots
   through a browser already on your machine, so Plumb sees what it built; your stylesheet's real token values; and
   a check of what is installed.
@@ -165,10 +169,30 @@ The design conversation, the design, the visual check and `DESIGN.md` are the sa
 | | Claude Code | Antigravity | Codex |
 | --- | --- | --- | --- |
 | The design is shown in | Plumb's preview | Plumb's preview | Plumb's preview |
+| The preview is started by | Plumb | you, with one command Plumb gives you to run in your own terminal, when what Plumb starts does not stay | not known yet |
 | `DESIGN.md` is brought up when a session starts | by a hook | by a rule | no; the skill reads it when it runs |
 | A note when an edit adds a colour the design file lacks | yes | no | no |
 | The reviewer | its own agent | a read-only subagent given the reviewer's brief | a read-only subagent given the reviewer's brief |
-| Tried | yes | yes | not yet; tell us how it goes |
+| Tried | yes, sharing excepted | yes, sharing excepted | not yet; tell us how it goes |
+
+### What has been tried
+
+The preview and its comments were tried on 2026-12-24 on Windows only, in unattended runs of Claude Code and
+Antigravity, with prepared answers and prepared comments in place of a person's.
+
+- **Claude Code**: talking a design through, building it and showing it, with the preview still answering after the
+  session had ended; releasing a version after looking at it; doing what the user's own comment asked; refusing the
+  parts of a reviewer's comment that were not about the design and asking before the rest; closing. Asked to share
+  without `cloudflared` installed, it offered the install and took no for an answer.
+- **Antigravity**: building and releasing a design, both kinds of comment, closing, most of it with a preview the
+  tester had started. A preview that Antigravity started itself ended with the command that started it, so Plumb now
+  checks for that and gives you the command to run. That check and the command were added after these runs and have
+  not been tried in an agent.
+- **Not tried**: a real share through Cloudflare, with or without named people, ending one, and installing
+  `cloudflared`; a person commenting by hand, or through a reviewer's link; the new preview in a session with a person
+  answering; Codex; macOS and Linux.
+
+The full record is at the end of [the preview's design page](docs/2026-12-24-preview-server.md#tried).
 
 ## Feedback
 
