@@ -136,7 +136,8 @@ test("both links open the frame page, with a policy whose nonce is new each time
     assert.equal(page.status, 200);
     assert.equal(page.headers["content-type"], "text/html; charset=utf-8");
     assert.match(page.body, /^<!doctype html>/i);
-    assert.match(page.headers["content-security-policy"], /^default-src 'none'; style-src 'nonce-[\w-]{22}'; /);
+    assert.match(page.headers["content-security-policy"], /^default-src 'none'; style-src 'nonce-[\w-]{22}'; .*; frame-ancestors 'none'$/);
+    assert.equal(page.headers["x-frame-options"], "DENY");
     policies.add(page.headers["content-security-policy"]);
   }
   assert.equal(policies.size, 3);
@@ -183,7 +184,7 @@ test("the owner's link answers a local host name only, the reviewers' link any",
   }
 });
 
-test("every raw answer is sandboxed away from the server's origin", async () => {
+test("every raw answer is sandboxed away from the server's origin, and framed by the preview only", async () => {
   writeFileSync(join(design, "old.htm"), "<p>old</p>");
   writeFileSync(join(design, "drawing.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
   writeFileSync(join(design, "site.css"), "p{}");
@@ -191,7 +192,8 @@ test("every raw answer is sandboxed away from the server's origin", async () => 
   for (const base of [o, r]) {
     for (const name of ["landing.html", "old.htm", "drawing.svg", "site.css"]) {
       const { status, headers } = await get(`${base}/raw/${name}`);
-      assert.deepEqual([status, headers["content-security-policy"]], [200, "sandbox allow-scripts allow-forms"], name);
+      assert.deepEqual([status, headers["content-security-policy"]], [200, "sandbox allow-scripts allow-forms; frame-ancestors 'self'"], name);
+      assert.equal(headers["x-frame-options"], undefined, name);
     }
   }
 });

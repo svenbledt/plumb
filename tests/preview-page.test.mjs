@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { channel } from "node:diagnostics_channel";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, test } from "node:test";
@@ -147,7 +149,7 @@ test("the page is dark whatever the system says, and hands no colour scheme to t
 test("the policy allows nothing from elsewhere", () => {
   assert.equal(
     FRAME_CSP("n"),
-    "default-src 'none'; style-src 'nonce-n'; script-src 'nonce-n'; frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'",
+    "default-src 'none'; style-src 'nonce-n'; script-src 'nonce-n'; frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   );
 });
 
@@ -235,6 +237,38 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
     await press("point");
     await fromDesign(["pointed", { pin: PIN }]);
     await page.until("!document.getElementById('place').hidden");
+  });
+
+  test("the page cannot be framed by a site that has its address, and the design only by the page", async () => {
+    const seen = [];
+    const elsewhere = createServer((request, answer) => {
+      if (request.url.startsWith("/seen")) seen.push(request.url);
+      answer.writeHead(200, { "Content-Type": "text/html" });
+      answer.end(`<body><iframe id="page" src="${preview.ownerUrl}"></iframe><iframe id="raw" src="${preview.ownerUrl}raw/landing.html"></iframe></body>`);
+    });
+    elsewhere.listen(0, "127.0.0.1");
+    await once(elsewhere, "listening");
+    try {
+      design("<h1>Bread</h1><script>new Image().src = 'http://127.0.0.1:" + elsewhere.address().port + "/seen'</script>");
+      page = await browser.open(`http://127.0.0.1:${elsewhere.address().port}/`);
+      await page.until("document.readyState === 'complete' && frames.length === 2");
+      await sleep(500);
+      assert.deepEqual(seen, [], "the design's script never ran in another site's frame");
+      await page.close();
+      await show();
+      await page.untilInDesign("document.querySelector('h1') !== null");
+      assert.equal(seen.length > 0, true, "it does in the preview");
+    } finally {
+      elsewhere.closeAllConnections();
+      elsewhere.close();
+    }
+  });
+
+  test("a page of the design can still show another one in a frame", async () => {
+    design("<h1>About</h1>", "about");
+    design("<iframe src='about.html'></iframe>");
+    await show();
+    await page.untilInDesign("location.pathname.endsWith('/raw/about.html') && document.querySelector('h1')?.textContent === 'About'");
   });
 
   test("a changed file shows by itself, scrolled to where it was", async () => {

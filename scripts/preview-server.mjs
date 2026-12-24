@@ -55,8 +55,9 @@ const TYPES = {
 // The address holds the secret and a design may load things from other sites, so no referrer is ever sent.
 const COMMON_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 // Every raw file, since more than HTML can run scripts when opened by itself (SVG does). Without the server's origin
-// they cannot call the API; the design's frame has no origin either, so its fonts need the open Allow-Origin.
-const RAW_HEADERS = { "Content-Security-Policy": "sandbox allow-scripts allow-forms", "Access-Control-Allow-Origin": "*" };
+// they cannot call the API; the design's frame has no origin either, so its fonts need the open Allow-Origin. Only
+// the preview's own page may frame them.
+const RAW_HEADERS = { "Content-Security-Policy": "sandbox allow-scripts allow-forms; frame-ancestors 'self'", "Access-Control-Allow-Origin": "*" };
 const STORE_STATUS = { invalid: 400, full: 409, "not-found": 404 };
 const TUNNEL_ANSWERS = {
   invalid: [400, "invalid"],
@@ -469,7 +470,8 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
 
   function answerPage(role) {
     const nonce = newSecret();
-    return { status: 200, headers: { "Content-Type": HTML, "Content-Security-Policy": FRAME_CSP(nonce) }, body: framePage({ role, nonce }) };
+    const headers = { "Content-Type": HTML, "Content-Security-Policy": FRAME_CSP(nonce), "X-Frame-Options": "DENY" };
+    return { status: 200, headers, body: framePage({ role, nonce }) };
   }
 
   const json = (status, value) => ({ status, headers: { "Content-Type": TYPES[".json"] }, body: JSON.stringify(value) });

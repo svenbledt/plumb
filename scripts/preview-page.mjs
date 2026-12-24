@@ -5,7 +5,8 @@ export { injectPointer } from "./preview-pointer.mjs";
 export function FRAME_CSP(nonce) {
   return (
     `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; ` +
-    "frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    // The design can read the address of the page around it from its own and give it to a site that would frame it.
+    "frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
   );
 }
 
