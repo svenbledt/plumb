@@ -265,6 +265,7 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   const ownerSecret = newSecret();
   const reviewerSecret = newSecret();
   const idleCallbacks = [];
+  const stopCallbacks = [];
   let releaseNumber = releaseNumbers(releasedDir)[0] ?? 0;
   let revision = 1;
   let reviewerPosts = [];
@@ -350,6 +351,8 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     { path: /^api\/release$/, status: 200, ownerOnly: true, run: () => ({ release: release() }) },
     { path: /^api\/share$/, status: 200, ownerOnly: true, run: (_role, { allow, hours }) => share({ allow, hours }) },
     { path: /^api\/unshare$/, status: 200, ownerOnly: true, run: () => (unshare(), { share: sharing.current() }) },
+    // Only asks: whoever started the server closes it.
+    { path: /^api\/stop$/, status: 200, ownerOnly: true, stops: true, run: () => ({}) },
     { path: /^api\/agent\/replies\/([\w-]+)$/, status: 201, ownerOnly: true, run: (_role, { text }, id) => addReply(plumbDir(), id, { author: "Plumb", via: "agent", text }) },
   ];
 
@@ -367,7 +370,12 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     if (type !== "application/json") throw new HttpError(415, "unsupported-type");
     if (role === "reviewer") countReviewerPost();
     const body = parseBody(await readBody(req));
-    return json(route.status, await route.run(role, body, route.path.exec(path)[1]));
+    const result = json(route.status, await route.run(role, body, route.path.exec(path)[1]));
+    return route.stops ? { ...result, after: stopAsked } : result;
+  }
+
+  function stopAsked() {
+    for (const callback of stopCallbacks) callback();
   }
 
   async function answerRaw(role, address) {
@@ -418,7 +426,9 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   }
 
   async function respond(req, res) {
-    const { status, headers, body } = await answer(req).catch(answerError);
+    const { status, headers, body, after } = await answer(req).catch(answerError);
+    // Run once the answer is out, or the client is gone: closing the server earlier would cut the answer off.
+    if (after) finished(res, after);
     // The client may have left meanwhile, and a pipeline to a closed answer throws.
     if (req.socket.destroyed || res.destroyed) {
       if (body instanceof Readable) body.destroy();
@@ -499,6 +509,7 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     unshare,
     close,
     onIdle: (callback) => idleCallbacks.push(callback),
+    onStop: (callback) => stopCallbacks.push(callback),
     get revision() {
       return revision;
     },

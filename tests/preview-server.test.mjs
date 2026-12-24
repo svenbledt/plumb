@@ -736,6 +736,20 @@ test("the idle callback fires after idleMs without a request", async () => {
   assert.equal(calls, 1);
 });
 
+test("only the owner can ask the server to stop, and the answer goes out before the callback", async () => {
+  let calls = 0;
+  preview.onStop(() => {
+    calls += 1;
+  });
+  assertNotFound(await post(`${r}/api/stop`));
+  assertNotFound(await send("POST", `${o}/api/stop`, { body: "{}", type: JSON_TYPE, host: "evil.example" }));
+  assert.equal((await send("POST", `${o}/api/stop`, { body: "{}", type: "text/plain" })).status, 415);
+  assert.equal(calls, 0);
+  assert.equal((await post(`${o}/api/stop`)).status, 200);
+  await until(() => calls > 0, "the stop callback");
+  assert.equal(calls, 1);
+});
+
 test("the server listens on 127.0.0.1 only", () => assert.equal(preview.address, "127.0.0.1"));
 
 test("a taken port gives another one", async () => {
