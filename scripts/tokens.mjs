@@ -2,7 +2,8 @@
 // Prints the custom properties a stylesheet declares, grouped by the block they are in, to paste into a design.
 // Usage: node tokens.mjs <css file> [<css file> ...]
 import { readFileSync, statSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+
+import { isMain } from "./is-main.mjs";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_FILES = 16;
@@ -70,7 +71,7 @@ export function report(properties) {
   return lines.join("\n");
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (isMain(import.meta.url)) {
   const files = process.argv.slice(2);
   if (files.length === 0 || files.length > MAX_FILES) {
     process.stderr.write(`Usage: node tokens.mjs <css file> [<css file> ...] (at most ${MAX_FILES})\n`);

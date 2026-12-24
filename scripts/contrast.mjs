@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Contrast ratios for text colours on their backgrounds (WCAG 2.x), so they are computed and not estimated.
 // Usage: node contrast.mjs <text> <background> [<text> <background> ...]
-import { pathToFileURL } from "node:url";
+import { isMain } from "./is-main.mjs";
 
 export function parseColour(value) {
   const text = String(value).trim().toLowerCase();
@@ -49,7 +49,7 @@ export function report(pairs) {
   });
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (isMain(import.meta.url)) {
   const values = process.argv.slice(2);
   if (values.length === 0 || values.length % 2 !== 0) {
     process.stderr.write("Usage: node contrast.mjs <text> <background> [<text> <background> ...]\n");

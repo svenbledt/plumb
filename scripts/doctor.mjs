@@ -3,8 +3,8 @@
 // Usage: node doctor.mjs
 import { spawnSync } from "node:child_process";
 import { isAbsolute } from "node:path";
-import { pathToFileURL } from "node:url";
 
+import { isMain } from "./is-main.mjs";
 import { onPath } from "./on-path.mjs";
 import { findTunnel } from "./preview-tunnel.mjs";
 import { findBrowser } from "./screenshot.mjs";
@@ -71,6 +71,6 @@ export function report(checks) {
   return checks.map((check) => `${check.ok ? "ok     " : "missing"} ${check.name}: ${check.detail}`).join("\n");
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (isMain(import.meta.url)) {
   process.stdout.write(`${report([nodeCheck(), browserCheck(), githubCheck(), tunnelCheck()])}\n`);
 }

@@ -1,6 +1,8 @@
 import { closeSync, existsSync, openSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+
+// True when the module was started as the hook, false when a test imports it.
+export { isMain } from "../scripts/is-main.mjs";
 
 const MAX_INPUT_BYTES = 4 * 1024 * 1024;
 const MAX_DESIGN_FILE_BYTES = 512 * 1024;
@@ -160,9 +162,4 @@ export function sameColour(first, second) {
 
 export function emitContext(hookEventName, additionalContext) {
   process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext } })}\n`);
-}
-
-// True when the module was started as the hook, false when a test imports it.
-export function isMain(moduleUrl) {
-  return Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === moduleUrl;
 }

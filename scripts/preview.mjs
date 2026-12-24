@@ -6,9 +6,10 @@ import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync
 import { request } from "node:http";
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { parseArgs as readArgs } from "node:util";
 
+import { isMain } from "./is-main.mjs";
 import { createPreview } from "./preview-server.mjs";
 import { addReply, ensurePlumbDir, listComments, setResolved, StoreError } from "./preview-store.mjs";
 import { findTunnel, startTunnel, validEmail } from "./preview-tunnel.mjs";
@@ -587,4 +588,4 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) await main(process.argv.slice(2));
+if (isMain(import.meta.url)) await main(process.argv.slice(2));

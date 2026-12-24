@@ -8,6 +8,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
 
+import { isMain } from "./is-main.mjs";
 import { onPath } from "./on-path.mjs";
 
 const DEFAULT_SIZES = [[1280, 1600], [390, 1600]];
@@ -207,7 +208,7 @@ export function takeScreenshots(browser, url, outputDir, sizes, name = "screen")
   return written;
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const nameAt = args.indexOf("--name");
   const name = nameAt === -1 ? "screen" : parseName(args[nameAt + 1] ?? "");
