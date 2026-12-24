@@ -115,6 +115,15 @@ test("the design's script obeys only its parent, and only messages with the plum
   assert.deepEqual(scrolls, [100]);
 });
 
+test("only the browser's own load event is reported, not one the design makes", () => {
+  const { listeners, messages } = runInDesign();
+  const loads = () => messages().filter(({ message }) => message.plumb === "loaded").length;
+  listeners.load({ isTrusted: false });
+  assert.equal(loads(), 0);
+  listeners.load({ isTrusted: true });
+  assert.equal(loads(), 1);
+});
+
 test("a pin from the design is checked before it is used, and copied field by field", () => {
   const pin = { selector: "main > p", x: 0, y: 1, width: 390 };
   assert.deepEqual(readPin({ ...pin, extra: "dropped" }), pin);
@@ -320,6 +329,16 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
     await page.until("document.getElementById('notice').textContent.startsWith('That page is not part of the preview')");
     await page.untilInDesign("document.querySelector('h1') !== null");
     assert.equal(await page.run("document.getElementById('left').hidden"), true);
+  });
+
+  test("a design that makes a load event of its own is still seen to leave", async () => {
+    await show();
+    await page.untilInDesign("document.querySelector('h1') !== null && document.readyState === 'complete'");
+    await sleep(1500);
+    await page.inDesign("dispatchEvent(new Event('load'))");
+    await settle();
+    await page.inDesign("setTimeout(() => (location.href = 'https://plumb.invalid/'))");
+    await page.until("document.getElementById('notice').textContent.startsWith('That page is not part of the preview')");
   });
 
   // A round trip to the design takes as long as the design is busy, which says nothing about where its frame is.

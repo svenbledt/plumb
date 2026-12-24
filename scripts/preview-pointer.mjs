@@ -253,8 +253,9 @@ function designScript() {
   });
   window.addEventListener("scroll", onMove, { capture: true, passive: true });
   window.addEventListener("resize", onMove);
-  // Sent before the frame reports its load, which is how the page knows that the load was this design's.
-  window.addEventListener("load", () => tell({ plumb: "loaded" }), true);
+  // Sent before the frame reports its load, which is how the page knows that the load was this design's. A load event
+  // the design makes itself has no such report after it, and would hide the next time the design leaves.
+  window.addEventListener("load", (event) => event.isTrusted && tell({ plumb: "loaded" }), true);
   tell({ plumb: "screen", screen: /\/raw\/([^/]+)\.html$/.exec(location.pathname)?.[1] ?? null });
 }
 
