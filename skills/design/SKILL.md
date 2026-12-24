@@ -197,10 +197,11 @@ kind: find which parts nobody chose, using `unchosen.md`, and rebuild those from
 
 ## 7. Close
 
-When the user says they are happy, the work is done. If the critic has not run yet, run it first and settle what it
-finds (step 5). Then close in one message, without opening anything new:
+When the user says they are happy, take one last look and change nothing because of it: read the comments once more, so
+that none is dropped unread, and run the critic if it has not run yet (step 5). If this turns anything up, list it in a
+few lines and ask one question, with what you recommend: act on any of it, or close as it is. Do what they choose, and
+look for nothing more. If it turns up nothing, do not ask. Then close in one message:
 
-- Read the comments once more first, so that none is dropped unread. Take a new one to the user before you close.
 - Write `DESIGN.md` at the project root, in the format in `design-file.md`, so the next session keeps what was
   decided. If a `DESIGN.md` already exists, update it and keep what is still true; never overwrite one this skill
   did not write without asking. Say in a line that you wrote it.
