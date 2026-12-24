@@ -23,20 +23,28 @@ work without them.
 ## Start
 
 Once the first file exists, run `serve design`. It starts the server as a program of its own, prints one line,
-`owner: <link>`, and returns. Then run `status`, as a separate command and before you give the user anything: some
-agents end whatever a command started as soon as that command is over, and then the link is already dead.
+`owner: <link>`, and returns. Then, before you give the user anything, run `status` in a new tool call of its own, once
+the first has returned. Never join the two in one command line or script (`&&`, `;`, a pipe): some agents end whatever a
+command started as soon as that command is over, and a joined `status` would confirm a link that dies a moment later.
 
 - **`status` shows the same `owner:` link.** Give the user that link in one line and say that the page follows your
   changes and that they can comment on it. Because this leaves a program running on their machine, say once, in one
   more line, that the preview stays on after this session too, until you stop it when the design is done or nobody has
   had it open for 12 hours.
 - **`status` exits with code 3.** Your agent ends what it starts, and trying again changes nothing. Say so in one line,
-  and give the user this command to run in a terminal of their own, with both paths written out in full:
-  `node "<scripts>/preview.mjs" serve design --project "<project root>"`. Ask them to tell you when it has run, then run
-  `status` and give them the link it shows, with the same two remarks. Every other command works as usual. For the rest
-  of this session, starting a server means asking the user in this way.
+  and give the user this command to run in a terminal of their own, with both paths written out in full and the folder
+  you served: `node "<scripts>/preview.mjs" serve "<folder>" --project "<project root>"`. Ask them to tell you when it
+  has run, then run `status` and give them the link it shows, with the same two remarks. Every other command works as
+  usual. For the rest of this session, starting a server means asking the user in this way.
+- **`status` still exits with code 3 after the user has run it.** You cannot reach their programs from where you run, so
+  do not ask again, and do not run `serve` yourself: it would take their server for a dead one and replace it. Say so,
+  and tell them that their link is the `owner:` line their own terminal printed. Look at the design through its file.
+  `comments`, `reply` and `resolve` work on the project's files and need no server; if `comments` does not show what the
+  user sees, ask them to read it out. `release` and `stop` are theirs to run, with the command above and that word in
+  place of `serve "<folder>"`.
 
-Never hand over a link that `status` has not confirmed, and never say that the preview stays on when it did not.
+Otherwise never hand over a link that `status` has not confirmed, and never say that the preview stays on when it did
+not.
 
 The link opens only on the machine the server runs on and carries the user's rights over the preview: never pass it on
 as the link to share, and never give it to a fetch tool or a browser that runs elsewhere.

@@ -44,9 +44,11 @@ about the user's project. Whatever installs, changes the system or needs adminis
 
 ## 3. Something to show
 
-If no server runs, start one as `preview.md` says, and let `status` confirm it before you go on to the notice and the
-question. If your agent ends what it starts, the user runs the server from their own terminal, and the share lives as
-long as that server does. Reviewers see the last release only, so `release: 0` means they would see nothing.
+If no server runs, start one as `preview.md` says, and let `status` confirm it, in a new tool call of its own and never
+joined to `serve`, before you go on to the notice and the question. If your agent ends what it starts, the user runs the
+server from their own terminal, and the share lives as long as that server does. If `status` cannot reach that server
+either, you cannot share from this session: say so and stop here. Reviewers see the last release only, so `release: 0`
+means they would see nothing.
 
 Release the current version if it has been looked at. If it has not, or you cannot tell, look at it first as
 `../design/seeing.md` describes; if something is broken, tell the user and let them decide before it is released.
