@@ -285,7 +285,7 @@ What the page does (the builder writes the markup, style and script):
   design-side script ignores messages without the field and takes no other action on the page.
 - Its look: quiet and neutral, system typeface, so it lends the design nothing (the spec's anti-goal). Contrast of at
   least 4.5 to 1 for text (check with `scripts/contrast.mjs`), visible focus, every control reachable by keyboard,
-  `prefers-reduced-motion` and `prefers-color-scheme` respected, and under 700 px the panel is a sheet below the
+  `prefers-reduced-motion` respected, always dark whatever the system setting (owner decision, 2026-12-24), and under 700 px the panel is a sheet below the
   design, not over it.
 
 - [ ] **Step 1: Write the failing tests**

@@ -25,6 +25,7 @@ shared by link with people elsewhere, and has a comment panel whose contents eve
 - Plumb's preview replaces the Claude Design artifact as the way a design is shown, in Claude too. This reverses the
   decision of 2026-12-08.
 - People with the shared link see released versions only; the user sees every change live.
+- The preview's own frame is always dark, with no light version; the design inside it is shown as designed.
 
 ## Goals
 
