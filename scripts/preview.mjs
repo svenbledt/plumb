@@ -202,6 +202,12 @@ const oneLine = (value) => clean(value).replace(/\n/g, " ");
 // Every line of theirs carries the bar, which no header line starts with.
 const quoted = (text, by) => clean(text).split("\n").map((line) => `${by}| ${line}`);
 
+// Where a comment points. The selector is theirs too: it stays on one line, behind a bar that words of ours come before.
+const markerLine = ({ selector, x, y, width }) => {
+  const [across, down] = [x, y].map((part) => `${Math.round(Number(part) * 100)}%`);
+  return `  marker (${across} across, ${down} down, page ${Number(width)} px wide) | ${oneLine(selector)}`;
+};
+
 const cleanEntry = (entry) => ({ ...entry, author: oneLine(entry.author), text: clean(entry.text), at: oneLine(entry.at) });
 
 // The same for --json, which would otherwise pass some control characters through as they are.
@@ -219,7 +225,8 @@ export function formatComments(comments) {
       const seen = `${oneLine(comment.seen.kind)} ${oneLine(comment.seen.number)}`;
       const head = `${oneLine(comment.id)} [${oneLine(comment.screen)}] ${oneLine(comment.author)} (${oneLine(comment.via)}, ${seen})`;
       const replies = comment.replies.flatMap((reply) => [`  reply from ${oneLine(reply.author)} (${oneLine(reply.via)}):`, ...quoted(reply.text, "    ")]);
-      return [`${head}${comment.resolved ? " resolved" : ""}`, ...quoted(comment.text, "  "), ...replies].join("\n");
+      const marker = comment.pin ? [markerLine(comment.pin)] : [];
+      return [`${head}${comment.resolved ? " resolved" : ""}`, ...marker, ...quoted(comment.text, "  "), ...replies].join("\n");
     })
     .join("\n\n");
 }
