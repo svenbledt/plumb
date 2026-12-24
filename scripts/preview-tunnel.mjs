@@ -1,5 +1,7 @@
 // Shares the preview through a Cloudflare Quick Tunnel: finds and runs the program, and ends a share on time.
 import { spawn, spawnSync } from "node:child_process";
+import { accessSync, constants, realpathSync, statSync } from "node:fs";
+import { delimiter, isAbsolute, join } from "node:path";
 
 const START_TIMEOUT_MS = 30_000;
 const FIND_TIMEOUT_MS = 8000;
@@ -21,10 +23,45 @@ export class TunnelError extends Error {
   }
 }
 
+function runnable(file) {
+  try {
+    accessSync(file, constants.X_OK);
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+const sameFolder = (a, b) => {
+  try {
+    return realpathSync.native(a) === realpathSync.native(b);
+  } catch {
+    return false;
+  }
+};
+
+// The full path of a program in PATH's folders, or null. A bare name would be looked for in the working folder too,
+// where a project can put a program of its own.
+function onPath(name, env) {
+  const windows = process.platform === "win32";
+  const variable = (wanted) => env[windows ? (Object.keys(env).find((key) => key.toUpperCase() === wanted) ?? wanted) : wanted] ?? "";
+  // Only what can be started without a shell, in PATHEXT's order.
+  const extensions = windows ? (variable("PATHEXT") || ".COM;.EXE").split(";").filter((one) => /^\.(com|exe)$/i.test(one)) : [""];
+  for (const entry of variable("PATH").split(delimiter)) {
+    const folder = windows ? entry.replaceAll('"', "") : entry;
+    if (!isAbsolute(folder) || sameFolder(folder, process.cwd())) continue;
+    const found = extensions.map((extension) => join(folder, name + extension.toLowerCase())).find(runnable);
+    if (found) return found;
+  }
+  return null;
+}
+
 export function findTunnel(env = process.env) {
   if (env.PLUMB_TUNNEL) return env.PLUMB_TUNNEL;
-  const result = spawnSync("cloudflared", ["--version"], { env, stdio: "ignore", timeout: FIND_TIMEOUT_MS, windowsHide: true });
-  return !result.error && result.status === 0 ? "cloudflared" : null;
+  const program = onPath("cloudflared", env);
+  if (program === null) return null;
+  const result = spawnSync(program, ["--version"], { env, stdio: "ignore", timeout: FIND_TIMEOUT_MS, windowsHide: true });
+  return !result.error && result.status === 0 ? program : null;
 }
 
 export function validEmail(text) {

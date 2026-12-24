@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
 import { EventEmitter, once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -136,6 +136,37 @@ test("nothing is started for a port or an address that fails its check", async (
 test("the program is the one named in PLUMB_TUNNEL, else cloudflared when it answers", () => {
   assert.equal(findTunnel({ PLUMB_TUNNEL: "/opt/tunnel" }), "/opt/tunnel");
   assert.equal(findTunnel({ PATH: project }), null);
+});
+
+test("a program in the working folder is not run unless PATH names another folder that has it", () => {
+  // Windows looks in the working folder first for a bare name, unless this is set; most users do not have it set.
+  const guard = process.env.NoDefaultCurrentDirectoryInExePath;
+  delete process.env.NoDefaultCurrentDirectoryInExePath;
+  const before = process.cwd();
+  const windows = process.platform === "win32";
+  const program = windows ? "cloudflared.exe" : "cloudflared";
+  const [planted, empty, installed] = ["planted", "empty", "installed"].map((name) => join(project, name));
+  for (const folder of [planted, empty, installed]) mkdirSync(folder);
+  for (const folder of [planted, installed]) {
+    // A copy of Node answers --version with 0, as the real program does.
+    if (windows) copyFileSync(process.execPath, join(folder, program));
+    else {
+      writeFileSync(join(folder, program), "#!/bin/sh\nexit 0\n");
+      chmodSync(join(folder, program), 0o755);
+    }
+  }
+  const env = (...folders) => ({ SystemRoot: process.env.SystemRoot, PATHEXT: ".COM;.EXE;.CMD", PATH: folders.join(delimiter) });
+  // Back out before the clean up: Windows does not remove a folder someone is working in.
+  try {
+    process.chdir(planted);
+    assert.equal(findTunnel(env(empty)), null);
+    assert.equal(findTunnel(env("", ".", "..", planted, empty)), null);
+    const found = findTunnel(env("", planted, installed));
+    assert.equal(realpathSync.native(found), realpathSync.native(join(installed, program)));
+  } finally {
+    process.chdir(before);
+    if (guard !== undefined) process.env.NoDefaultCurrentDirectoryInExePath = guard;
+  }
 });
 
 test("email addresses are checked before they reach the program", () => {
