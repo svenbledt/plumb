@@ -178,7 +178,8 @@ const clean = (value) =>
     .replace(/\t/g, " ")
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "");
 const oneLine = (value) => clean(value).replace(/\n/g, " ");
-const indented = (text, by) => clean(text).split("\n").map((line) => `${by}${line}`);
+// Every line of theirs carries the bar, which no header line starts with.
+const quoted = (text, by) => clean(text).split("\n").map((line) => `${by}| ${line}`);
 
 const cleanEntry = (entry) => ({ ...entry, author: oneLine(entry.author), text: clean(entry.text), at: oneLine(entry.at) });
 
@@ -196,8 +197,8 @@ export function formatComments(comments) {
     .map((comment) => {
       const seen = `${oneLine(comment.seen.kind)} ${oneLine(comment.seen.number)}`;
       const head = `${oneLine(comment.id)} [${oneLine(comment.screen)}] ${oneLine(comment.author)} (${oneLine(comment.via)}, ${seen})`;
-      const replies = comment.replies.flatMap((reply) => [`  reply from ${oneLine(reply.author)} (${oneLine(reply.via)}):`, ...indented(reply.text, "    ")]);
-      return [`${head}${comment.resolved ? " resolved" : ""}`, ...indented(comment.text, "  "), ...replies].join("\n");
+      const replies = comment.replies.flatMap((reply) => [`  reply from ${oneLine(reply.author)} (${oneLine(reply.via)}):`, ...quoted(reply.text, "    ")]);
+      return [`${head}${comment.resolved ? " resolved" : ""}`, ...quoted(comment.text, "  "), ...replies].join("\n");
     })
     .join("\n\n");
 }
