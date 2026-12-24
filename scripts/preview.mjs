@@ -304,7 +304,8 @@ const clean = (value) =>
   String(value)
     .replace(/\r\n?|[\u2028\u2029]/g, "\n")
     .replace(/\t/g, " ")
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "");
+    // Among them the tag characters, which spell out text that an agent reads and nobody sees.
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff\u{e0000}-\u{e007f}]/gu, "");
 const oneLine = (value) => clean(value).replace(/\n/g, " ");
 // Every line of theirs carries the bar, which no header line starts with.
 const quoted = (text, by) => clean(text).split("\n").map((line) => `${by}| ${line}`);
