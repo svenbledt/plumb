@@ -46,7 +46,8 @@ again, except for `stop`, `unshare` and the `status` you run to close the work, 
 Code 2 means the tunnel program is missing, which only sharing needs. Code 1 with "running but not answering" passes
 when the server was only busy: try again shortly. If it stays, tell the user and ask before you run `stop`, which ends
 a share as well, and start the server again. When `stop` cannot end it either, it prints a command that does; ask before
-you run that too.
+you run that too. On Linux and macOS it also prints what to do when that one is ignored: a server ended by `kill -9`
+can leave its tunnel program (`cloudflared`) running and the share open, until that is ended as well.
 
 ## Release
 

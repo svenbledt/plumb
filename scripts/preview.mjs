@@ -452,6 +452,16 @@ async function change(projectDir, { command, args: [id, text] }) {
   print(`${command === "reply" ? "replied" : "resolved"}: ${id}`);
 }
 
+// The commands for a server that does not end when asked. A signal it can answer comes first, since only then does it
+// end its tunnel; Windows has none, but can end the whole process tree.
+export function howToEnd({ pid, port }, platform) {
+  if (platform === "win32") return `taskkill /PID ${pid} /T /F`;
+  return (
+    `kill ${pid}; if it is still there after 10 seconds: kill -9 ${pid}, and then` +
+    ` pkill -f 'tunnel --url http://127.0.0.1:${port}( |$)', since its tunnel program (cloudflared) can go on sharing`
+  );
+}
+
 // Asked of a busy server too: one that fails at everything else may still be able to end.
 async function stop(projectDir) {
   const plumbDir = join(projectDir, ".plumb");
@@ -463,9 +473,10 @@ async function stop(projectDir) {
   // The file goes once the server and its tunnel have ended.
   while (readState(plumbDir)?.secret === state.secret) {
     if (status >= 300 || Date.now() > end) {
-      // The tree on Windows, where nothing else would end the tunnel.
-      const command = process.platform === "win32" ? `taskkill /PID ${state.pid} /T /F` : `kill ${state.pid}`;
-      throw new CliError(`the preview server did not stop; to end it by its process id: ${command} (if that is another program, delete ${stateFile(plumbDir)} instead)`);
+      throw new CliError(
+        `the preview server did not stop; to end it by its process id: ${howToEnd(state, process.platform)}.` +
+          ` If that process is another program, delete ${stateFile(plumbDir)} instead`,
+      );
     }
     await sleep(50);
   }

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { formatComments, isAlive, parseArgs, probe, readState } from "../scripts/preview.mjs";
+import { formatComments, howToEnd, isAlive, parseArgs, probe, readState } from "../scripts/preview.mjs";
 import { addComment, ensurePlumbDir, listComments } from "../scripts/preview-store.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -429,12 +429,21 @@ test("a server that stop cannot end is named by its process id, with how to end 
     const before = leaveState(port);
     const result = await run(["stop"]);
     assertRun(result, 1, "");
-    const command = process.platform === "win32" ? `taskkill /PID ${process.pid} /T /F` : `kill ${process.pid}`;
-    assert.equal(result.stderr, `the preview server did not stop; to end it by its process id: ${command} (if that is another program, delete ${stateFile} instead)\n`);
+    const command = howToEnd({ pid: process.pid, port }, process.platform);
+    assert.equal(result.stderr, `the preview server did not stop; to end it by its process id: ${command}. If that process is another program, delete ${stateFile} instead\n`);
     assert.deepEqual(readFileSync(stateFile), before);
     await close();
   }
   rmSync(stateFile);
+});
+
+test("the way to end a server covers one that ignores the first signal, and its tunnel", () => {
+  const state = { pid: 123, port: 4400 };
+  assert.equal(howToEnd(state, "win32"), "taskkill /PID 123 /T /F");
+  assert.equal(
+    howToEnd(state, "linux"),
+    "kill 123; if it is still there after 10 seconds: kill -9 123, and then pkill -f 'tunnel --url http://127.0.0.1:4400( |$)', since its tunnel program (cloudflared) can go on sharing",
+  );
 });
 
 test("a state file is replaced when its port is closed or answers as something else", async (t) => {
