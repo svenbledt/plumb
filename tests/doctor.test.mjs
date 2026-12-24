@@ -62,6 +62,12 @@ test("a tunnel program whose version cannot be read is still present", () => {
   }
 });
 
+test("a PLUMB_TUNNEL that names a missing file is not reported as present", () => {
+  const env = { ...process.env, PLUMB_TUNNEL: join(dirname(script), "no-such-tunnel") };
+  const result = spawnSync(process.execPath, [script], { encoding: "utf8", env });
+  assert.match(result.stdout, /^missing tunnel: cloudflared not found/m);
+});
+
 test("the report has one line per check and the command prints four", () => {
   assert.equal(report([{ name: "a", ok: true, detail: "x" }, { name: "b", ok: false, detail: "y" }]), "ok      a: x\nmissing b: y");
   const result = spawnSync(process.execPath, [script], { encoding: "utf8" });

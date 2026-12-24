@@ -134,8 +134,44 @@ test("nothing is started for a port or an address that fails its check", async (
 });
 
 test("the program is the one named in PLUMB_TUNNEL, else cloudflared when it answers", () => {
-  assert.equal(findTunnel({ PLUMB_TUNNEL: "/opt/tunnel" }), "/opt/tunnel");
+  assert.equal(findTunnel({ PLUMB_TUNNEL: process.execPath }), process.execPath);
   assert.equal(findTunnel({ PATH: project }), null);
+});
+
+test("PLUMB_TUNNEL with a folder in it is used only when that file is there", () => {
+  for (const missing of [join(project, "no-such-program"), "./no-such-program", join(project, "design")]) {
+    assert.equal(findTunnel({ PLUMB_TUNNEL: missing }), null, missing);
+  }
+  const relative = "./design/landing.html";
+  const before = process.cwd();
+  try {
+    process.chdir(project);
+    assert.equal(findTunnel({ PLUMB_TUNNEL: relative }), relative);
+  } finally {
+    process.chdir(before);
+  }
+});
+
+test("a bare name in PLUMB_TUNNEL is looked for in PATH, never in the working folder", () => {
+  const windows = process.platform === "win32";
+  const file = windows ? "my-tunnel.exe" : "my-tunnel";
+  const [planted, installed] = ["planted", "installed"].map((name) => join(project, name));
+  for (const folder of [planted, installed]) {
+    mkdirSync(folder);
+    writeFileSync(join(folder, file), "");
+    chmodSync(join(folder, file), 0o755);
+  }
+  const env = (name, ...folders) => ({ PLUMB_TUNNEL: name, PATH: folders.join(delimiter) });
+  const before = process.cwd();
+  try {
+    process.chdir(planted);
+    for (const name of new Set(["my-tunnel", file])) {
+      assert.equal(findTunnel(env(name, "", ".", planted)), null, name);
+      assert.equal(findTunnel(env(name, planted, installed)), join(installed, file), name);
+    }
+  } finally {
+    process.chdir(before);
+  }
 });
 
 test("a program in the working folder is not run unless PATH names another folder that has it", () => {

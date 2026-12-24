@@ -1,5 +1,6 @@
 // Shares the preview through a Cloudflare Quick Tunnel: finds and runs the program, and ends a share on time.
 import { spawn, spawnSync } from "node:child_process";
+import { statSync } from "node:fs";
 
 import { onPath } from "./on-path.mjs";
 
@@ -23,8 +24,14 @@ export class TunnelError extends Error {
   }
 }
 
+// The program PLUMB_TUNNEL names, or null. A bare name is never started as given: see on-path.mjs.
+function namedTunnel(named, env) {
+  if (!/[\\/]/.test(named)) return onPath(named, env);
+  return statSync(named, { throwIfNoEntry: false })?.isFile() ? named : null;
+}
+
 export function findTunnel(env = process.env) {
-  if (env.PLUMB_TUNNEL) return env.PLUMB_TUNNEL;
+  if (env.PLUMB_TUNNEL) return namedTunnel(env.PLUMB_TUNNEL, env);
   const program = onPath("cloudflared", env);
   if (program === null) return null;
   const result = spawnSync(program, ["--version"], { env, stdio: "ignore", timeout: FIND_TIMEOUT_MS, windowsHide: true });
