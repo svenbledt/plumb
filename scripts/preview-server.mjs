@@ -256,6 +256,9 @@ function checkOptions({ projectDir, root, port, idleMs }) {
   }
 }
 
+// The Host names that mean this machine. A client leaves the port out when it is 80.
+export const localHosts = (port) => [HOST, "localhost", "[::1]"].flatMap((name) => (port === 80 ? [`${name}:80`, name] : [`${name}:${port}`]));
+
 export async function createPreview({ projectDir, root, port = 4400, idleMs = 12 * 3600e3, now = Date.now, tunnel = startTunnel }) {
   checkOptions({ projectDir, root, port, idleMs });
   const designDir = resolve(projectDir, root);
@@ -472,7 +475,7 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   }
   const { address, port: actualPort } = server.address();
   // A tunnel passes on the public host name, so an owner's link that leaks is of no use from outside.
-  const ownerHosts = [HOST, "localhost", "[::1]"].map((name) => `${name}:${actualPort}`);
+  const ownerHosts = localHosts(actualPort);
   // The idle limit starts afresh when a share ends, as if a request had just come.
   const onEnd = () => (lastRequest = now());
   const sharing = createShare({ port: actualPort, reviewerSecret, now, tunnel, onEnd });

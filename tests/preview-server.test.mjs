@@ -12,7 +12,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { injectPointer } from "../scripts/preview-page.mjs";
-import { createPreview } from "../scripts/preview-server.mjs";
+import { createPreview, localHosts } from "../scripts/preview-server.mjs";
 
 const JSON_TYPE = "application/json";
 const cleanup = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 };
@@ -748,6 +748,11 @@ test("only the owner can ask the server to stop, and the answer goes out before 
   assert.equal((await post(`${o}/api/stop`)).status, 200);
   await until(() => calls > 0, "the stop callback");
   assert.equal(calls, 1);
+});
+
+test("on port 80 the owner's link is also known by the host name alone, as clients send it", () => {
+  assert.deepEqual(localHosts(80), ["127.0.0.1:80", "127.0.0.1", "localhost:80", "localhost", "[::1]:80", "[::1]"]);
+  assert.deepEqual(localHosts(4400), ["127.0.0.1:4400", "localhost:4400", "[::1]:4400"]);
 });
 
 test("the server listens on 127.0.0.1 only", () => assert.equal(preview.address, "127.0.0.1"));
