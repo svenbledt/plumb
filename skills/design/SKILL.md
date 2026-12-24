@@ -150,9 +150,10 @@ in almost every session.
    so it sees what you no longer can. Choose the moment: when you built from decisions the user made, run it on
    this draft. When the direction is still a guess (the user skipped the questions, or this is a first proposal in
    a rework), run it later, on the first version the user has reacted to and kept, so it is not spent on a draft
-   that gets thrown away. If the user is happy with that first guess straight away, run it before the close, tell
-   them what it found, and change the accepted design only where they say yes. Fix what it finds that matters, then render and look once more, so the version the user
-   gets is one you have seen.
+   that gets thrown away; if they are happy with that first guess straight away, run it before the close.
+   On a draft the user has not seen, fix what it finds that matters, then render and look once more, so the version
+   they get is one you have seen. On a version they have seen, tell them what it found, and change only what they
+   say yes to.
 
 Then release the version you looked at (`preview.md`), so that people the design is shared with see it and not a
 draft. Point the user to the preview again, or to the file where there is none, and tell them in a few lines what you
@@ -186,8 +187,9 @@ right.
 - A change they asked for outranks a decision made earlier, including one of yours. Do not quietly restore what they
   removed in a later version.
 - After each change, render and look at the part you changed, and fix only what your change broke or left wrong
-  there, so you never hand back a version you have not seen. Then release it. If you notice something else on the
-  page, do not fix it: mention it, and let the user decide. Then say what changed, and ask again.
+  there, so you never hand back a version you have not seen. Then release it. If you or the design critic notice
+  something else on the page, do not fix it, also not along with a comment you are carrying out: propose it, and let
+  the user decide. Then say what changed, and ask again.
 
 Treat a preference ("warmer", "less dense") as input. Treat a dislike of something you recommended or chose as a
 fault of this skill: read `reporting-a-fault.md` and follow it. "This still looks machine-made" is always the second
