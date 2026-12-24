@@ -42,6 +42,8 @@ const TYPES = {
 };
 // The address holds the secret and a design may load things from other sites, so no referrer is ever sent.
 const COMMON_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
+// A design opened outside the frame gets an origin of its own too, so its scripts cannot call the API.
+const PAGE_SANDBOX = { "Content-Security-Policy": "sandbox allow-scripts allow-forms" };
 const STORE_STATUS = { invalid: 400, full: 409, "not-found": 404 };
 
 class HttpError extends Error {
@@ -298,8 +300,9 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
       throw notFound();
     }
     const type = TYPES[extname(file).toLowerCase()] ?? "application/octet-stream";
-    if (type === HTML) body = injectPointer(body.toString("utf8"));
-    return { status: 200, headers: { "Content-Type": type, "Access-Control-Allow-Origin": "*" }, body };
+    const headers = { "Content-Type": type, "Access-Control-Allow-Origin": "*" };
+    if (type !== HTML) return { status: 200, headers, body };
+    return { status: 200, headers: { ...headers, ...PAGE_SANDBOX }, body: injectPointer(body.toString("utf8")) };
   }
 
   function answerPage(role) {
@@ -314,6 +317,7 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     const [, letter, secret, path] = /^\/([or])\/([^/]+)\/(.*)$/s.exec(address) ?? [];
     if (!letter || !sameSecret(secret, letter === "o" ? ownerSecret : reviewerSecret)) throw notFound();
     const role = letter === "o" ? "owner" : "reviewer";
+    if (role === "owner" && !ownerHosts.includes(req.headers.host?.toLowerCase())) throw notFound();
     // Only a request with a link's secret counts, so strangers trying addresses do not keep a forgotten server up.
     lastRequest = now();
     keepWatching();
@@ -351,6 +355,8 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     await listen(server, 0);
   }
   const { address, port: actualPort } = server.address();
+  // A tunnel passes on the public host name, so an owner's link that leaks is of no use from outside.
+  const ownerHosts = [HOST, "localhost", "[::1]"].map((name) => `${name}:${actualPort}`);
   keepWatching();
 
   const idleTimer = setInterval(() => {

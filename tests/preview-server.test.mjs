@@ -43,9 +43,9 @@ afterEach(async () => {
 });
 
 // http.request sends the path as written; fetch would tidy ".." away before the server saw it.
-function send(method, path, { body, type, port = preview.port } = {}) {
+function send(method, path, { body, type, host, port = preview.port } = {}) {
   return new Promise((resolve, reject) => {
-    const headers = type ? { "Content-Type": type } : {};
+    const headers = { ...(type && { "Content-Type": type }), ...(host && { Host: host }) };
     const outgoing = request({ host: "127.0.0.1", port, method, path, headers, agent: false }, (answer) => {
       const chunks = [];
       answer.on("data", (chunk) => chunks.push(chunk));
@@ -118,6 +118,40 @@ test("a wrong secret, a bare path and an owner route under the reviewers' link a
   const [kept] = (await state(o, "?screen=landing")).comments;
   assert.equal(kept.resolved, false);
   assert.deepEqual(kept.replies, []);
+});
+
+test("the owner's link answers a local host name only, the reviewers' link any", async () => {
+  preview.release();
+  const body = JSON.stringify(comment());
+  const { port } = preview;
+  const publicHost = "abc.trycloudflare.com";
+  const paths = ["/", "/raw/landing.html", "/api/state"];
+  const foreign = [publicHost, `${publicHost}:${port}`, "127.0.0.1", `127.0.0.1:${port + 1}`, `localhost:${port}.evil.example`, `evil.example@localhost:${port}`];
+  for (const host of foreign) {
+    for (const path of paths) assertNotFound(await send("GET", o + path, { host }), `${host} ${path}`);
+    assertNotFound(await send("POST", `${o}/api/comments`, { body, type: JSON_TYPE, host }), host);
+    assertNotFound(await send("POST", `${o}/api/release`, { type: JSON_TYPE, host }), host);
+  }
+  assert.equal(preview.releaseNumber, 1);
+  assert.deepEqual((await state(o, "?screen=landing")).comments, []);
+  for (const path of paths) assert.equal((await send("GET", r + path, { host: publicHost })).status, 200, path);
+  assert.equal((await send("POST", `${r}/api/comments`, { body, type: JSON_TYPE, host: publicHost })).status, 201);
+  for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `LocalHost:${port}`, `[::1]:${port}`]) {
+    for (const path of paths) assert.equal((await send("GET", o + path, { host })).status, 200, `${host} ${path}`);
+  }
+});
+
+test("a raw page is sandboxed away from the server's origin; other raw files are not", async () => {
+  writeFileSync(join(design, "old.htm"), "<p>old</p>");
+  writeFileSync(join(design, "site.css"), "p{}");
+  preview.release();
+  for (const base of [o, r]) {
+    for (const page of ["landing.html", "old.htm"]) {
+      assert.equal((await get(`${base}/raw/${page}`)).headers["content-security-policy"], "sandbox allow-scripts allow-forms", page);
+    }
+    const css = await get(`${base}/raw/site.css`);
+    assert.deepEqual([css.status, css.headers["content-security-policy"]], [200, undefined]);
+  }
 });
 
 test("paths that leave the folder or name a dot file are 404", async () => {
