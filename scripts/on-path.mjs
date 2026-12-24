@@ -1,6 +1,6 @@
 // Finds programs through PATH alone: started by a bare name, Windows would also look in the working folder.
 import { accessSync, constants, realpathSync, statSync } from "node:fs";
-import { delimiter, isAbsolute, join } from "node:path";
+import { delimiter, extname, isAbsolute, join } from "node:path";
 
 function runnable(file) {
   try {
@@ -25,11 +25,14 @@ export function onPath(name, env = process.env) {
   const windows = process.platform === "win32";
   const variable = (wanted) => env[windows ? (Object.keys(env).find((key) => key.toUpperCase() === wanted) ?? wanted) : wanted] ?? "";
   // Only what can be started without a shell, in PATHEXT's order.
-  const extensions = windows ? (variable("PATHEXT") || ".COM;.EXE").split(";").filter((one) => /^\.(com|exe)$/i.test(one)) : [""];
+  const known = windows ? (variable("PATHEXT") || ".COM;.EXE").split(";").filter((one) => /^\.(com|exe)$/i.test(one)) : [""];
+  // A name that already ends in one of them is the whole file name.
+  const whole = windows && known.some((one) => one.toLowerCase() === extname(name).toLowerCase());
+  const endings = whole ? [""] : known.map((one) => one.toLowerCase());
   for (const entry of variable("PATH").split(delimiter)) {
     const folder = windows ? entry.replaceAll('"', "") : entry;
     if (!isAbsolute(folder) || sameFolder(folder, process.cwd())) continue;
-    const found = extensions.map((extension) => join(folder, name + extension.toLowerCase())).find(runnable);
+    const found = endings.map((ending) => join(folder, name + ending)).find(runnable);
     if (found) return found;
   }
   return null;

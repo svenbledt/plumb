@@ -62,10 +62,38 @@ test("the doctor does not run a program planted in the working folder", () => {
   });
 });
 
+// findBrowser reads the process's own PATH.
+function withPath(folders, body) {
+  const before = process.env.PATH;
+  process.env.PATH = folders.join(delimiter);
+  try {
+    body();
+  } finally {
+    process.env.PATH = before;
+  }
+}
+
+const copyTo = (folder, project) => {
+  copyFileSync(join(project, FILE), join(folder, FILE));
+  chmodSync(join(folder, FILE), 0o755);
+};
+
 test("a browser named by a bare or relative name is not taken from the working folder", () => {
-  inPlantedFolder(() => {
-    assert.equal(findBrowser([NAME]), null);
-    assert.equal(findBrowser([FILE]), null);
-    assert.equal(findBrowser([`./${FILE}`]), null);
+  inPlantedFolder(({ project }) => {
+    withPath(["", ".", project], () => {
+      assert.equal(findBrowser([NAME]), null);
+      assert.equal(findBrowser([FILE]), null);
+      assert.equal(findBrowser([`./${FILE}`]), null);
+    });
+  });
+});
+
+test("a browser named with its extension is found in PATH", () => {
+  inPlantedFolder(({ project, elsewhere }) => {
+    copyTo(elsewhere, project);
+    withPath([".", project, elsewhere], () => {
+      assert.equal(findBrowser([FILE]), join(elsewhere, FILE));
+      assert.equal(findBrowser([NAME]), join(elsewhere, FILE));
+    });
   });
 });
