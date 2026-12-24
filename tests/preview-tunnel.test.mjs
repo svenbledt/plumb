@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
@@ -11,7 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { createPreview } from "../scripts/preview-server.mjs";
-import { createShare, findTunnel, startTunnel, TunnelError, tunnelArgs, validEmail } from "../scripts/preview-tunnel.mjs";
+import { createShare, findTunnel, startTunnel, stopper, TunnelError, tunnelArgs, validEmail } from "../scripts/preview-tunnel.mjs";
 
 const fake = fileURLToPath(new URL("./fixtures/fake-tunnel.mjs", import.meta.url));
 const HOUR = 3600e3;
@@ -42,7 +42,7 @@ function watchChildren(t) {
   });
   syncBuiltinESMExports();
   t.after(() => {
-    for (const { child } of started) child.kill();
+    for (const { child } of started) child.kill("SIGKILL");
     t.mock.restoreAll();
     syncBuiltinESMExports();
   });
@@ -286,7 +286,7 @@ for (const [how, end] of [
   test(`the idle limit waits for a share, and starts afresh when ${how} ends it`, async (t) => {
     let die;
     const closed = new Promise((done) => (die = done));
-    const tunnel = async () => ({ url: ADDRESS, stop: () => {}, closed });
+    const tunnel = async () => ({ url: ADDRESS, stop: () => die(), closed });
     const server = await createPreview({ projectDir: project, root: "design", port: 0, idleMs: IDLE_MS, now: () => clock, tunnel });
     t.after(() => server.close());
     let idled = 0;
@@ -318,4 +318,112 @@ test("closing the server stops the tunnel", async (t) => {
   await exited(children[0].child);
   await rejectsAs(preview.share({ tunnel: viaFake }), "exited");
   assert.equal(children.length, 1);
+});
+
+// A child that only records the signals it is sent, and ends when the test says so.
+function fakeChild() {
+  const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null, signals: [] });
+  child.kill = (signal) => child.signals.push(signal) > 0;
+  const closed = once(child, "exit").then(() => {});
+  const end = () => {
+    child.signalCode = "SIGTERM";
+    child.emit("exit");
+  };
+  const waits = [];
+  const stop = stopper(child, closed, (run, ms) => waits.push({ run, ms }));
+  return { child, closed, end, stop, waits };
+}
+
+test("a child that ignores the first signal is sent SIGKILL after 3 seconds", () => {
+  const { child, stop, waits } = fakeChild();
+  assert.equal(stop(), true);
+  stop();
+  assert.deepEqual(waits.map((wait) => wait.ms), [3000]);
+  assert.ok(!child.signals.includes("SIGKILL"));
+  waits[0].run();
+  assert.equal(child.signals.at(-1), "SIGKILL");
+});
+
+test("a child that ends in time is sent no second signal", async () => {
+  const { child, closed, end, stop, waits } = fakeChild();
+  stop();
+  end();
+  await closed;
+  waits[0].run();
+  assert.deepEqual(child.signals, ["SIGTERM"]);
+  assert.equal(stop(), true);
+  assert.deepEqual(child.signals, ["SIGTERM"]);
+});
+
+test("a tunnel that ignores SIGTERM is ended all the same", { skip: process.platform === "win32" && "Windows forces every kill" }, async (t) => {
+  const children = watchChildren(t);
+  preview.release();
+  await preview.share({ tunnel: (options) => startTunnel({ ...options, command: process.execPath, prefixArgs: [fake, "--stubborn"] }) });
+  await preview.close();
+  assert.equal(children[0].child.signalCode, "SIGKILL");
+});
+
+test("closing waits for a stopped tunnel to end, 5 seconds at most", async (t) => {
+  let end;
+  const ending = new Promise((done) => (end = done));
+  for (const ends of [true, false]) {
+    const share = createShare({ port: 4400, reviewerSecret: "s", tunnel: async () => ({ url: ADDRESS, stop: () => true, closed: ends ? ending : new Promise(() => {}) }) });
+    await share.start();
+    share.stop();
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    let done = false;
+    const closing = share.close().then(() => (done = true));
+    await new Promise(setImmediate);
+    assert.equal(done, false);
+    if (ends) end();
+    else t.mock.timers.tick(5000);
+    await closing;
+    t.mock.timers.reset();
+  }
+});
+
+test("a refused kill is reported once and leaves the share marked as live", async (t) => {
+  const children = watchChildren(t);
+  preview.release();
+  await preview.share({ hours: 1, tunnel: viaFake });
+  const { child } = children[0];
+  let kills = 0;
+  const refuse = t.mock.method(child, "kill", () => {
+    kills += 1;
+    child.emit("error", Object.assign(new Error("kill EPERM"), { code: "EPERM" }));
+    return false;
+  });
+  const said = t.mock.method(process.stderr, "write", () => true);
+  const [status, body] = await post("api/unshare");
+  assert.equal(status, 200);
+  assert.equal(body.share.url, `${ADDRESS}/r/${preview.reviewerSecret}/`);
+  clock += 2 * HOUR;
+  assert.notEqual(await shareState(), null);
+  assert.ok(kills >= 2 && kills < 10, `${kills} kills`);
+  const reports = said.mock.calls.filter((call) => /refused to stop/.test(call.arguments[0]));
+  said.mock.restore();
+  assert.equal(reports.length, 1);
+  refuse.mock.restore();
+  preview.unshare();
+  assert.equal(await shareState(), null);
+});
+
+test("a refused kill while starting fails the start once", async (t) => {
+  const children = watchChildren(t);
+  const spawn = childProcess.spawn;
+  let kills = 0;
+  t.mock.method(childProcess, "spawn", (...args) => {
+    const child = spawn(...args);
+    child.kill = () => {
+      kills += 1;
+      child.emit("error", Object.assign(new Error("kill EPERM"), { code: "EPERM" }));
+      return false;
+    };
+    return child;
+  });
+  syncBuiltinESMExports();
+  t.mock.method(process.stderr, "write", () => true);
+  await rejectsAs(startTunnel({ port: 4400, command: process.execPath, prefixArgs: [fake, "--silent"], timeoutMs: 100 }), "timeout");
+  assert.equal(kills, 1);
+  delete children[0].child.kill;
 });

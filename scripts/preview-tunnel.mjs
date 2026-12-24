@@ -6,6 +6,8 @@ const FIND_TIMEOUT_MS = 8000;
 const DEFAULT_HOURS = 24;
 const MAX_HOURS = 168;
 const CHECK_MS = 60_000;
+const KILL_WAIT_MS = 3000;
+const CLOSE_WAIT_MS = 5000;
 const OUTPUT_KEPT = 8 * 1024;
 // Not api.trycloudflare.com: that is the service itself, which the program names when it cannot reach it.
 const ADDRESS = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/;
@@ -36,6 +38,39 @@ export function tunnelArgs(port, allow) {
 
 const validAllow = (allow) => Array.isArray(allow) && allow.every(validEmail);
 
+// Returns the child's stop, which is false when the system refuses the signal and the child therefore still runs.
+export function stopper(child, closed, later = setTimeout) {
+  const ended = () => child.exitCode !== null || child.signalCode !== null;
+  let escalation;
+  let reported = false;
+  closed.then(() => clearTimeout(escalation));
+
+  // Node tells of a refused signal by an error event, sent before kill returns.
+  function send(signal) {
+    let refusal;
+    const note = (error) => (refusal = error);
+    child.once("error", note);
+    child.kill(signal);
+    child.off("error", note);
+    if (refusal && !reported) {
+      reported = true;
+      process.stderr.write(`plumb: the tunnel program refused to stop (${refusal.message}); it may still be sharing\n`);
+    }
+    return !refusal;
+  }
+
+  return function stop() {
+    if (ended()) return true;
+    if (!send("SIGTERM")) return false;
+    // A program may ignore SIGTERM or be slow about it, and the link stays open until it has ended.
+    escalation ??= later(() => {
+      escalation = undefined;
+      if (!ended()) send("SIGKILL");
+    }, KILL_WAIT_MS);
+    return true;
+  };
+}
+
 // Resolves once the program has named its public address. `closed` resolves when the program has ended.
 export async function startTunnel({ port, allow = [], command = findTunnel(), prefixArgs = [], timeoutMs = START_TIMEOUT_MS, signal }) {
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !validAllow(allow)) {
@@ -53,13 +88,21 @@ export async function startTunnel({ port, allow = [], command = findTunnel(), pr
       fail(failure(error));
       return;
     }
-    const closed = new Promise((ended) => child.once("close", () => ended()));
-    const stop = () => void child.kill();
+    // "exit" is missing when the program never started, and "close" can wait on a pipe another process holds.
+    const closed = new Promise((ended) => {
+      child.once("exit", () => ended());
+      child.once("close", () => ended());
+    });
+    const stop = stopper(child, closed);
+    let settled = false;
 
+    // Rejects only once the child has ended, so that whoever closes the preview waits for it too.
     const giveUp = (error) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
-      stop();
-      fail(error);
+      if (stop()) closed.then(() => fail(error));
+      else fail(error);
     };
     const timer = setTimeout(() => giveUp(new TunnelError("timeout", "the tunnel program gave no address in time")), timeoutMs);
     signal?.addEventListener("abort", () => giveUp(new TunnelError("exited", "the share was ended while it started")), { once: true });
@@ -76,6 +119,8 @@ export async function startTunnel({ port, allow = [], command = findTunnel(), pr
         const url = ADDRESS.exec(text)?.[0];
         if (!url) return;
         found = true;
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         done({ url, stop, closed });
       });
@@ -89,15 +134,28 @@ export function createShare({ port, reviewerSecret, now = Date.now, tunnel = sta
   let starting = null;
   let timer;
   let closed = false;
+  // Tunnels told to stop or still starting, which close waits for.
+  const ending = new Set();
 
+  function track(promise) {
+    if (!promise) return;
+    const tracked = Promise.resolve(promise)
+      .catch(() => {})
+      .then(() => ending.delete(tracked));
+    ending.add(tracked);
+  }
+
+  // A share whose program refuses to stop is still public, so it stays live and is tried again.
   function stop() {
-    clearTimeout(timer);
     starting?.abort();
     starting = null;
-    if (!live) return;
-    live.handle.stop();
-    live = null;
-    onEnd?.();
+    if (live) {
+      if (live.handle.stop() === false) return;
+      track(live.handle.closed);
+      live = null;
+      onEnd?.();
+    }
+    clearTimeout(timer);
   }
 
   // Compared with the clock at each look, since a timer runs late on a machine that slept.
@@ -107,9 +165,10 @@ export function createShare({ port, reviewerSecret, now = Date.now, tunnel = sta
   }
 
   function schedule() {
+    const left = live.endsAt - now();
     timer = setTimeout(() => {
       if (current()) schedule();
-    }, Math.min(live.endsAt - now(), CHECK_MS)).unref();
+    }, left > 0 ? Math.min(left, CHECK_MS) : CHECK_MS).unref();
   }
 
   async function start({ allow = [], hours = DEFAULT_HOURS, tunnel: run = tunnel } = {}) {
@@ -122,12 +181,15 @@ export function createShare({ port, reviewerSecret, now = Date.now, tunnel = sta
     starting = attempt;
     let handle;
     try {
-      handle = await run({ port, allow: [...allow], signal: attempt.signal });
+      const running = run({ port, allow: [...allow], signal: attempt.signal });
+      track(running);
+      handle = await running;
     } finally {
       if (starting === attempt) starting = null;
     }
     if (attempt.signal.aborted) {
       handle.stop();
+      track(handle.closed);
       throw new TunnelError("exited", "the share was ended while it started");
     }
     live = { handle, url: `${handle.url}/r/${reviewerSecret}/`, endsAt: now() + hours * 3600e3, allow: [...allow] };
@@ -139,9 +201,14 @@ export function createShare({ port, reviewerSecret, now = Date.now, tunnel = sta
     return { url, endsAt };
   }
 
-  function close() {
+  // The caller may exit right after, which would leave no one to send SIGKILL.
+  async function close() {
     closed = true;
     stop();
+    if (ending.size === 0) return;
+    let limit;
+    await Promise.race([Promise.all(ending), new Promise((done) => (limit = setTimeout(done, CLOSE_WAIT_MS)))]);
+    clearTimeout(limit);
   }
 
   return { start, stop, current, close };

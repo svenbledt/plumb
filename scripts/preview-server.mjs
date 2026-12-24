@@ -333,7 +333,7 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     { path: /^api\/comments\/([\w-]+)\/resolve$/, status: 200, ownerOnly: true, run: (_role, { resolved }, id) => setResolved(plumbDir(), id, resolved) },
     { path: /^api\/release$/, status: 200, ownerOnly: true, run: () => ({ release: release() }) },
     { path: /^api\/share$/, status: 200, ownerOnly: true, run: (_role, { allow, hours }) => share({ allow, hours }) },
-    { path: /^api\/unshare$/, status: 200, ownerOnly: true, run: () => (unshare(), { share: null }) },
+    { path: /^api\/unshare$/, status: 200, ownerOnly: true, run: () => (unshare(), { share: sharing.current() }) },
     { path: /^api\/agent\/replies\/([\w-]+)$/, status: 201, ownerOnly: true, run: (_role, { text }, id) => addReply(plumbDir(), id, { author: "Plumb", via: "agent", text }) },
   ];
 
@@ -460,13 +460,14 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   function close() {
     clearInterval(idleTimer);
     clearTimeout(debounce);
-    sharing.close();
+    const unshared = sharing.close();
     watcher?.close();
     watcher = null;
-    return new Promise((done) => {
+    const shut = new Promise((done) => {
       server.close(() => done());
       server.closeAllConnections();
     });
+    return Promise.all([shut, unshared]).then(() => {});
   }
 
   return {
