@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Starts the preview server and talks to it. Usage: node preview.mjs <command> [--project <dir>]
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -29,6 +29,8 @@ const BUSY_MS = 5000;
 const ASK_MS = 60_000;
 const STOP_MS = 15_000;
 const START_MS = 10_000;
+// The state file's lock is held for an instant, so one that is there this long was left by a process that was killed.
+const LOCK_MS = 2000;
 
 // The arguments each command takes, fewest and most, and the flags besides --project.
 const COMMANDS = {
@@ -117,17 +119,50 @@ export function readState(plumbDir) {
   return usable && typeof secret === "string" && /^[\w-]+$/.test(secret) && typeof url === "string" ? { pid, port, secret, url } : null;
 }
 
+// Runs `change` while no other server claims or gives up the state file. An exclusive create does that on every file
+// system, where a hard link does not, and a lock lets a dead server's file be checked and replaced as one step.
+async function withLock(plumbDir, change) {
+  const lock = `${stateFile(plumbDir)}.lock`;
+  for (let end = Date.now() + LOCK_MS; ; await sleep(10)) {
+    try {
+      closeSync(openSync(lock, "wx"));
+      break;
+    } catch (error) {
+      // Windows answers with the others while a lock is being deleted.
+      if (!["EEXIST", "EPERM", "EACCES", "EBUSY"].includes(error.code)) throw error;
+      if (Date.now() < end) continue;
+      if (error.code !== "EEXIST") throw error;
+      rmSync(lock, { force: true });
+      end = Date.now() + LOCK_MS;
+    }
+  }
+  try {
+    return await change();
+  } finally {
+    rmSync(lock, { force: true, maxRetries: 5, retryDelay: 20 });
+  }
+}
+
 // The owner's secret is in it, so only the user may read it. A file written since `replaced` was read belongs to a
 // server that started at the same time: it is returned and left alone, or nothing could stop that server any more.
-function writeState(plumbDir, state, replaced) {
+// Called with the lock held.
+async function writeState(plumbDir, state, replaced) {
   const temporary = `${stateFile(plumbDir)}.${process.pid}.tmp`;
   try {
     rmSync(temporary, { force: true });
     writeFileSync(temporary, `${JSON.stringify(state)}\n`, { mode: 0o600, flag: "wx" });
     const other = readState(plumbDir);
     if (other && other.secret !== replaced?.secret) return other;
-    renameSync(temporary, stateFile(plumbDir));
-    return null;
+    // Windows refuses while another command is reading the old file.
+    for (let left = 20; ; left -= 1) {
+      try {
+        renameSync(temporary, stateFile(plumbDir));
+        return null;
+      } catch (error) {
+        if (left === 0 || !["EPERM", "EACCES", "EBUSY"].includes(error.code)) throw error;
+      }
+      await sleep(20);
+    }
   } finally {
     rmSync(temporary, { force: true });
   }
@@ -318,8 +353,9 @@ async function serveHere(projectDir, { plumbDir, root, port, replaced }) {
     (ending ??= (async () => {
       // Waits for the tunnel, which must not outlive the server.
       await preview.close();
-      // Another server's file is left alone.
-      if (readState(plumbDir)?.secret === preview.ownerSecret) rmSync(stateFile(plumbDir), { force: true });
+      // Another server's file is left alone, also one that is being written now.
+      const own = () => readState(plumbDir)?.secret === preview.ownerSecret;
+      if (own()) await withLock(plumbDir, () => own() && rmSync(stateFile(plumbDir), { force: true, maxRetries: 5, retryDelay: 20 }));
       process.exit(0);
     })().catch((error) => {
       process.stderr.write(`plumb: the preview did not close cleanly: ${oneLine(error.message)}\n`);
@@ -331,7 +367,7 @@ async function serveHere(projectDir, { plumbDir, root, port, replaced }) {
 
   try {
     const state = { pid: process.pid, port: preview.port, secret: preview.ownerSecret, url: preview.ownerUrl };
-    for (let other = replaced; (other = writeState(plumbDir, state, other)); ) {
+    for (let other = replaced; (other = await withLock(plumbDir, () => writeState(plumbDir, state, other))); ) {
       if (!(await answers(other, plumbDir))) continue;
       await preview.close();
       return print(`owner: ${other.url}`);

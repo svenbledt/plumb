@@ -176,10 +176,26 @@ test("a server that cannot start says why in one line, exit 1", () => {
   assert.match(result.stderr, /^the preview could not start: .*(EPERM|EISDIR|ENOTEMPTY|EEXIST|EACCES).*\n$/);
 });
 
-test("two serves at once end up with one server", async () => {
-  const [one, two] = await Promise.all([run(["serve", "--port", "0"]), run(["serve", "--port", "0"])]);
-  assertRun(one, 0, `owner: ${readState(plumbDir).url}\n`);
-  assertRun(two, 0, one.stdout);
+// Kept in the foreground, so that a server without a state file still counts: it is a child that has not ended.
+test("servers that start at once over a dead one's state file end up as one", async () => {
+  ensurePlumbDir(project);
+  for (let round = 1; round <= 8; round += 1) {
+    writeFileSync(stateFile, JSON.stringify({ pid: 999999, port: 4400, secret: "gone", url: "http://127.0.0.1:4400/o/gone/" }));
+    const servers = await Promise.all([1, 2, 3, 4].map(() => serve()));
+    const { pid, url } = readState(plumbDir);
+    assert.deepEqual(servers.map((server) => server.url), Array(4).fill(url), `round ${round}`);
+    const ended = Promise.all(servers.filter(({ child }) => child.pid !== pid).map(({ done }) => done)).then((all) => all.length);
+    assert.equal(await Promise.race([ended, sleep(5000)]), 3, `round ${round}: a server runs on that no command can reach`);
+    assertRun(await run(["stop"]), 0, "stopped\n");
+  }
+});
+
+test("a lock left by a process that was killed holds a server up for a moment only", async () => {
+  ensurePlumbDir(project);
+  writeFileSync(`${stateFile}.lock`, "");
+  const { url } = await serve();
+  assert.equal(readState(plumbDir).url, url);
+  assert.equal(existsSync(`${stateFile}.lock`), false);
 });
 
 test("stopping a server of its own ends its tunnel", async () => {
