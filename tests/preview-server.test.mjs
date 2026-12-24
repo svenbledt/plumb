@@ -221,7 +221,8 @@ test("a client that asks for a large file and does not take it costs no memory a
   await sleep(500);
   const held = process.memoryUsage().arrayBuffers - before;
   for (const socket of clients) socket.destroy();
-  assert.ok(held < size, `${held} bytes held for clients that read nothing`);
+  // What a socket takes before it pushes back differs by system (about 3 MB each on Linux); a whole file each is 200 MB.
+  assert.ok(held < (clients.length * size) / 4, `${held} bytes held for clients that read nothing`);
   assert.equal(streams.length, 11);
   await until(() => streams.every((stream) => stream.closed), "the files to be closed");
 });

@@ -27,9 +27,10 @@ const run = (base, [file, ...args], input = "") => {
   return { status, stdout, stderr };
 };
 
-for (const [args, input] of [
+for (const [args, input, read = (text) => text] of [
   [["scripts/preview.mjs", "status"]],
-  [["scripts/doctor.mjs"]],
+  // A program the doctor asks may answer in one run and miss its time limit in the next, so only the names count.
+  [["scripts/doctor.mjs"], undefined, (text) => text.split("\n").map((line) => line.replace(/^\S+\s+/, "").split(":")[0])],
   [["scripts/screenshot.mjs"]],
   [["scripts/contrast.mjs", "#000000", "#ffffff"]],
   [["scripts/tokens.mjs", "site.css"]],
@@ -40,6 +41,7 @@ for (const [args, input] of [
     const given = input?.(join(folder, "project"));
     const direct = run(root, args, given);
     assert.notEqual(direct.stdout + direct.stderr, "", "it has something to say");
-    assert.deepEqual(run(linked, args, given), direct);
+    const through = run(linked, args, given);
+    assert.deepEqual({ ...through, stdout: read(through.stdout) }, { ...direct, stdout: read(direct.stdout) });
   });
 }
