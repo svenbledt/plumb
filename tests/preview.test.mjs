@@ -396,6 +396,62 @@ test("a server that is running but does not answer is left alone", async (t) => 
   rmSync(stateFile);
 });
 
+// Preloaded into a command: what a sandbox does to it, by the name of the refused call.
+function sandbox(refused) {
+  const file = join(project, "sandbox.cjs").replaceAll("\\", "/");
+  const parts = {
+    connect: `require("node:net").Socket.prototype.connect = function () {
+      process.nextTick(() => this.destroy(Object.assign(new Error("connect EPERM 127.0.0.1"), { code: "EPERM" })));
+      return this;
+    };`,
+    mkdir: `require("node:fs").mkdirSync = (path) => {
+      throw Object.assign(new Error(\`EPERM: operation not permitted, mkdir '\${path}'\`), { code: "EPERM" });
+    };
+    require("node:module").syncBuiltinESMExports();`,
+  };
+  writeFileSync(file, parts[refused]);
+  return environment({ NODE_OPTIONS: `${recorder} --require "${file}"` });
+}
+
+test("a session that may not connect says so, and neither replaces the server nor says how to kill it", async () => {
+  const server = await serve();
+  const env = sandbox("connect");
+  const before = readFileSync(stateFile);
+  const line = `this session may not connect to the preview server (pid ${server.child.pid}); it may be running fine\n`;
+  for (const args of [["serve", "--port", "0"], ["status"], ["release"], ["unshare"], ["stop"]]) {
+    const result = await run(args, env);
+    assertRun(result, 1, "");
+    assert.equal(result.stderr, line, args[0]);
+  }
+  const share = await run(["share"], { ...env, PLUMB_TUNNEL: process.execPath });
+  assert.deepEqual([share.status, share.stderr], [1, line]);
+  // Comments are files, which the server reads afresh.
+  const { id } = leave("one");
+  assertRun(await run(["reply", id, "done now"], env), 0, `replied: ${id}\n`);
+  assertRun(await run(["resolve", id], env), 0, `resolved: ${id}\n`);
+  assert.deepEqual(readFileSync(stateFile), before);
+  const state = JSON.parse((await get(`${server.url}api/state?screen=landing`)).body);
+  assert.deepEqual(state.comments.map((comment) => [comment.replies.length, comment.resolved]), [[1, true]]);
+});
+
+test("a server started from a session that may not connect to it is ended again", async () => {
+  const result = await run(["serve", "--port", "0"], sandbox("connect"));
+  assertRun(result, 1, "");
+  assert.equal(result.stderr, "the preview could not start from here: this session may not connect to the preview server\n");
+  await until(() => !started().some(running), "the server to end");
+  assertRun(await run(["status"]), 3, "");
+  rmSync(stateFile);
+});
+
+test("a folder that may not be created is one line that names it and the reason", async () => {
+  const env = sandbox("mkdir");
+  for (const args of [["serve", "--port", "0"], ["comments"]]) {
+    const result = await run(args, env);
+    assertRun(result, 1, "");
+    assert.equal(result.stderr, `could not create the folder ${plumbDir} (EPERM)\n`);
+  }
+});
+
 test("a server that is slow to answer is waited for", async (t) => {
   const slow = createWebServer((_req, res) => setTimeout(() => res.end('{"role":"owner"}'), 2000));
   const { port, close } = await listening(t, slow);

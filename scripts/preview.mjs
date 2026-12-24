@@ -267,7 +267,8 @@ function ask(state, path, { body, signal = AbortSignal.timeout(ASK_MS) } = {}) {
   });
 }
 
-// One look at the server a state file names: "alive", "busy" (something is there but has not answered) or "dead".
+// One look at the server a state file names: "alive", "busy" (something is there but has not answered), "barred" (this
+// session may not connect, which says nothing about the server) or "dead".
 export async function probe(state, timeoutMs = ALIVE_MS) {
   if (!isRunning(state.pid)) return "dead";
   const signal = AbortSignal.timeout(timeoutMs);
@@ -278,6 +279,8 @@ export async function probe(state, timeoutMs = ALIVE_MS) {
     // A reused process id or port does not count: only our server takes the secret and answers with the state.
     return status === 200 && value?.role === "owner" ? "alive" : "dead";
   } catch (error) {
+    // A sandbox's answer, not the server's.
+    if (["EPERM", "EACCES"].includes(error.code)) return "barred";
     // Anything but a closed port or an answer that is not HTTP may be a live server, whose file must stay.
     const gone = !signal.aborted && (error.code === "ECONNREFUSED" || error.code?.startsWith("HPE_"));
     return gone ? "dead" : "busy";
@@ -286,8 +289,10 @@ export async function probe(state, timeoutMs = ALIVE_MS) {
 
 export const isAlive = async (state) => (await probe(state)) === "alive";
 
-// True for a server that answers, false for none. One that stays busy is an error, never taken for none.
-async function answers(state, plumbDir) {
+const barred = (state) => new CliError(`this session may not connect to the preview server (pid ${state.pid}); it may be running fine`);
+
+// "alive", "barred" or "dead". One that stays busy is an error, never taken for none.
+async function waitFor(state, plumbDir) {
   const end = Date.now() + BUSY_MS;
   let result = await probe(state, BUSY_MS);
   while (result === "busy" && Date.now() < end) {
@@ -297,6 +302,13 @@ async function answers(state, plumbDir) {
   if (result === "busy") {
     throw new CliError(`a preview server is running but not answering (pid ${state.pid}); if none is running, delete ${stateFile(plumbDir)}`);
   }
+  return result;
+}
+
+// True for a server that answers, false for none. One that cannot be asked is an error too.
+async function answers(state, plumbDir) {
+  const result = await waitFor(state, plumbDir);
+  if (result === "barred") throw barred(state);
   return result === "alive";
 }
 
@@ -404,10 +416,16 @@ async function startServer(projectDir, { plumbDir, root, port }) {
     // Read before the look at the file, which another server may have written just before this one gave way to it.
     const over = ended && !child.connected;
     const state = readState(plumbDir);
-    if (state && (await isAlive(state))) {
+    const found = state && (await probe(state));
+    if (found === "alive") {
       if (child.connected) child.disconnect();
       child.unref();
       return state.url;
+    }
+    if (found === "barred") {
+      // Nobody has its link yet, and no command from here could end it later.
+      child.kill("SIGKILL");
+      throw new CliError("the preview could not start from here: this session may not connect to the preview server");
     }
     if (over) throw new CliError(`the preview could not start: ${reason}`);
   }
@@ -500,7 +518,8 @@ async function change(projectDir, { command, args: [id, text] }) {
   const state = readState(plumbDir);
   // An id is put into an address, so one that cannot be a comment's is turned away here.
   if (!/^[\w-]+$/.test(id)) throw new CliError(NO_COMMENT);
-  if (state && (await answers(state, plumbDir))) {
+  // Where the server cannot be asked, the file is written directly: it reads the comments afresh for each request.
+  if (state && (await waitFor(state, plumbDir)) === "alive") {
     const failures = { 404: NO_COMMENT, 400: "a reply must be 1 to 2000 characters", 413: "a reply must be 1 to 2000 characters", full: "the comment takes no more replies" };
     if (command === "reply") await expect(state, `agent/replies/${id}`, { text }, failures);
     else await expect(state, `comments/${id}/resolve`, { resolved: true }, failures);
@@ -526,7 +545,9 @@ export function howToEnd({ pid, port }, platform) {
 async function stop(projectDir) {
   const plumbDir = join(projectDir, ".plumb");
   const state = readState(plumbDir);
-  if (!state || (await probe(state, BUSY_MS)) === "dead") throw new CliError(NO_SERVER, EXIT.noServer);
+  const found = state ? await probe(state, BUSY_MS) : "dead";
+  if (found === "dead") throw new CliError(NO_SERVER, EXIT.noServer);
+  if (found === "barred") throw barred(state);
   const end = Date.now() + STOP_MS;
   // No answer proves nothing, since the server may have ended before it was read. A refusal does.
   const { status } = await ask(state, "stop", { body: {}, signal: AbortSignal.timeout(STOP_MS) }).catch(() => ({ status: 0 }));

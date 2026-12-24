@@ -28,16 +28,25 @@ export function screenName(fileName) {
   return typeof fileName === "string" ? (SCREEN_FILE.exec(fileName)?.[1] ?? null) : null;
 }
 
+// A sandbox can refuse this and allow it a moment later, so it is told as a plain fact and not as a fault.
+function makeFolder(path) {
+  try {
+    mkdirSync(path, { recursive: true });
+  } catch (error) {
+    throw new StoreError("blocked", `could not create the folder ${path} (${error.code})`);
+  }
+}
+
 export function ensurePlumbDir(projectDir) {
   if (typeof projectDir !== "string" || !statSync(projectDir, { throwIfNoEntry: false })?.isDirectory()) {
     throw invalid("the project folder does not exist");
   }
   const plumbDir = join(projectDir, ".plumb");
-  mkdirSync(plumbDir, { recursive: true });
+  makeFolder(plumbDir);
   try {
     writeFileSync(join(plumbDir, ".gitignore"), "*\n", { flag: "wx" });
   } catch (error) {
-    if (error.code !== "EEXIST") throw error;
+    if (error.code !== "EEXIST") throw new StoreError("blocked", `could not write in the folder ${plumbDir} (${error.code})`);
   }
   return plumbDir;
 }
@@ -45,7 +54,7 @@ export function ensurePlumbDir(projectDir) {
 function commentsDir(plumbDir) {
   if (typeof plumbDir !== "string" || plumbDir === "") throw invalid("no .plumb folder given");
   const dir = join(plumbDir, "comments");
-  mkdirSync(dir, { recursive: true });
+  makeFolder(dir);
   return dir;
 }
 
