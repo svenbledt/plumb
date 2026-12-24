@@ -29,6 +29,8 @@ const BUSY_MS = 5000;
 const ASK_MS = 60_000;
 const STOP_MS = 15_000;
 const START_MS = 10_000;
+// How often a server looks whether the state file is still its own.
+const CHECK_MS = 10_000;
 // The state file's lock is held for an instant, so one that is there this long was left by a process that was killed.
 const LOCK_MS = 2000;
 
@@ -344,17 +346,20 @@ async function startServer(projectDir, { plumbDir, root, port }) {
   throw new CliError(`the preview could not start: its server did not answer within ${START_MS / 1000} seconds`);
 }
 
-async function serveHere(projectDir, { plumbDir, root, port, replaced }) {
+export async function serveHere(projectDir, { plumbDir, root, port, replaced, checkMs = CHECK_MS }) {
   const tunnel = (options) => startTunnel({ ...options, command: findTunnel(process.env, projectDir) });
   const preview = await createPreview({ projectDir, root, port, tunnel });
 
+  const own = () => {
+    const state = readState(plumbDir);
+    return state?.secret === preview.ownerSecret && state.pid === process.pid;
+  };
   let ending;
   const end = () =>
     (ending ??= (async () => {
       // Waits for the tunnel, which must not outlive the server.
       await preview.close();
       // Another server's file is left alone, also one that is being written now.
-      const own = () => readState(plumbDir)?.secret === preview.ownerSecret;
       if (own()) await withLock(plumbDir, () => own() && rmSync(stateFile(plumbDir), { force: true, maxRetries: 5, retryDelay: 20 }));
       process.exit(0);
     })().catch((error) => {
@@ -377,6 +382,14 @@ async function serveHere(projectDir, { plumbDir, root, port, replaced }) {
     throw error;
   }
   print(`owner: ${preview.ownerUrl}`);
+
+  // Without its file no command can reach the server, and a share would stay open unseen. Twice in a row, since a file
+  // can be unreadable for a moment.
+  let missed = 0;
+  setInterval(() => {
+    missed = own() ? 0 : missed + 1;
+    if (missed === 2) end();
+  }, checkMs).unref();
 }
 
 async function server(projectDir) {

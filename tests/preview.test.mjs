@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { formatComments, isAlive, parseArgs, probe, readState } from "../scripts/preview.mjs";
 import { addComment, ensurePlumbDir, listComments } from "../scripts/preview-store.mjs";
@@ -68,8 +68,10 @@ function environment(extra = {}) {
   return { ...env, PLUMB_TEST_SERVERS: ledger, NODE_OPTIONS: recorder, ...extra };
 }
 
-function start(args, env = environment(), timeout = undefined, cwd = project) {
-  const child = spawn(process.execPath, [script, ...args], { cwd, env, stdio: ["ignore", "pipe", "pipe"], timeout, killSignal: "SIGKILL" });
+const start = (args, ...rest) => launch([script, ...args], ...rest);
+
+function launch(args, env = environment(), timeout = undefined, cwd = project) {
+  const child = spawn(process.execPath, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], timeout, killSignal: "SIGKILL" });
   children.push(child);
   const output = { stdout: "", stderr: "" };
   for (const name of ["stdout", "stderr"]) child[name].setEncoding("utf8").on("data", (chunk) => (output[name] += chunk));
@@ -90,7 +92,10 @@ async function until(check, what, limitMs = 10_000) {
 
 // Kept in the foreground, for the tests that need the server's process: its id, its end or a signal to it.
 async function serve(args = [], env) {
-  const server = start(["serve", "--foreground", "--port", "0", ...args], env);
+  return ready(start(["serve", "--foreground", "--port", "0", ...args], env));
+}
+
+async function ready(server) {
   await until(() => OWNER.test(server.output.stdout) || server.child.exitCode !== null, "the owner line");
   assert.match(server.output.stdout, OWNER, server.output.stderr);
   return { ...server, url: OWNER.exec(server.output.stdout)[1] };
@@ -222,7 +227,8 @@ test("two serves at once name the same server and leave no other", async () => {
   }
 });
 
-test("stopping a server of its own ends its tunnel", async () => {
+// A tunnel program for a server that may work in another folder than the test's.
+function standIn() {
   // Node stands in for the program. The server works in no folder of the test's, so the stand-in's part is preloaded:
   // it names an address and waits, before Node would look for a file called "tunnel".
   const pidFile = join(project, "tunnel.pid");
@@ -235,7 +241,11 @@ test("stopping a server of its own ends its tunnel", async () => {
   }`);
   // A relative path is meant from the folder of whoever ran serve.
   (process.platform === "win32" ? copyFileSync : symlinkSync)(process.execPath, join(project, "stand-in.exe"));
-  const env = environment({ PLUMB_TUNNEL: "./stand-in.exe", NODE_OPTIONS: `${recorder} --require "${preload}"` });
+  return { pidFile, env: environment({ PLUMB_TUNNEL: "./stand-in.exe", NODE_OPTIONS: `${recorder} --require "${preload}"` }) };
+}
+
+test("stopping a server of its own ends its tunnel", async () => {
+  const { pidFile, env } = standIn();
   assertRun(serveDetached([], { env }), 0);
   assertRun(await run(["release"]), 0);
   assertRun(await run(["share"], env), 0);
@@ -243,6 +253,52 @@ test("stopping a server of its own ends its tunnel", async () => {
   assert.deepEqual(pids.map(running), [true, true]);
   assertRun(await run(["stop"]), 0, "stopped\n");
   await until(() => !pids.some(running), "the server and its tunnel to end");
+});
+
+// The same server, but looking after its state file every 50 ms.
+const watchful = (env) =>
+  ready(
+    launch(
+      ["--input-type=module", "-e", `
+        import { serveHere } from ${JSON.stringify(pathToFileURL(script).href)};
+        const [projectDir, plumbDir, root] = ${JSON.stringify([project, plumbDir, join(project, "design")])};
+        await serveHere(projectDir, { plumbDir, root, port: 0, replaced: null, checkMs: 50 });
+      `, "--", "--foreground"],
+      env,
+    ),
+  );
+
+test("a server whose state file is gone or another server's ends itself", async () => {
+  ensurePlumbDir(project);
+  for (const [what, change] of [
+    ["deleted", () => rmSync(stateFile)],
+    ["with its folder", () => rmSync(plumbDir, cleanup)],
+    ["another's", (state) => writeFileSync(stateFile, JSON.stringify({ ...state, pid: process.pid }))],
+  ]) {
+    ensurePlumbDir(project);
+    const server = await watchful();
+    await sleep(400);
+    assert.equal((await get(server.url)).status, 200, "it stays while the file is its own");
+    change(readState(plumbDir));
+    const after = existsSync(stateFile) && readFileSync(stateFile, "utf8");
+    assert.equal((await Promise.race([server.done, sleep(5000, { status: "still running" })])).status, 0, what);
+    await assert.rejects(get(server.url), { code: "ECONNREFUSED" }, what);
+    assert.equal(existsSync(stateFile) && readFileSync(stateFile, "utf8"), after, what);
+  }
+  rmSync(stateFile);
+});
+
+test("a server that ends because its state file is gone ends its share too", async () => {
+  ensurePlumbDir(project);
+  const { pidFile, env } = standIn();
+  const server = await watchful(env);
+  assertRun(await run(["release"]), 0);
+  assertRun(await run(["share"], env), 0);
+  const tunnel = Number(readFileSync(pidFile, "utf8"));
+  assert.equal(running(tunnel), true);
+  rmSync(stateFile);
+  assert.equal((await Promise.race([server.done, sleep(5000, { status: "still running" })])).status, 0);
+  assert.equal(running(tunnel), false);
 });
 
 test("serve takes a file for its folder, and --project from elsewhere", async () => {
