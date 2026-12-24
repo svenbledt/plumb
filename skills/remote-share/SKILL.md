@@ -17,8 +17,21 @@ setup skill first (`plumb:setup` in Claude Code, `setup` in other agents, else `
 
 ## 1. What is there
 
-Run `status`. Exit code 3 (no server is running) and `share: none` both mean that nothing is shared. Go on with step
-2, or, if the user only wanted to stop sharing or to know, say so and stop here.
+Run `status` and go by the line it prints, since some shells do not pass its exit code on. `no preview server is
+running` (exit code 3) and `share: none` both mean that no preview is sharing this design, with two exceptions:
+
+- The user started the server in their own terminal and you could never reach it, or `status` says `this session may
+  not connect to the preview server`. Then you cannot tell from here. Give the user
+  `node "<scripts>/preview.mjs" status --project "<project root>"` to run in a terminal of their own, or the same with
+  `unshare` if they want to stop sharing, go by what it prints, and stop here: you cannot share from this session.
+- A server was killed and not stopped, by you, by the user or by a crash. Its tunnel program (`cloudflared`) can go on
+  sharing, and the old link then leads to whatever answers on that port next. Look for a `cloudflared` process with
+  `tunnel --url http://127.0.0.1:` in its command line: `ps ax -o pid,args` lists them on Linux and macOS, and
+  `Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" | Select-Object ProcessId, CommandLine` in PowerShell
+  on Windows. If there is one, ask the user before you end it, as it may be another project's share: `kill <pid>`, or
+  `taskkill /PID <pid> /T /F` on Windows.
+
+Otherwise go on with step 2, or, if the user only wanted to stop sharing or to know, say so and stop here.
 
 If a link is shown and the user wants to stop sharing, run `unshare`. When it prints `share: none`, the link is dead.
 If it says the tunnel program did not stop, the link may still be open: tell the user so, and run `stop`. After
@@ -41,13 +54,16 @@ about the user's project. Whatever installs, changes the system or needs adminis
 - Still `missing` right after an install that succeeded: this session does not see the new program yet. Say that a new
   terminal and a new session are needed, and that they can ask to share again there. Do not install it twice.
 - If the user declines, say that the design can still be shown on this machine, and stop here.
+- The line ends with `a cloudflared configuration file exists (<path>) and may affect sharing`: tell the user so in one
+  sentence, with the path, and go on. The file is theirs, so leave it as it is.
 
 ## 3. Something to show
 
 If no server runs, start one as `preview.md` says, and let `status` confirm it, in a new tool call of its own and never
 joined to `serve`, before you go on to the notice and the question. If your agent ends what it starts, the user runs the
-server from their own terminal, and the share lives as long as that server does. If `status` cannot reach that server
-either, you cannot share from this session: say so and stop here. Reviewers see the last release only, so `release: 0`
+server from their own terminal, and the share lives as long as that server does. If you cannot reach that server either
+(`status` still says `no preview server is running`, or says `this session may not connect to the preview server`), you
+cannot share from this session: say so and stop here. Reviewers see the last release only, so `release: 0`
 means they would see nothing.
 
 Release the current version if it has been looked at. If it has not, or you cannot tell, look at it first as
@@ -57,16 +73,22 @@ screens to the user when there is more than one.
 
 ## 4. Say what it means, then ask
 
-Before every share, give this notice in the user's language, in four lines at most:
+Before every share, give this notice in the user's language, in five lines at most:
 
 - The design can be seen and commented on from the internet, by anyone who has the link or, if you prefer, only by the
   people you name, after a code Cloudflare emails them.
 - The traffic passes through Cloudflare.
 - It ends after 24 hours, or sooner when you ask me to stop it. Closing this session does not end it; shutting this
   machine down does, and while it sleeps the link cannot be reached.
+- They also see every comment already made on the design, your own and the resolved ones included.
 - Comments are kept in `.plumb/` in your project, which git ignores.
 
-Then ask, with these options:
+Then run `comments --all`. If it prints any, say how many there are and ask whether to leave them, remove them all, or
+remove some, and recommend one by whether they hold anything these people should not read. On the user's word run
+`remove <id>` for each, which deletes it and its replies for good; resolving does not hide a comment. If it prints
+`no comments`, leave this out.
+
+After that ask, with these options:
 
 - **Share by link**: reviewers need only a name. Recommended for most designs.
 - **Share with named email addresses only**: each person needs the code Cloudflare emails them, so Cloudflare is given
@@ -96,11 +118,14 @@ Give the user the `share:` link on a line of its own to pass on, with the end in
 type a name and need no account, or, with named addresses, that they get the code by email first. The owner link from
 `status` is the user's alone and is never the one to pass on.
 
-- Exit code 2 although the doctor finds the program: the server was started before the install. Run `stop`, start it
-  again as `preview.md` says, give the user the new owner link, and run `share` again.
+- `no tunnel program found` (exit code 2) although the doctor finds the program: the server was started before the
+  install. Run `stop`, start it again as `preview.md` says, give the user the new owner link, and run `share` again.
 - `share failed`: try once more. If it fails again, stop and say what may be behind it: the network may block the
   tunnel or, with `--allow`, the program may not know the flag, above all when the doctor said `version unknown`.
   Updating the program settles the second. Do not fall back to the plain link without asking.
+- `share` may print the line about a cloudflared configuration file once more; it shares all the same. If you have not
+  told the user about the file yet, do so now. If the share link then does not open the design, say that this file is
+  the likely cause, and that they can move it aside and share again.
 
 ## Where this stops
 
