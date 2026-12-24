@@ -1,0 +1,324 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+import { formatComments, isAlive, parseArgs, readState } from "../scripts/preview.mjs";
+import { addComment, ensurePlumbDir, listComments } from "../scripts/preview-store.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const script = join(here, "..", "scripts", "preview.mjs");
+const fake = join(here, "fixtures", "fake-tunnel.mjs");
+const cleanup = { recursive: true, force: true, maxRetries: 10, retryDelay: 100 };
+const NO_TUNNEL = "no tunnel program found; run plumb:remote-share to set one up\n";
+const OWNER = /^owner: (http:\/\/127\.0\.0\.1:\d+\/o\/[\w-]+\/)$/m;
+
+let project;
+let plumbDir;
+let stateFile;
+let children;
+
+beforeEach(() => {
+  project = mkdtempSync(join(tmpdir(), "plumb-cli-"));
+  plumbDir = join(project, ".plumb");
+  stateFile = join(plumbDir, "preview.json");
+  mkdirSync(join(project, "design"));
+  writeFileSync(join(project, "design", "landing.html"), "<p>first</p>");
+  children = [];
+});
+
+afterEach(async () => {
+  // Asked to stop first: a killed server on Windows cannot end its tunnel.
+  if (existsSync(stateFile)) await run(["stop"]);
+  for (const child of children) {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill("SIGKILL");
+      await once(child, "exit");
+    }
+  }
+  rmSync(project, cleanup);
+});
+
+// The tests' own tunnel settings and PATH never reach a child unless a test gives them.
+function environment(extra = {}) {
+  const env = { ...process.env };
+  delete env.PLUMB_TUNNEL;
+  return { ...env, ...extra };
+}
+
+function start(args, env = environment()) {
+  const child = spawn(process.execPath, [script, ...args], { cwd: project, env, stdio: ["ignore", "pipe", "pipe"] });
+  children.push(child);
+  const output = { stdout: "", stderr: "" };
+  for (const name of ["stdout", "stderr"]) child[name].setEncoding("utf8").on("data", (chunk) => (output[name] += chunk));
+  const done = once(child, "close").then(([status]) => ({ status, ...output }));
+  return { child, output, done };
+}
+
+const run = (args, env) => start(args, env).done;
+
+async function until(check, what, limitMs = 10_000) {
+  const end = Date.now() + limitMs;
+  while (!check()) {
+    if (Date.now() > end) assert.fail(`waited too long for ${what}`);
+    await sleep(20);
+  }
+}
+
+async function serve(args = [], env) {
+  const server = start(["serve", "--port", "0", ...args], env);
+  await until(() => OWNER.test(server.output.stdout) || server.child.exitCode !== null, "the owner line");
+  assert.match(server.output.stdout, OWNER, server.output.stderr);
+  return { ...server, url: OWNER.exec(server.output.stdout)[1] };
+}
+
+function get(url) {
+  return new Promise((done, fail) => {
+    request(url, { agent: false }, (answer) => {
+      let body = "";
+      answer.setEncoding("utf8").on("data", (chunk) => (body += chunk));
+      answer.on("end", () => done({ status: answer.statusCode, body }));
+    })
+      .on("error", fail)
+      .end();
+  });
+}
+
+function assertRun(result, status, stdout) {
+  assert.equal(result.status, status, result.stderr);
+  if (stdout !== undefined) assert.equal(result.stdout, stdout);
+}
+
+const running = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const seen = { kind: "release", number: 1 };
+const leave = (text, over = {}) => addComment(ensurePlumbDir(project), "landing", { author: "Ana", via: "reviewer", text, seen, ...over });
+const c = (text, over = {}) => ({ id: "c1234567", screen: "landing", author: "Ana", via: "reviewer", text, seen, replies: [], resolved: false, ...over });
+
+test("serve prints the owner's link and writes the state file; stop removes it", async () => {
+  const server = await serve();
+  const state = readState(plumbDir);
+  assert.equal(state.url, server.url);
+  assert.equal(state.pid, server.child.pid);
+  assert.ok(server.url.includes(`:${state.port}/o/${state.secret}/`));
+  if (process.platform !== "win32") assert.equal((await import("node:fs")).statSync(stateFile).mode & 0o777, 0o600);
+  assert.equal(await isAlive(state), true);
+  assert.equal((await get(`${server.url}raw/landing.html`)).status, 200);
+  assertRun(await run(["stop"]), 0, "stopped\n");
+  assert.equal(existsSync(stateFile), false);
+  assert.equal((await server.done).status, 0);
+  assert.equal(await isAlive(state), false);
+});
+
+test("serve takes a file for its folder, and --project from elsewhere", async () => {
+  mkdirSync(join(project, "mocks"));
+  writeFileSync(join(project, "mocks", "home.html"), "<p>home</p>");
+  const server = await serve(["mocks/home.html", "--project", project]);
+  assert.equal((await get(`${server.url}raw/home.html`)).status, 200);
+});
+
+test("serve refuses a root that would release more than a design", async () => {
+  for (const folder of ["site/.git", "other/.plumb", "kept/.git/design"]) mkdirSync(join(project, folder), { recursive: true });
+  writeFileSync(join(project, "index.html"), "<p>index</p>");
+  for (const root of [".", "index.html", "site", "other", "other/.plumb", "kept/.git/design", "..", "none"]) {
+    const result = await run(["serve", root, "--port", "0"]);
+    assertRun(result, 1, "");
+    assert.equal(result.stderr.trim().split("\n").length, 1, `${root}: ${result.stderr}`);
+    assert.equal(existsSync(stateFile), false, root);
+  }
+});
+
+test("a second serve prints the first one's link and exits 0", async () => {
+  const server = await serve();
+  assertRun(await run(["serve", "--port", "0"]), 0, `owner: ${server.url}\n`);
+  assert.equal(readState(plumbDir).pid, server.child.pid);
+});
+
+test("a state file left by a dead process is replaced", async () => {
+  ensurePlumbDir(project);
+  const stale = { pid: 999999, port: 4400, secret: "gone", url: "http://127.0.0.1:4400/o/gone/" };
+  writeFileSync(stateFile, JSON.stringify(stale));
+  assert.equal(await isAlive(readState(plumbDir)), false);
+  assertRun(await run(["status"]), 3, "");
+  const server = await serve();
+  assert.equal(readState(plumbDir).pid, server.child.pid);
+});
+
+test("a state file that is not one reads as none", () => {
+  ensurePlumbDir(project);
+  assert.equal(readState(plumbDir), null);
+  for (const text of ["", "{", "null", "[]", '{"pid":0,"port":1,"secret":"a","url":"u"}', '{"pid":1,"port":1,"secret":"a/b","url":"u"}']) {
+    writeFileSync(stateFile, text);
+    assert.equal(readState(plumbDir), null, text);
+  }
+  rmSync(stateFile);
+});
+
+test("release, then status, shows release 1 and no share", async () => {
+  const server = await serve();
+  assertRun(await run(["status"]), 0, `owner: ${server.url}\nshare: none\nrelease: 0\n`);
+  assertRun(await run(["release"]), 0, "released: 1\n");
+  assertRun(await run(["status"]), 0, `owner: ${server.url}\nshare: none\nrelease: 1\n`);
+  assertRun(await run(["unshare"]), 0, "share: none\n");
+});
+
+test("share prints the link and its end, and stopping the server ends the tunnel", async () => {
+  // Node stands in for the program and runs the file named by its first argument, "tunnel".
+  copyFileSync(fake, join(project, "tunnel"));
+  writeFileSync(join(project, "tunnel"), `require("node:fs").writeFileSync("tunnel.pid", String(process.pid));\n${readFileSync(fake, "utf8")}`);
+  const env = environment({ PLUMB_TUNNEL: process.execPath });
+  const server = await serve([], env);
+  const early = await run(["share"], env);
+  assertRun(early, 1, "");
+  assert.match(early.stderr, /release/);
+  assertRun(await run(["release"]), 0);
+  const before = Date.now();
+  const shared = await run(["share", "--for", "2", "--allow", "ana@example.com"], env);
+  assertRun(shared, 0);
+  const [, link, ends] = /^share: (https:\/\/quiet-river-fake\.trycloudflare\.com\/r\/[\w-]+\/)\nends: (\S+)\n$/.exec(shared.stdout) ?? [];
+  assert.ok(link, shared.stdout);
+  assert.ok(Math.abs(Date.parse(ends) - before - 2 * 3600e3) < 60_000, ends);
+  assert.match((await run(["status"])).stdout, new RegExp(`^share: ${link}$`, "m"));
+  const again = await run(["share"], env);
+  assertRun(again, 1, "");
+  assert.match(again.stderr, /unshare/);
+
+  const pid = Number(readFileSync(join(project, "tunnel.pid"), "utf8"));
+  assert.equal(running(pid), true);
+  assertRun(await run(["stop"]), 0, "stopped\n");
+  await until(() => !running(pid), "the tunnel to end");
+  assert.equal((await server.done).status, 0);
+});
+
+test("a tunnel that fails to start is one line and exit 1", async () => {
+  // No "tunnel" file here, so Node, standing in for the program, ends at once.
+  const env = environment({ PLUMB_TUNNEL: process.execPath });
+  await serve([], env);
+  assertRun(await run(["release"]), 0);
+  const result = await run(["share"], env);
+  assertRun(result, 1, "");
+  assert.equal(result.stderr.trim().split("\n").length, 1, result.stderr);
+  assert.match(result.stderr, /share failed/);
+});
+
+test("a server that has no tunnel program answers as the command line does, exit 2", async () => {
+  const empty = join(project, "empty");
+  mkdirSync(empty);
+  const bare = environment();
+  for (const key of Object.keys(bare)) if (key.toUpperCase() === "PATH") delete bare[key];
+  await serve([], { ...bare, PATH: empty });
+  assertRun(await run(["release"]), 0);
+  const result = await run(["share"], environment({ PLUMB_TUNNEL: process.execPath }));
+  assertRun(result, 2, "");
+  assert.equal(result.stderr, NO_TUNNEL);
+});
+
+test("share without a tunnel program exits 2 and names plumb:remote-share", async () => {
+  const empty = join(project, "empty");
+  mkdirSync(empty);
+  const bare = environment();
+  for (const key of Object.keys(bare)) if (key.toUpperCase() === "PATH") delete bare[key];
+  const result = await run(["share"], { ...bare, PATH: empty });
+  assertRun(result, 2, "");
+  assert.equal(result.stderr, NO_TUNNEL);
+});
+
+test("comments works with no server and prints markup as plain text", async () => {
+  assertRun(await run(["comments"]), 0, "no comments\n");
+  const first = leave("<b>too</b> small\nand grey", { author: "Ana" });
+  const printed = await run(["comments"]);
+  assertRun(printed, 0, `${first.id} [landing] Ana (reviewer, release 1)\n  <b>too</b> small\n  and grey\n`);
+  const [listed] = JSON.parse((await run(["comments", "--json"])).stdout);
+  assert.deepEqual([listed.id, listed.screen, listed.text], [first.id, "landing", "<b>too</b> small\nand grey"]);
+});
+
+test("reply and resolve work with and without a running server", async () => {
+  const one = leave("one");
+  const two = leave("two");
+  for (const [comment, served] of [[one, false], [two, true]]) {
+    if (served) await serve();
+    assertRun(await run(["reply", comment.id, "done now"]), 0, `replied: ${comment.id}\n`);
+    assertRun(await run(["resolve", comment.id]), 0, `resolved: ${comment.id}\n`);
+    for (const args of [["reply", "c0000000", "x"], ["resolve", "c0000000"], ["reply", comment.id, "  "]]) {
+      const refused = await run(args);
+      assertRun(refused, 1, "");
+      assert.equal(refused.stderr.trim().split("\n").length, 1, refused.stderr);
+    }
+  }
+  assertRun(await run(["comments"]), 0, "no comments\n");
+  const all = listComments(plumbDir, { all: true });
+  assert.deepEqual(all.map((comment) => comment.replies.map((reply) => [reply.author, reply.via, reply.text])), [[["Plumb", "agent", "done now"]], [["Plumb", "agent", "done now"]]]);
+  assert.match((await run(["comments", "--all"])).stdout, /\(reviewer, release 1\) resolved\n {2}one\n {2}reply from Plumb \(agent\):\n {4}done now\n/);
+});
+
+test("a command that needs the server exits 3 when none runs", async () => {
+  for (const args of [["release"], ["unshare"], ["status"], ["stop"]]) {
+    const result = await run(args);
+    assertRun(result, 3, "");
+    assert.match(result.stderr, /no preview server is running/);
+  }
+  const result = await run(["share"], environment({ PLUMB_TUNNEL: process.execPath }));
+  assertRun(result, 3, "");
+});
+
+test("unknown commands and bad flags exit 1 with a usage line", async () => {
+  const wrong = [
+    [], ["dance"], ["status", "--nope"], ["status", "extra"], ["status", "--all"], ["serve", "a", "b"], ["serve", "--port", "x"],
+    ["serve", "--port", "65536"], ["share", "--for", "0"], ["share", "--for", "169"], ["share", "--for", "soon"],
+    ["share", "--allow", "not-an-address"], ["share", "--allow"], ["reply", "c1"], ["reply", "c1", "two", "words"], ["resolve"],
+  ];
+  for (const args of wrong) assert.throws(() => parseArgs(args), { name: "UsageError" }, args.join(" "));
+  for (const args of [[], ["dance"], ["share", "--for", "200"]]) {
+    const result = await run(args);
+    assertRun(result, 1, "");
+    assert.match(result.stderr, /^usage: /m);
+  }
+});
+
+test("parseArgs reads each command's flags", () => {
+  const share = parseArgs(["--project", "p", "share", "--allow", "a@b.co", "--allow", "*@c.de", "--for", "168"]);
+  assert.deepEqual([share.command, share.project, share.allow, share.hours], ["share", "p", ["a@b.co", "*@c.de"], 168]);
+  assert.deepEqual([parseArgs(["share"]).hours, parseArgs(["share"]).allow], [24, []]);
+  assert.deepEqual([parseArgs(["serve"]).port, parseArgs(["serve", "--port", "0"]).port], [4400, 0]);
+  assert.deepEqual(parseArgs(["reply", "c1", "--", "- done"]).args, ["c1", "- done"]);
+});
+
+test("formatComments strips control characters", () => {
+  assert.doesNotMatch(formatComments([c("a\u001b[31mb")]), /\u001b/);
+  const hostile = "x\u001b\u0007\u009b\u007f\u202e\u0000y";
+  const out = formatComments([
+    c(`${hostile}\r\nsecond\u2028third`, { author: `${hostile}\nc9999999 [forged]`, screen: hostile, replies: [{ author: hostile, via: "reviewer", text: hostile }] }),
+  ]);
+  assert.doesNotMatch(out, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\u202e]/);
+  for (const line of out.split("\n").slice(1)) assert.match(line, /^ {2}/, "nothing written by a reviewer starts a line of its own");
+  assert.match(out, /^ {2}second\n {2}third$/m);
+});
+
+test("the json form is stripped too", async () => {
+  leave("a\u009bb", { author: "A\u001bna" });
+  const { stdout } = await run(["comments", "--json"]);
+  assert.doesNotMatch(stdout, /[\u001b\u009b]|\\u001b/);
+  assert.equal(JSON.parse(stdout)[0].text, "ab");
+});
+
+test("a signal closes the server and removes the state file", { skip: process.platform === "win32" && "Windows gives no signal to a killed child" }, async () => {
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    const server = await serve();
+    server.child.kill(signal);
+    assert.equal((await server.done).status, 0, signal);
+    assert.equal(existsSync(stateFile), false, signal);
+  }
+});

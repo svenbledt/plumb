@@ -1,0 +1,354 @@
+#!/usr/bin/env node
+// Starts the preview server and talks to it. Usage: node preview.mjs <command> [--project <dir>]
+import { existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+import { parseArgs as readArgs } from "node:util";
+
+import { createPreview } from "./preview-server.mjs";
+import { addReply, ensurePlumbDir, listComments, setResolved, StoreError } from "./preview-store.mjs";
+import { findTunnel, validEmail } from "./preview-tunnel.mjs";
+
+const USAGE =
+  "usage: node preview.mjs serve [<file or folder>] [--port <n>] | release | share [--allow <email>]... [--for <hours>]" +
+  " | unshare | status | comments [--all] [--json] | reply <id> <text> | resolve <id> | stop   [--project <dir>]";
+const NO_TUNNEL = "no tunnel program found; run plumb:remote-share to set one up";
+const NO_SERVER = "no preview server is running; start one with: node preview.mjs serve";
+const NO_COMMENT = "no comment has that id";
+const EXIT = { usage: 1, noTunnel: 2, noServer: 3 };
+const DEFAULT_PORT = 4400;
+const DEFAULT_HOURS = 24;
+const MAX_HOURS = 168;
+const ALIVE_MS = 1000;
+// A share waits for the tunnel's address and a release copies the whole design.
+const ASK_MS = 60_000;
+const STOP_MS = 15_000;
+
+// The arguments each command takes, fewest and most, and the flags besides --project.
+const COMMANDS = {
+  serve: [0, 1, "port"],
+  release: [0, 0],
+  share: [0, 0, "allow", "for"],
+  unshare: [0, 0],
+  status: [0, 0],
+  comments: [0, 0, "all", "json"],
+  reply: [2, 2],
+  resolve: [1, 1],
+  stop: [0, 0],
+};
+const OPTIONS = {
+  project: { type: "string" },
+  port: { type: "string" },
+  allow: { type: "string", multiple: true },
+  for: { type: "string" },
+  all: { type: "boolean" },
+  json: { type: "boolean" },
+};
+
+class CliError extends Error {
+  constructor(message, exit = 1) {
+    super(message);
+    this.exit = exit;
+  }
+}
+
+class UsageError extends CliError {
+  constructor(message) {
+    super(message, EXIT.usage);
+    this.name = "UsageError";
+  }
+}
+
+function wholeNumber(value, fallback, min, max, flag) {
+  if (value === undefined) return fallback;
+  const number = /^\d{1,5}$/.test(value) ? Number(value) : NaN;
+  if (!(number >= min && number <= max)) throw new UsageError(`${flag} takes a whole number from ${min} to ${max}`);
+  return number;
+}
+
+export function parseArgs(argv) {
+  let parsed;
+  try {
+    parsed = readArgs({ args: argv, options: OPTIONS, allowPositionals: true });
+  } catch (error) {
+    throw new UsageError(error.message.split("\n")[0]);
+  }
+  const { values } = parsed;
+  const [command, ...args] = parsed.positionals;
+  if (!Object.hasOwn(COMMANDS, command ?? "")) throw new UsageError(command === undefined ? "no command given" : "unknown command");
+  const [fewest, most, ...flags] = COMMANDS[command];
+  if (args.length < fewest || args.length > most) throw new UsageError(`${command} takes a different number of arguments`);
+  const extra = Object.keys(values).find((name) => name !== "project" && !flags.includes(name));
+  if (extra) throw new UsageError(`${command} takes no --${extra}`);
+  const allow = values.allow ?? [];
+  if (!allow.every(validEmail)) throw new UsageError("--allow takes an email address");
+  return {
+    command,
+    args,
+    project: values.project,
+    port: wholeNumber(values.port, DEFAULT_PORT, 0, 65535, "--port"),
+    hours: wholeNumber(values.for, DEFAULT_HOURS, 1, MAX_HOURS, "--for"),
+    allow,
+    all: values.all ?? false,
+    json: values.json ?? false,
+  };
+}
+
+const stateFile = (plumbDir) => join(plumbDir, "preview.json");
+
+// What a running server left for the other commands, or null when there is nothing usable.
+export function readState(plumbDir) {
+  let state;
+  try {
+    state = JSON.parse(readFileSync(stateFile(plumbDir), "utf8"));
+  } catch {
+    return null;
+  }
+  const { pid, port, secret, url } = state ?? {};
+  const usable = Number.isInteger(pid) && pid > 0 && Number.isInteger(port) && port > 0 && port <= 65535;
+  return usable && typeof secret === "string" && /^[\w-]+$/.test(secret) && typeof url === "string" ? { pid, port, secret, url } : null;
+}
+
+// The owner's secret is in it, so only the user may read it.
+function writeState(plumbDir, state) {
+  const temporary = `${stateFile(plumbDir)}.${process.pid}.tmp`;
+  try {
+    rmSync(temporary, { force: true });
+    writeFileSync(temporary, `${JSON.stringify(state)}\n`, { mode: 0o600, flag: "wx" });
+    renameSync(temporary, stateFile(plumbDir));
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+// A request to the running server, always to this machine and never through a proxy.
+function ask(state, path, { body, timeoutMs = ASK_MS } = {}) {
+  return new Promise((done, fail) => {
+    const sent = body === undefined ? undefined : JSON.stringify(body);
+    const outgoing = request(
+      {
+        host: "127.0.0.1",
+        port: state.port,
+        method: sent === undefined ? "GET" : "POST",
+        path: `/o/${state.secret}/api/${path}`,
+        headers: sent === undefined ? {} : { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(sent) },
+        agent: false,
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+      (answer) => {
+        const chunks = [];
+        answer.on("data", (chunk) => chunks.push(chunk));
+        answer.on("error", fail);
+        answer.on("end", () => {
+          let value = null;
+          try {
+            value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          } catch {
+            // A 404 has no body.
+          }
+          done({ status: answer.statusCode, value });
+        });
+      },
+    );
+    outgoing.on("error", fail);
+    outgoing.end(sent);
+  });
+}
+
+// The process exists and answers with its secret, so a reused process id or port does not count.
+export async function isAlive(state) {
+  try {
+    process.kill(state.pid, 0);
+  } catch (error) {
+    if (error.code !== "EPERM") return false;
+  }
+  try {
+    return (await ask(state, "state", { timeoutMs: ALIVE_MS })).status === 200;
+  } catch {
+    return false;
+  }
+}
+
+// Reviewers write these, so nothing in them may steer a terminal or pass for a line of ours.
+const clean = (value) =>
+  String(value)
+    .replace(/\r\n?|[\u2028\u2029]/g, "\n")
+    .replace(/\t/g, " ")
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "");
+const oneLine = (value) => clean(value).replace(/\n/g, " ");
+const indented = (text, by) => clean(text).split("\n").map((line) => `${by}${line}`);
+
+const cleanEntry = (entry) => ({ ...entry, author: oneLine(entry.author), text: clean(entry.text), at: oneLine(entry.at) });
+
+// The same for --json, which would otherwise pass some control characters through as they are.
+const cleanComment = (comment) => ({
+  ...cleanEntry(comment),
+  id: oneLine(comment.id),
+  seen: { kind: oneLine(comment.seen.kind), number: Number(comment.seen.number) },
+  pin: comment.pin && { ...comment.pin, selector: oneLine(comment.pin.selector) },
+  replies: comment.replies.map(cleanEntry),
+});
+
+export function formatComments(comments) {
+  return comments
+    .map((comment) => {
+      const seen = `${oneLine(comment.seen.kind)} ${oneLine(comment.seen.number)}`;
+      const head = `${oneLine(comment.id)} [${oneLine(comment.screen)}] ${oneLine(comment.author)} (${oneLine(comment.via)}, ${seen})`;
+      const replies = comment.replies.flatMap((reply) => [`  reply from ${oneLine(reply.author)} (${oneLine(reply.via)}):`, ...indented(reply.text, "    ")]);
+      return [`${head}${comment.resolved ? " resolved" : ""}`, ...indented(comment.text, "  "), ...replies].join("\n");
+    })
+    .join("\n\n");
+}
+
+const print = (line) => process.stdout.write(`${line}\n`);
+
+// Everything under the root is released to reviewers, so it must be a design folder and not the project.
+function designRoot(projectDir, given) {
+  let root = resolve(projectDir, given);
+  const found = statSync(root, { throwIfNoEntry: false });
+  if (!found) throw new CliError("there is no design folder or file at that path; give one to serve");
+  if (!found.isDirectory()) root = dirname(root);
+  const below = relative(realpathSync.native(projectDir), realpathSync.native(root));
+  if (below === "") throw new CliError("the project folder itself cannot be served; put the design in a folder of its own");
+  if (isAbsolute(below) || below.split(sep)[0] === "..") throw new CliError("the design folder must be inside the project folder");
+  const hidden = [".git", ".plumb"];
+  if (below.split(sep).some((segment) => hidden.includes(segment.toLowerCase())) || hidden.some((name) => existsSync(join(root, name)))) {
+    throw new CliError("a folder that is in or holds .git or .plumb cannot be served");
+  }
+  return root;
+}
+
+async function serve(projectDir, { args, port }) {
+  const plumbDir = ensurePlumbDir(projectDir);
+  const running = readState(plumbDir);
+  if (running && (await isAlive(running))) return print(`owner: ${running.url}`);
+  const preview = await createPreview({ projectDir, root: designRoot(projectDir, args[0] ?? "design"), port });
+
+  let ending;
+  const end = () =>
+    (ending ??= (async () => {
+      // Waits for the tunnel, which must not outlive the server.
+      await preview.close();
+      // Another server's file is left alone.
+      if (readState(plumbDir)?.secret === preview.ownerSecret) rmSync(stateFile(plumbDir), { force: true });
+      process.exit(0);
+    })().catch((error) => {
+      process.stderr.write(`plumb: the preview did not close cleanly: ${oneLine(error.message)}\n`);
+      process.exit(1);
+    }));
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, end);
+  preview.onIdle(end);
+  preview.onStop(end);
+
+  try {
+    writeState(plumbDir, { pid: process.pid, port: preview.port, secret: preview.ownerSecret, url: preview.ownerUrl });
+  } catch (error) {
+    await preview.close();
+    throw error;
+  }
+  print(`owner: ${preview.ownerUrl}`);
+}
+
+async function server(projectDir) {
+  const state = readState(join(projectDir, ".plumb"));
+  if (!state || !(await isAlive(state))) throw new CliError(NO_SERVER, EXIT.noServer);
+  return state;
+}
+
+async function call(state, path, options) {
+  try {
+    return await ask(state, path, options);
+  } catch {
+    throw new CliError("the preview server did not answer");
+  }
+}
+
+// The server's answer, or an error with the line that goes with its status.
+async function expect(state, path, body, failures = {}) {
+  const { status, value } = await call(state, path, { body });
+  if (status < 300) return value;
+  const [message, exit] = [failures[value?.error] ?? failures[status] ?? `the preview server answered ${status}`].flat();
+  throw new CliError(message, exit);
+}
+
+async function share(projectDir, { allow, hours }) {
+  if (!findTunnel()) throw new CliError(NO_TUNNEL, EXIT.noTunnel);
+  const value = await expect(await server(projectDir), "share", { allow, hours }, {
+    "no-release": "nothing is released yet; run release first",
+    shared: "the preview is already shared; run unshare first",
+    "tunnel-missing": [NO_TUNNEL, EXIT.noTunnel],
+    "tunnel-failed": "share failed: the tunnel program gave no public address",
+  });
+  print(`share: ${value.url}\nends: ${value.endsAt}`);
+}
+
+async function change(projectDir, { command, args: [id, text] }) {
+  const plumbDir = ensurePlumbDir(projectDir);
+  const state = readState(plumbDir);
+  // An id is put into an address, so one that cannot be a comment's is turned away here.
+  if (!/^[\w-]+$/.test(id)) throw new CliError(NO_COMMENT);
+  if (state && (await isAlive(state))) {
+    const failures = { 404: NO_COMMENT, 400: "a reply must be 1 to 2000 characters", 413: "a reply must be 1 to 2000 characters", full: "the comment takes no more replies" };
+    if (command === "reply") await expect(state, `agent/replies/${id}`, { text }, failures);
+    else await expect(state, `comments/${id}/resolve`, { resolved: true }, failures);
+  } else if (command === "reply") {
+    addReply(plumbDir, id, { author: "Plumb", via: "agent", text });
+  } else {
+    setResolved(plumbDir, id, true);
+  }
+  print(`${command === "reply" ? "replied" : "resolved"}: ${id}`);
+}
+
+async function stop(projectDir) {
+  const state = await server(projectDir);
+  await expect(state, "stop", {});
+  const plumbDir = join(projectDir, ".plumb");
+  // The file goes once the server and its tunnel have ended.
+  for (const end = Date.now() + STOP_MS; readState(plumbDir)?.secret === state.secret; await sleep(50)) {
+    if (Date.now() > end) throw new CliError("the preview server did not stop in time");
+  }
+  print("stopped");
+}
+
+const RUN = {
+  serve,
+  share,
+  stop,
+  reply: change,
+  resolve: change,
+  async release(projectDir) {
+    const value = await expect(await server(projectDir), "release", {}, { 404: "release failed: the design folder does not exist" });
+    print(`released: ${value.release}`);
+  },
+  async unshare(projectDir) {
+    const value = await expect(await server(projectDir), "unshare", {});
+    if (value.share) throw new CliError("the tunnel program did not stop; the preview may still be shared");
+    print("share: none");
+  },
+  async status(projectDir) {
+    const state = await server(projectDir);
+    const value = await expect(state, "state");
+    print(`owner: ${state.url}\nshare: ${value.share?.url ?? "none"}\nrelease: ${value.release}`);
+  },
+  comments(projectDir, { all, json }) {
+    const comments = listComments(ensurePlumbDir(projectDir), { all });
+    if (json) print(JSON.stringify(comments.map(cleanComment), null, 2));
+    else print(formatComments(comments) || "no comments");
+  },
+};
+
+async function main(argv) {
+  try {
+    const options = parseArgs(argv);
+    await RUN[options.command](resolve(options.project ?? "."), options);
+  } catch (error) {
+    const message = error instanceof StoreError && error.code === "not-found" ? NO_COMMENT : error.message;
+    process.stderr.write(`${oneLine(message)}\n`);
+    if (error instanceof UsageError) process.stderr.write(`${USAGE}\n`);
+    process.exitCode = error.exit ?? 1;
+  }
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) await main(process.argv.slice(2));
