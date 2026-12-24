@@ -11,6 +11,7 @@ import { Readable } from "node:stream";
 import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { injectPointer } from "../scripts/preview-page.mjs";
 import { createPreview } from "../scripts/preview-server.mjs";
 
 const JSON_TYPE = "application/json";
@@ -313,7 +314,9 @@ test("requests sent before the last was answered end the connection, and one pag
 });
 
 test("a client that keeps its connection and asks one thing after another is served", async () => {
-  writeFileSync(file, "x".repeat(3 * 1024 * 1024));
+  const page = "x".repeat(3 * 1024 * 1024);
+  const served = injectPointer(page).length;
+  writeFileSync(file, page);
   writeFileSync(join(design, "site.css"), "p{}".repeat(100_000));
   const agent = new Agent({ keepAlive: true, maxSockets: 1 });
   try {
@@ -322,7 +325,7 @@ test("a client that keeps its connection and asks one thing after another is ser
       for (const path of ["/raw/landing.html", "/raw/site.css", "/raw/none.css", "/api/state"]) answers.push(await send("GET", o + path, { agent }));
       answers.push(await send("POST", `${o}/api/comments`, { body: JSON.stringify(comment()), type: JSON_TYPE, agent }));
       assert.deepEqual(answers.map((answer) => answer.status), [200, 200, 404, 200, 201]);
-      assert.equal(answers[0].body.length, 3 * 1024 * 1024);
+      assert.equal(answers[0].body.length, served);
       assert.ok(answers.slice(1).every((answer) => answer.reused), "all on one connection");
     }
   } finally {
