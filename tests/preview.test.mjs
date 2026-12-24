@@ -16,6 +16,7 @@ import { addComment, ensurePlumbDir, listComments } from "../scripts/preview-sto
 const here = dirname(fileURLToPath(import.meta.url));
 const script = join(here, "..", "scripts", "preview.mjs");
 const fake = join(here, "fixtures", "fake-tunnel.mjs");
+const recorder = `--require "${join(here, "fixtures", "record-server.cjs").replaceAll("\\", "/")}"`;
 const cleanup = { recursive: true, force: true, maxRetries: 10, retryDelay: 100 };
 const NO_TUNNEL = "no tunnel program found; run plumb:remote-share to set one up\n";
 const OWNER = /^owner: (http:\/\/127\.0\.0\.1:\d+\/o\/[\w-]+\/)$/m;
@@ -24,6 +25,7 @@ let project;
 let plumbDir;
 let stateFile;
 let children;
+let ledger;
 
 beforeEach(() => {
   project = mkdtempSync(join(tmpdir(), "plumb-cli-"));
@@ -32,7 +34,12 @@ beforeEach(() => {
   mkdirSync(join(project, "design"));
   writeFileSync(join(project, "design", "landing.html"), "<p>first</p>");
   children = [];
+  // Beside the project, which a test may delete.
+  ledger = `${project}.servers`;
+  writeFileSync(ledger, "");
 });
+
+const started = () => readFileSync(ledger, "utf8").split("\n").filter(Boolean).map(Number);
 
 afterEach(async () => {
   // Asked to stop first: a killed server on Windows cannot end its tunnel.
@@ -44,16 +51,21 @@ afterEach(async () => {
     }
   }
   const left = existsSync(stateFile);
+  // A server that runs on by itself would outlive the tests, and one without a state file cannot be asked to stop.
+  for (const end = Date.now() + 2000; started().some(running) && Date.now() < end; ) await sleep(20);
+  const orphans = started().filter(running);
+  for (const pid of orphans) process.kill(pid, "SIGKILL");
   rmSync(project, cleanup);
-  // A server that runs on by itself would outlive the tests, so one that may still be there fails its test.
+  rmSync(ledger, cleanup);
   assert.equal(left, false, `a state file was left behind; stop said: ${stopped?.stderr}`);
+  assert.deepEqual(orphans, [], "servers were left running");
 });
 
 // The tests' own tunnel settings and PATH never reach a child unless a test gives them.
 function environment(extra = {}) {
   const env = { ...process.env };
   delete env.PLUMB_TUNNEL;
-  return { ...env, ...extra };
+  return { ...env, PLUMB_TEST_SERVERS: ledger, NODE_OPTIONS: recorder, ...extra };
 }
 
 function start(args, env = environment(), timeout = undefined, cwd = project) {
@@ -198,6 +210,18 @@ test("a lock left by a process that was killed holds a server up for a moment on
   assert.equal(existsSync(`${stateFile}.lock`), false);
 });
 
+test("two serves at once name the same server and leave no other", async () => {
+  for (let round = 1; round <= 4; round += 1) {
+    const [one, two] = await Promise.all([run(["serve", "--port", "0"]), run(["serve", "--port", "0"])]);
+    const { pid, url } = readState(plumbDir);
+    assertRun(one, 0, `owner: ${url}\n`);
+    assertRun(two, 0, one.stdout);
+    await until(() => started().filter(running).length === 1, "the other server to end", 5000);
+    assert.deepEqual(started().filter(running), [pid]);
+    assertRun(await run(["stop"]), 0, "stopped\n");
+  }
+});
+
 test("stopping a server of its own ends its tunnel", async () => {
   // Node stands in for the program. The server works in no folder of the test's, so the stand-in's part is preloaded:
   // it names an address and waits, before Node would look for a file called "tunnel".
@@ -211,7 +235,7 @@ test("stopping a server of its own ends its tunnel", async () => {
   }`);
   // A relative path is meant from the folder of whoever ran serve.
   (process.platform === "win32" ? copyFileSync : symlinkSync)(process.execPath, join(project, "stand-in.exe"));
-  const env = environment({ PLUMB_TUNNEL: "./stand-in.exe", NODE_OPTIONS: `--require "${preload}"` });
+  const env = environment({ PLUMB_TUNNEL: "./stand-in.exe", NODE_OPTIONS: `${recorder} --require "${preload}"` });
   assertRun(serveDetached([], { env }), 0);
   assertRun(await run(["release"]), 0);
   assertRun(await run(["share"], env), 0);
