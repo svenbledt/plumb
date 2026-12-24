@@ -152,6 +152,16 @@ export function parseName(text) {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(String(text)) && !String(text).includes("..") ? String(text) : null;
 }
 
+// Windows lets go of a browser's profile some time after it exits. One still held after the retries is left to the
+// system's temp cleanup, since the screenshots are already taken.
+function removeProfile(profileDir) {
+  try {
+    rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (error) {
+    process.stderr.write(`plumb: left the browser's temporary profile behind (${error.code}): ${profileDir}\n`);
+  }
+}
+
 export function takeScreenshots(browser, url, outputDir, sizes, name = "screen") {
   mkdirSync(outputDir, { recursive: true });
   const profileDir = mkdtempSync(join(tmpdir(), "plumb-browser-"));
@@ -181,7 +191,7 @@ export function takeScreenshots(browser, url, outputDir, sizes, name = "screen")
       written.push(outputPath);
     }
   } finally {
-    rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    removeProfile(profileDir);
   }
   return written;
 }

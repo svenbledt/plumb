@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs, { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { browserArguments, browserCandidates, cropPngWidth, findBrowser, framePage, parseName, parseSize, targetUrl } from "../scripts/screenshot.mjs";
+import { browserArguments, browserCandidates, cropPngWidth, findBrowser, framePage, parseName, parseSize, takeScreenshots, targetUrl } from "../scripts/screenshot.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "screenshot.mjs");
 const run = (args, env = process.env) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env });
@@ -101,4 +102,27 @@ test("a real browser writes a PNG of the asked size", { skip: findBrowser() === 
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
+});
+
+test("a profile folder that cannot be removed is reported once and does not fail the run", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "plumb-shot-"));
+  const remove = fs.rmSync;
+  const held = [];
+  t.mock.method(fs, "rmSync", (path, options) => {
+    if (!options?.recursive) return remove(path, options);
+    held.push(path);
+    throw Object.assign(new Error("held"), { code: "EPERM" });
+  });
+  const reported = t.mock.method(process.stderr, "write", () => true);
+  syncBuiltinESMExports();
+  t.after(() => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+    for (const path of [dir, ...held]) rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  });
+  // Node stands in for the browser: it writes no screenshot, and the cleanup runs all the same.
+  assert.deepEqual(takeScreenshots(process.execPath, "about:blank", dir, [[600, 300], [700, 300]]), []);
+  assert.equal(held.length, 1);
+  assert.equal(reported.mock.callCount(), 1);
+  assert.match(reported.mock.calls[0].arguments[0], /EPERM/);
 });

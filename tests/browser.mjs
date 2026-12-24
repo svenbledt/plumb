@@ -96,7 +96,11 @@ export async function startBrowser(path) {
     const gone = once(child, "exit");
     child.kill();
     await gone;
-    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    try {
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {
+      // Still held by the browser's last processes; a temp folder left behind is no reason to fail a test.
+    }
   }
 
   return { open, close };
