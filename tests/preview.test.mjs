@@ -183,6 +183,12 @@ test("a server of its own does not keep the project folder from being deleted", 
   }
 });
 
+test("a relative path in NODE_OPTIONS is still good for a server of its own", () => {
+  writeFileSync(join(project, "mine.cjs"), "");
+  const result = serveDetached([], { env: environment({ NODE_OPTIONS: `${recorder} --require ./mine.cjs` }) });
+  assertRun(result, 0, `owner: ${readState(plumbDir)?.url}\n`);
+});
+
 test("a server that cannot start says why in one line, exit 1", () => {
   // A folder in the state file's place, which only the server's own process runs into.
   ensurePlumbDir(project);

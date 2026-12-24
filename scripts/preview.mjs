@@ -303,22 +303,31 @@ async function serve(projectDir, { args, port, foreground }) {
   const running = readState(plumbDir);
   if (running && (await answers(running, plumbDir))) return print(`owner: ${running.url}`);
   const root = designRoot(projectDir, args[0] ?? "design");
-  if (foreground) await serveHere(projectDir, { plumbDir, root, port, replaced: running });
-  else print(`owner: ${await startServer(projectDir, { plumbDir, root, port })}`);
+  if (foreground) {
+    // Started by another serve.
+    if (process.connected) leaveFolder();
+    await serveHere(projectDir, { plumbDir, root, port, replaced: running });
+  } else {
+    print(`owner: ${await startServer(projectDir, { plumbDir, root, port })}`);
+  }
+}
+
+// Windows does not let the user delete a folder that a process works in, and this one stays for hours. It is left only
+// now, since what Node loads at its start may be named by a path relative to it.
+function leaveFolder() {
+  const named = process.env.PLUMB_TUNNEL;
+  if (named && /[\\/]/.test(named)) process.env.PLUMB_TUNNEL = resolve(named);
+  process.chdir(parse(process.execPath).root);
 }
 
 // Runs the server as a process of its own, so that it neither holds up the command's caller nor ends with it.
 // Resolves with the owner's link once the server answers.
 async function startServer(projectDir, { plumbDir, root, port }) {
-  // The server works in another folder, which a relative path would then start from.
-  const named = process.env.PLUMB_TUNNEL;
-  if (named && /[\\/]/.test(named)) process.env.PLUMB_TUNNEL = resolve(named);
   const child = spawn(
     process.execPath,
     [fileURLToPath(import.meta.url), "serve", "--foreground", "--port", String(port), "--project", projectDir, "--", root],
-    // Windows does not let go of a folder a process works in, so that is not the project's. The channel is for the
-    // reason of a failure only; unlike a pipe, it does the server no harm when this end closes.
-    { cwd: parse(process.execPath).root, detached: true, stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true },
+    // The channel is for the reason of a failure only; unlike a pipe, it does the server no harm when this end closes.
+    { detached: true, stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true },
   );
   let reason;
   let ended = false;
