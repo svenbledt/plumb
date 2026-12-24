@@ -2,8 +2,10 @@
 // Reports which of the programs Plumb uses are on this machine, one line each, for the setup skill to read.
 // Usage: node doctor.mjs
 import { spawnSync } from "node:child_process";
+import { isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { onPath } from "./on-path.mjs";
 import { findBrowser } from "./screenshot.mjs";
 
 const MIN_NODE_MAJOR = 20;
@@ -11,8 +13,11 @@ const TIMEOUT_MS = 8000;
 
 // The first line a command prints, or null when it is absent, fails or hangs.
 export function firstLine(command, args) {
+  // Never a bare or relative name, which would be looked for in the working folder.
+  const program = isAbsolute(command) ? command : /[\\/]/.test(command) ? null : onPath(command);
+  if (program === null) return null;
   try {
-    const result = spawnSync(command, args, { encoding: "utf8", timeout: TIMEOUT_MS, windowsHide: true });
+    const result = spawnSync(program, args, { encoding: "utf8", timeout: TIMEOUT_MS, windowsHide: true });
     if (result.error || result.status !== 0) return null;
     return `${result.stdout}${result.stderr}`.split(/\r?\n/).find((line) => line.trim() !== "")?.trim() ?? "";
   } catch {

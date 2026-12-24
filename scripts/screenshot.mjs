@@ -4,9 +4,11 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
+
+import { onPath } from "./on-path.mjs";
 
 const DEFAULT_SIZES = [[1280, 1600], [390, 1600]];
 const MAX_SIDE = 8000;
@@ -42,8 +44,17 @@ export function browserCandidates(platform = process.platform, env = process.env
   return candidates;
 }
 
+// A bare name, as PLUMB_BROWSER may hold, is looked for in PATH; a relative path would start from the working folder.
 export function findBrowser(candidates = browserCandidates()) {
-  return candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile()) ?? null;
+  for (const candidate of candidates) {
+    if (isAbsolute(candidate)) {
+      if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+    } else if (!/[\\/]/.test(candidate)) {
+      const found = onPath(candidate);
+      if (found) return found;
+    }
+  }
+  return null;
 }
 
 // "1280x1600" as [1280, 1600]; null when it is not two whole numbers within the limits.
