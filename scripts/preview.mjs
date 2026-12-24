@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Starts the preview server and talks to it. Usage: node preview.mjs <command> [--project <dir>]
 import { spawn } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -33,6 +34,7 @@ const START_MS = 10_000;
 const CHECK_MS = 10_000;
 // The state file's lock is held for an instant, so one that is there this long was left by a process that was killed.
 const LOCK_MS = 2000;
+const LOCK_WAIT_MS = 8000;
 
 // The arguments each command takes, fewest and most, and the flags besides --project.
 const COMMANDS = {
@@ -121,27 +123,86 @@ export function readState(plumbDir) {
   return usable && typeof secret === "string" && /^[\w-]+$/.test(secret) && typeof url === "string" ? { pid, port, secret, url } : null;
 }
 
+// What a file that another process has answers with. Windows uses the last three, also for one being deleted.
+const HELD = ["EEXIST", "EPERM", "EACCES", "EBUSY"];
+
+// Creates the file if it is not there. The error is returned when somebody else has it.
+function claim(file) {
+  try {
+    writeFileSync(file, randomUUID(), { flag: "wx" });
+    return null;
+  } catch (error) {
+    if (!HELD.includes(error.code)) throw error;
+    return error;
+  }
+}
+
+function contents(file) {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+const giveBack = (file) => rmSync(file, { force: true, maxRetries: 5, retryDelay: 20 });
+
+// Deletes a lock that a killed process left. One server at a time, and only the lock that was seen before: several
+// servers may have waited for it, and the first of them has perhaps taken a new one already.
+function clearLock(lock, left) {
+  const guard = `${lock}.clear`;
+  if (claim(guard)) return;
+  try {
+    if (contents(lock) === left) rmSync(lock, { force: true });
+  } catch (error) {
+    // Still being read by somebody: the caller tries again.
+    if (!HELD.includes(error.code)) throw error;
+  } finally {
+    giveBack(guard);
+  }
+}
+
 // Runs `change` while no other server claims or gives up the state file. An exclusive create does that on every file
 // system, where a hard link does not, and a lock lets a dead server's file be checked and replaced as one step.
 async function withLock(plumbDir, change) {
   const lock = `${stateFile(plumbDir)}.lock`;
-  for (let end = Date.now() + LOCK_MS; ; await sleep(10)) {
-    try {
-      closeSync(openSync(lock, "wx"));
-      break;
-    } catch (error) {
-      // Windows answers with the others while a lock is being deleted.
-      if (!["EEXIST", "EPERM", "EACCES", "EBUSY"].includes(error.code)) throw error;
-      if (Date.now() < end) continue;
-      if (error.code !== "EEXIST") throw error;
-      rmSync(lock, { force: true });
-      end = Date.now() + LOCK_MS;
-    }
+  const end = Date.now() + LOCK_WAIT_MS;
+  let seen = null;
+  let since = 0;
+  for (let refusal; (refusal = claim(lock)); await sleep(10)) {
+    const holder = contents(lock);
+    if (holder !== seen) [seen, since] = [holder, Date.now()];
+    else if (holder !== null && Date.now() - since > LOCK_MS) clearLock(lock, holder);
+    if (Date.now() < end) continue;
+    if (refusal.code !== "EEXIST") throw refusal;
+    throw new CliError(`another preview server seems to be starting; if none is, delete ${lock} and ${lock}.clear`);
   }
   try {
     return await change();
   } finally {
-    rmSync(lock, { force: true, maxRetries: 5, retryDelay: 20 });
+    giveBack(lock);
+  }
+}
+
+const isRunning = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+};
+
+// A server killed while it wrote its state file leaves its secret behind in a file of its own.
+function clearTemporaries(plumbDir) {
+  for (const name of readdirSync(plumbDir)) {
+    const pid = Number(/^preview\.json\.([1-9]\d{0,9})\.tmp$/.exec(name)?.[1]);
+    if (!pid || isRunning(pid)) continue;
+    try {
+      rmSync(join(plumbDir, name), { force: true });
+    } catch {
+      // Harmless, and the next server tries again.
+    }
   }
 }
 
@@ -151,6 +212,7 @@ async function withLock(plumbDir, change) {
 async function writeState(plumbDir, state, replaced) {
   const temporary = `${stateFile(plumbDir)}.${process.pid}.tmp`;
   try {
+    clearTemporaries(plumbDir);
     rmSync(temporary, { force: true });
     writeFileSync(temporary, `${JSON.stringify(state)}\n`, { mode: 0o600, flag: "wx" });
     const other = readState(plumbDir);
@@ -161,7 +223,7 @@ async function writeState(plumbDir, state, replaced) {
         renameSync(temporary, stateFile(plumbDir));
         return null;
       } catch (error) {
-        if (left === 0 || !["EPERM", "EACCES", "EBUSY"].includes(error.code)) throw error;
+        if (left === 0 || !HELD.includes(error.code)) throw error;
       }
       await sleep(20);
     }
@@ -206,11 +268,7 @@ function ask(state, path, { body, signal = AbortSignal.timeout(ASK_MS) } = {}) {
 
 // One look at the server a state file names: "alive", "busy" (something is there but has not answered) or "dead".
 export async function probe(state, timeoutMs = ALIVE_MS) {
-  try {
-    process.kill(state.pid, 0);
-  } catch (error) {
-    if (error.code !== "EPERM") return "dead";
-  }
+  if (!isRunning(state.pid)) return "dead";
   const signal = AbortSignal.timeout(timeoutMs);
   try {
     const { status, value } = await ask(state, "state", { signal });

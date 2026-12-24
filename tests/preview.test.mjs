@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer as createWebServer, request } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -200,25 +200,34 @@ test("a server that cannot start says why in one line, exit 1", () => {
 });
 
 // Kept in the foreground, so that a server without a state file still counts: it is a child that has not ended.
+async function startTogether(count, what) {
+  const servers = await Promise.all(Array.from({ length: count }, () => serve()));
+  const { pid, url } = readState(plumbDir);
+  assert.deepEqual(servers.map((server) => server.url), Array(count).fill(url), what);
+  const ended = Promise.all(servers.filter(({ child }) => child.pid !== pid).map(({ done }) => done)).then((all) => all.length);
+  assert.equal(await Promise.race([ended, sleep(5000)]), count - 1, `${what}: a server runs on that no command can reach`);
+  assertRun(await run(["stop"]), 0, "stopped\n");
+}
+
 test("servers that start at once over a dead one's state file end up as one", async () => {
   ensurePlumbDir(project);
   for (let round = 1; round <= 8; round += 1) {
     writeFileSync(stateFile, JSON.stringify({ pid: 999999, port: 4400, secret: "gone", url: "http://127.0.0.1:4400/o/gone/" }));
-    const servers = await Promise.all([1, 2, 3, 4].map(() => serve()));
-    const { pid, url } = readState(plumbDir);
-    assert.deepEqual(servers.map((server) => server.url), Array(4).fill(url), `round ${round}`);
-    const ended = Promise.all(servers.filter(({ child }) => child.pid !== pid).map(({ done }) => done)).then((all) => all.length);
-    assert.equal(await Promise.race([ended, sleep(5000)]), 3, `round ${round}: a server runs on that no command can reach`);
-    assertRun(await run(["stop"]), 0, "stopped\n");
+    await startTogether(4, `round ${round}`);
   }
 });
 
-test("a lock left by a process that was killed holds a server up for a moment only", async () => {
+test("servers that wait for a killed one's lock at once end up as one, and clear up after it", async () => {
   ensurePlumbDir(project);
-  writeFileSync(`${stateFile}.lock`, "");
-  const { url } = await serve();
-  assert.equal(readState(plumbDir).url, url);
-  assert.equal(existsSync(`${stateFile}.lock`), false);
+  const kept = `${stateFile}.${process.pid}.tmp`;
+  for (let round = 1; round <= 4; round += 1) {
+    writeFileSync(`${stateFile}.lock`, round % 2 ? "killed" : "");
+    writeFileSync(`${stateFile}.999999.tmp`, "{}");
+    writeFileSync(kept, "{}");
+    await startTogether(8, `round ${round}`);
+    const left = readdirSync(plumbDir).filter((name) => name.startsWith("preview.json"));
+    assert.deepEqual(left, [basename(kept)], "only the file of a process that still runs stays");
+  }
 });
 
 test("two serves at once name the same server and leave no other", async () => {
