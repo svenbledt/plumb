@@ -21,6 +21,8 @@ Run `status`. Exit code 3 (no server is running) and `share: none` both mean tha
 2, or, if the user only wanted to stop sharing or to know, say so and stop here.
 
 If a link is shown and the user wants to stop sharing, run `unshare`. When it prints `share: none`, the link is dead.
+The preview itself goes on; when the design is finished and only the share kept it running, run `stop` instead, which
+ends both.
 If it says the tunnel program did not stop, the link may still be open: tell the user so, and run `stop`.
 
 Otherwise show the link and when it ends, from the `ends:` line (it is in UTC; give the user local time). Then ask:
@@ -55,8 +57,8 @@ Before every share, give this notice in the user's language, in four lines at mo
 - The design can be seen and commented on from the internet, by anyone who has the link or, if you prefer, only by the
   people you name, after a code Cloudflare emails them.
 - The traffic passes through Cloudflare.
-- It ends after 24 hours, when you stop it, or when the preview stops, which closing this session may do. While this
-  machine sleeps, the link cannot be reached.
+- It ends after 24 hours, or sooner when you ask me to stop it. Closing this session does not end it; shutting this
+  machine down does, and while it sleeps the link cannot be reached.
 - Comments are kept in `.plumb/` in your project, which git ignores.
 
 Then ask, with these options:
@@ -70,8 +72,6 @@ Leave the second option out, here and in the notice, when the doctor says the pr
 is missing and that updating the program brings it; for a confidential design, recommend updating before sharing.
 
 If the user wants another time limit, `--for <hours>` takes 1 to 168; say that number in the notice instead of 24.
-If the share has to outlast this session, run `stop` before you share and have the user run the `serve` command in
-their own terminal, as `preview.md` gives it; `status` then prints the new owner link.
 
 ## 5. Share
 
