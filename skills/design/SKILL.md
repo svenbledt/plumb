@@ -197,7 +197,8 @@ kind: find which parts nobody chose, using `unchosen.md`, and rebuild those from
 
 ## 7. Close
 
-When the user says they are happy, the work is done. Close it in one message, without opening anything new:
+When the user says they are happy, the work is done. If the critic has not run yet, run it first and settle what it
+finds (step 5). Then close in one message, without opening anything new:
 
 - Read the comments once more first, so that none is dropped unread. Take a new one to the user before you close.
 - Write `DESIGN.md` at the project root, in the format in `design-file.md`, so the next session keeps what was

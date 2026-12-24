@@ -21,9 +21,9 @@ Run `status`. Exit code 3 (no server is running) and `share: none` both mean tha
 2, or, if the user only wanted to stop sharing or to know, say so and stop here.
 
 If a link is shown and the user wants to stop sharing, run `unshare`. When it prints `share: none`, the link is dead.
-The preview itself goes on; when the design is finished and only the share kept it running, run `stop` instead, which
-ends both.
-If it says the tunnel program did not stop, the link may still be open: tell the user so, and run `stop`.
+If it says the tunnel program did not stop, the link may still be open: tell the user so, and run `stop`. After
+`unshare` the preview itself goes on; when the design is finished and only the share kept it running, run `stop`
+instead, which ends both.
 
 Otherwise show the link and when it ends, from the `ends:` line (it is in UTC; give the user local time). Then ask:
 keep it as it is, stop sharing, or share again with a new limit. Recommend the one that fits what they came for.
