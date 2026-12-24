@@ -5,9 +5,9 @@ description: Use when the user wants to show a design to someone else by link, s
 
 # Sharing a design by link
 
-This gives people elsewhere a link to the design's released version, where they can look and comment. Sharing is the
-one place Plumb sends anything off the user's machine, so nothing is shared before the user has been told what it
-means and has said yes, every time.
+This gives people elsewhere a link to the design's released version, where they can look and comment. A share makes
+something on the user's machine reachable from the internet, so nothing is shared before the user has been told what
+that means and has said yes, every time.
 
 The commands are `node "<scripts>/preview.mjs" <command>`, where `<scripts>` is the plugin's `scripts` folder,
 `../../scripts` from the folder this file is in. Run them from the project's root. Read `../design/preview.md` first: it
@@ -23,10 +23,9 @@ Run `status`. Exit code 3 (no server is running) and `share: none` both mean tha
 If a link is shown and the user wants to stop sharing, run `unshare`. When it prints `share: none`, the link is dead.
 If it says the tunnel program did not stop, the link may still be open: tell the user so, and run `stop`.
 
-Otherwise show the link and when it ends, which `status` does not print: read `share.endsAt` (in UTC; give the user
-local time) from the JSON at `<owner link>api/state`. Then ask: keep it as it is, stop sharing, or share again with a
-new limit. Recommend the one that fits what they came for. Sharing again is `unshare` and then steps 2 to 5; it gives
-a new link, and the old one stops working.
+Otherwise show the link and when it ends, from the `ends:` line (it is in UTC; give the user local time). Then ask:
+keep it as it is, stop sharing, or share again with a new limit. Recommend the one that fits what they came for.
+Sharing again is `unshare` and then steps 2 to 5; it gives a new link, and the old one stops working.
 
 ## 2. The tunnel program
 
@@ -53,28 +52,35 @@ screens to the user when there is more than one.
 
 Before every share, give this notice in the user's language, in four lines at most:
 
-- The link is public: anyone who has it can see the design and comment on it.
+- The design can be seen and commented on from the internet, by anyone who has the link or, if you prefer, only by the
+  people you name, after a code Cloudflare emails them.
 - The traffic passes through Cloudflare.
-- It ends after 24 hours or when you stop it, and works only while this machine is awake and the preview runs.
+- It ends after 24 hours, when you stop it, or when the preview stops, which closing this session may do. While this
+  machine sleeps, the link cannot be reached.
 - Comments are kept in `.plumb/` in your project, which git ignores.
 
 Then ask, with these options:
 
 - **Share by link**: reviewers need only a name. Recommended for most designs.
-- **Share with named email addresses only**: Cloudflare emails each person a one-time code to get in, so it is given
+- **Share with named email addresses only**: each person needs the code Cloudflare emails them, so Cloudflare is given
   their addresses. Recommended first when the user has called the design confidential.
 - **Not now**: nothing is shared.
 
-Leave the second option out when the doctor says the program is too old for it. Say why it is missing and that
-updating the program brings it; for a confidential design, recommend updating before sharing.
+Leave the second option out, here and in the notice, when the doctor says the program is too old for it. Say why it
+is missing and that updating the program brings it; for a confidential design, recommend updating before sharing.
 
 If the user wants another time limit, `--for <hours>` takes 1 to 168; say that number in the notice instead of 24.
+If the share has to outlast this session, run `stop` before you share and have the user run the `serve` command in
+their own terminal, as `preview.md` gives it; `status` then prints the new owner link.
 
 ## 5. Share
 
 Run `share`, adding `--allow <email>` once per person when they chose named addresses; ask for the addresses, never
-guess them. When a documentation tool is there, first look up that Cloudflare's quick tunnels still take
-`--allowed-mail`, which `--allow` uses. It can take half a minute and prints:
+guess them. When a documentation tool is there, first look up how Cloudflare's quick tunnels take `--allowed-mail`, the
+flag that `--allow` passes on. If the documentation asks for another form of address or a newer version, follow it. If
+the flag has been renamed or removed, `--allow` cannot work: tell the user, and offer the plain link or not now.
+
+`share` can take half a minute and prints:
 
 ```
 share: <link>
@@ -87,7 +93,9 @@ type a name and need no account, or, with named addresses, that they get the cod
 
 - Exit code 2 although the doctor finds the program: the server was started before the install. Run `stop`, start it
   again, give the user the new owner link, and run `share` again.
-- `share failed`: try once more. If it fails again, say that this network may block the tunnel, and stop.
+- `share failed`: try once more. If it fails again, stop and say what may be behind it: the network may block the
+  tunnel or, with `--allow`, the program may not know the flag, above all when the doctor said `version unknown`.
+  Updating the program settles the second. Do not fall back to the plain link without asking.
 
 ## Where this stops
 

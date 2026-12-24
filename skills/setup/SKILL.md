@@ -20,7 +20,7 @@ Check quietly, then show the user one short table: what Plumb uses, whether it i
 
 | What | How to check | What it is for | Without it |
 | --- | --- | --- | --- |
-| Node 20 or newer | `node --version` | the contrast, screenshot and token tools, and in Claude Code the two hooks | contrast and screenshots by other means; in Claude Code, no design reminder at session start and no colour notes |
+| Node 20 or newer | `node --version` | the preview (watching a design live and commenting on it), the contrast, screenshot and token tools, and in Claude Code the two hooks | contrast and screenshots by other means; in Claude Code, no design reminder at session start and no colour notes |
 | Chrome, Edge or Chromium | the doctor script below | Plumb looking at its own designs | Plumb asks the user to be its eyes |
 | A browser tool in the session | your tool list (a browser extension or built-in browser, Playwright) | checking hover, focus and other states | still images only |
 | A documentation or search tool | your tool list (a documentation lookup such as Context7, web search, a fetch tool) | checking that a recommended library or browser feature is current | suggestions from memory, marked as possibly dated |

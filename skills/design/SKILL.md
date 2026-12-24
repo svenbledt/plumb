@@ -1,6 +1,6 @@
 ---
 name: design
-description: Use when the user asks to design, redesign or restyle an interface (a page, screen, site, app, dashboard or component), or says a UI looks generic, off or machine-made. Use before writing UI code whenever the look has not been decided yet.
+description: Use when the user asks to design, redesign or restyle an interface (a page, screen, site, app, dashboard or component), or says a UI looks generic, off or machine-made. Use when someone has commented on or left feedback on a design. Use before writing UI code whenever the look has not been decided yet.
 ---
 
 # Designing an interface
@@ -36,6 +36,8 @@ existing components, the framework in use. Never ask what the project already an
   "less sloppy", "it looks machine-made"): this is a rework. Read `rework.md` and follow it in place of step 3, and
   ask in step 2 only what the request and the project leave unknown about who uses the screen and for what. It
   starts by asking what the user wants to keep, and what they keep is not up for redesign.
+- The user came because someone commented on a design: read `preview.md`, then go to step 6 and start with the
+  comments.
 - Nothing yet: the look is fully open. What the project is built with is open only when there is no project yet;
   an existing stack stays as it is.
 
@@ -195,10 +197,11 @@ kind: find which parts nobody chose, using `unchosen.md`, and rebuild those from
 
 When the user says they are happy, the work is done. Close it in one message, without opening anything new:
 
+- Read the comments once more first, so that none is dropped unread. Take a new one to the user before you close.
 - Write `DESIGN.md` at the project root, in the format in `design-file.md`, so the next session keeps what was
   decided. If a `DESIGN.md` already exists, update it and keep what is still true; never overwrite one this skill
   did not write without asking. Say in a line that you wrote it.
-- Stop the preview, or leave it running while the design is shared, as `preview.md` says.
+- Stop the preview as `preview.md` says; when the design is shared, that is the user's choice.
 - Mention in one line that you can build the design in the project whenever they want. Do not ask it as a question
   that needs an answer and do not start. If they take it up, now or later, read `implementing.md` and follow it.
 
