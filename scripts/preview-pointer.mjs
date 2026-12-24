@@ -19,6 +19,9 @@ function designScript() {
   const HOST_STYLE =
     "all: initial !important; position: fixed !important; inset: 0 !important; display: block !important; " +
     "z-index: 2147483647 !important; pointer-events: none !important";
+  // The host's own backdrop is out of reach of its style attribute, but not of the design's ::backdrop rules. Between
+  // two !important rules the one inside the shadow root wins.
+  const BACKDROP_RULE = ":host::backdrop { display: none !important }";
   const MARK_STYLE =
     `position: absolute; top: 0; left: 0; box-sizing: border-box; min-width: ${MARK}px; height: ${MARK}px; padding: 0 5px; ` +
     "border: 2px solid #ffffff; border-radius: 12px 12px 12px 0; background: #1d1d1d; color: #ffffff; " +
@@ -27,7 +30,8 @@ function designScript() {
     "position: absolute; top: 0; left: 0; display: none; box-sizing: border-box; border: 2px solid #1d1d1d; " +
     "box-shadow: 0 0 0 2px #ffffff, inset 0 0 0 2px #ffffff";
   const SHIELD_STYLE = "position: absolute; inset: 0; pointer-events: auto; cursor: crosshair";
-  const POINTER_EVENTS = ["pointermove", "pointerdown", "mousedown", "pointerup", "mouseup", "click"];
+  const POINTER_EVENTS =
+    ["pointermove", "pointerdown", "mousedown", "gotpointercapture", "pointerup", "mouseup", "lostpointercapture", "click"];
   const POINTABLE = "img, svg, video, canvas, input, select, textarea, button, iframe";
 
   let host = null;
@@ -47,6 +51,10 @@ function designScript() {
       host.setAttribute("popover", "manual");
       host.style.cssText = HOST_STYLE;
       root = host.attachShadow({ mode: "closed" });
+      // Not a style element, which the design's own policy could forbid.
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(BACKDROP_RULE);
+      root.adoptedStyleSheets = [sheet];
       // A design can show, hide and add things by itself at any time, and says so to nobody.
       setInterval(refresh, PLACE_MS);
     }
@@ -183,19 +191,35 @@ function designScript() {
     event.stopImmediatePropagation();
   }
 
-  // Taken before the design sees it, so no link is followed and no button pressed by pointing at it.
+  // The browser closes open popovers when a press and its release are both outside them, or both in the same one, and
+  // no event can stop that. So the release is sent to the other side of that line from where the press was.
+  function keepPopoversOpen(event) {
+    // A manual popover, the host among them, is neither closed this way nor counted as inside.
+    const closes = (element) => element?.popover !== "manual" && element?.matches?.(":popover-open");
+    const open = [...document.querySelectorAll(":popover-open")].find(closes);
+    if (!open) return;
+    const inOne = event.composedPath().some((element) => closes(element) || closes(element.popoverTargetElement));
+    (inOne ? document.documentElement : open).setPointerCapture(event.pointerId);
+  }
+
+  // Taken before the design sees it, so no link is followed and no button pressed by pointing at it. The place is the
+  // one pressed, since the click may come after the design has changed; a click without a press has only itself.
   function onPointer(event) {
     event.preventDefault();
     event.stopImmediatePropagation();
     if (event.type === "pointermove") aim(under(event));
-    if (event.type === "click") finish(pinAt(under(event), event.clientX, event.clientY));
+    if (event.type === "pointerdown") {
+      pointing.pressed = pinAt(under(event), event.clientX, event.clientY);
+      keepPopoversOpen(event);
+    }
+    if (event.type === "click") finish(pointing.pressed ?? pinAt(under(event), event.clientX, event.clientY));
   }
 
   function startPointing() {
     if (pointing) return;
     // The sheet gives the crosshair and keeps hover effects away. Beside a modal dialog it is inert and gets nothing,
     // so the pointer is listened for on the window.
-    pointing = { shield: draw(SHIELD_STYLE), outline: draw(OUTLINE_STYLE), target: null };
+    pointing = { shield: draw(SHIELD_STYLE), outline: draw(OUTLINE_STYLE), target: null, pressed: null };
     for (const type of POINTER_EVENTS) window.addEventListener(type, onPointer, true);
     window.addEventListener("keydown", onKey, true);
     refresh();

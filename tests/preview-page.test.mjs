@@ -150,7 +150,11 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
   let page;
 
   const design = (html, name = "landing") => writeFileSync(join(project, "design", `${name}.html`), `<!doctype html><body>${html}</body>`);
-  const show = async () => (page = await browser.open(preview.ownerUrl));
+  async function show(hash = "") {
+    // Until the server has noticed the test's own files; the page would otherwise load the design a second time.
+    await sleep(500);
+    page = await browser.open(preview.ownerUrl + hash);
+  }
   const press = (id) => page.run(`document.getElementById(${JSON.stringify(id)}).click()`);
   const fromDesign = (message) => page.inDesign(`parent.postMessage(${JSON.stringify({ plumb: message[0], ...message[1] })}, "*")`);
   // Long enough for a message to have been handled, for the checks that nothing happens.
@@ -251,7 +255,7 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
     design("<h1>About</h1>", "about");
     await comment({ text: "on landing" });
     await comment({ text: "on about", screen: "about" });
-    page = await browser.open(`${preview.ownerUrl}#screen=landing`);
+    await show("#screen=landing");
     const words = "document.getElementById('open').textContent";
     await page.until(`${words}.includes("on landing")`);
     await page.run(`(() => {
@@ -272,9 +276,6 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
 
   test("a design that leaves by itself is put back once, then the page stops and says so", async () => {
     design("<h1>Bread</h1><script>setTimeout(() => (location.href = 'https://plumb.invalid/'), 50)</script>");
-    // The write is a new version, and each version may be put back once.
-    while (preview.revision === 1) await sleep(50);
-    await sleep(500);
     await show();
     await page.run("(() => { window.loads = 0; document.getElementById('design').addEventListener('load', () => (loads += 1)); })()");
     await page.until("!document.getElementById('left').hidden");
@@ -330,6 +331,94 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
     await page.until("document.querySelector('#open .mark') !== null");
     const { comments } = await (await fetch(`${preview.ownerUrl}api/state?screen=landing`)).json();
     assert.equal(comments[0].pin.selector, "#buy");
+  });
+
+  // Where something in the design is, in the page's own coordinates.
+  async function placeOf(selector) {
+    const at = "(({ x, y, width, height }) => [x, y, width, height])";
+    const [left, top] = await page.run(`${at}(document.getElementById("design").getBoundingClientRect())`);
+    const [x, y, width, height] = await page.inDesign(`${at}(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`);
+    return { x: left + x, y: top + y, width, height };
+  }
+  async function startPointing() {
+    // Added after the script's own listener, so it runs once that one is done.
+    await page.inDesign("window.pointing = false; addEventListener('message', ({ data }) => (window.pointing = data.on === true || pointing))");
+    await press("point");
+    await page.untilInDesign("pointing");
+  }
+  async function pointAt(selector) {
+    const { x, y, width, height } = await placeOf(selector);
+    await startPointing();
+    await page.click(x + width / 2, y + height / 2);
+    await page.until("!document.getElementById('place').hidden");
+  }
+  async function pinSent() {
+    await page.run("(() => { document.getElementById('name').value = 'Ana'; document.getElementById('text').value = 'Bigger'; document.getElementById('composer').requestSubmit(); })()");
+    await page.until("document.querySelector('#open .mark') !== null");
+    return (await (await fetch(`${preview.ownerUrl}api/state?screen=landing`)).json()).comments[0].pin.selector;
+  }
+
+  const MENU = `<style>#menu, #more { inset: auto; margin: 0; left: 20px; width: 200px; height: 80px } #menu { top: 20px } #more { top: 200px }</style>
+    <div id="toast" popover="manual" style="inset: auto; top: 0; right: 0; margin: 0">Saved</div>
+    <h1 id="under">A heading that lies beneath the menu</h1><p id="beside" style="margin: 300px 0 0 300px">Beside</p>
+    <div id="menu" popover><button id="inside">Inside</button><div id="more" popover>More</div></div>`;
+  const OPEN = "[...document.querySelectorAll('#menu, #more')].filter((one) => one.matches(':popover-open')).map((one) => one.id).join()";
+
+  for (const [target, words] of [["#inside", "a part of an open popover"], ["#beside", "a part beside open popovers"]]) {
+    test(`${words} can be pointed at, and they stay open`, async () => {
+      design(`${MENU}<script>toast.showPopover(); menu.showPopover(); more.showPopover()</script>`);
+      await show();
+      await page.untilInDesign(`${OPEN} === "menu,more"`);
+      await settle();
+      await pointAt(target);
+      assert.equal(await page.inDesign(OPEN), "menu,more");
+      assert.equal(await pinSent(), target);
+    });
+  }
+
+  test("the part pressed is the one pinned, even when it is gone before the release", async () => {
+    design('<h1>Bread</h1><p id="gone">Gone in a moment</p><p>Below</p>');
+    await show();
+    await page.untilInDesign("document.getElementById('gone') !== null");
+    const { x, y, height } = await placeOf("#gone");
+    await startPointing();
+    await page.mouse("mouseMoved", x + 5, y + height / 2);
+    await page.mouse("mousePressed", x + 5, y + height / 2);
+    await page.inDesign("gone.style.display = 'none'");
+    await page.mouse("mouseReleased", x + 5, y + height / 2);
+    await page.until("!document.getElementById('place').hidden");
+    assert.equal(await pinSent(), "#gone");
+  });
+
+  test("popovers inside a modal dialog stay open too", async () => {
+    design(`<dialog style="width: 600px; height: 500px">${MENU}</dialog><script>document.querySelector("dialog").showModal(); toast.showPopover(); menu.showPopover(); more.showPopover()</script>`);
+    await show();
+    await page.untilInDesign(`${OPEN} === "menu,more"`);
+    await settle();
+    for (const target of ["#inside", "#beside"]) {
+      await pointAt(target);
+      assert.equal(await page.inDesign(OPEN), "menu,more", target);
+      await press("unpoint");
+    }
+  });
+
+  test("the layer the marks are drawn on paints nothing over the design, whatever its styles say", async () => {
+    design(`<style>
+        @keyframes shade { from, to { background: rgba(0, 0, 0, 0.6) } }
+        ::backdrop, *::backdrop { display: block !important; background: rgba(0, 0, 0, 0.6) !important; animation: shade 1s infinite !important }
+        dialog { width: 300px; height: 200px; background: #ffffff }
+      </style><h1>Bread</h1><dialog>Two loaves</dialog><script>document.querySelector("dialog").showModal()</script>`);
+    await show();
+    await page.untilInDesign("document.querySelector('dialog').open");
+    await settle();
+    const { x, y } = await placeOf("dialog");
+    const look = async () => [await page.picture(x + 150, y + 100, 40, 40), await page.picture(x + 150, y - 60, 40, 40)];
+    const before = await look();
+    await press("point");
+    await page.untilInDesign("document.querySelector('plumb-marks')?.matches(':popover-open')");
+    await settle();
+    assert.equal(await page.inDesign("getComputedStyle(document.querySelector('plumb-marks'), '::backdrop').display"), "none");
+    assert.ok((await look()).every((picture, index) => picture === before[index]), "in the dialog and beside it, the same pixels");
   });
 
   test("the dark page does not turn the design dark", async () => {

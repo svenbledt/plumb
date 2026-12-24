@@ -60,6 +60,8 @@ export async function startBrowser(path) {
     await call("Runtime.enable");
     await call("Page.enable");
     await call("Emulation.setFocusEmulationEnabled", { enabled: true });
+    // Tabs of one headless browser are not all the same size by themselves.
+    await call("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await call("Page.navigate", { url });
 
     async function run(expression, contextId) {
@@ -82,12 +84,12 @@ export async function startBrowser(path) {
       throw new Error(`never came true: ${expression} (last: ${last})`);
     }
 
+    const mouse = (type, x, y) => call("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 });
     async function click(x, y) {
-      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
-        await call("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 });
-      }
+      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await mouse(type, x, y);
     }
-    return { run, inDesign, until, untilInDesign: (expression) => until(expression, inDesign), click, close: () => send("Target.closeTarget", { targetId }) };
+    const picture = async (x, y, width, height) => (await call("Page.captureScreenshot", { clip: { x, y, width, height, scale: 1 } })).data;
+    return { run, picture, inDesign, until, untilInDesign: (expression) => until(expression, inDesign), mouse, click, close: () => send("Target.closeTarget", { targetId }) };
   }
 
   async function close() {
