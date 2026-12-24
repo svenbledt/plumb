@@ -6,7 +6,7 @@ import { copyFileSync, createReadStream, mkdirSync, readdirSync, realpathSync, r
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { pipeline, Readable } from "node:stream";
+import { finished, pipeline, Readable } from "node:stream";
 
 import { FRAME_CSP, framePage, injectPointer } from "./preview-page.mjs";
 import { addComment, addReply, ensurePlumbDir, loadScreen, removeComment, screenName, setResolved, StoreError } from "./preview-store.mjs";
@@ -14,6 +14,8 @@ import { createShare, startTunnel, TunnelError } from "./preview-tunnel.mjs";
 
 const HOST = "127.0.0.1";
 const BODY_LIMIT = 16 * 1024;
+// How long a sender that was refused may go on sending before the connection is closed on it.
+const LINGER_MS = 2000;
 // A page is held in memory while it is sent, since a script is added to it; other files are streamed.
 const PAGE_LIMIT = 5 * 1024 * 1024;
 const CONNECTIONS = 128;
@@ -180,6 +182,20 @@ function parseBody(raw) {
   }
   if (body === null || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "invalid");
   return body;
+}
+
+// Closing while bytes are unread resets the connection, which can lose the answer. So the answer goes out whole, and
+// the connection closes once the rest has been read and dropped, or after a short wait.
+function answerEarly(req, res, status, headers, body = "") {
+  res.writeHead(status, { ...headers, "Content-Length": Buffer.byteLength(body), Connection: "close" });
+  res.flushHeaders();
+  res.write(body);
+  const timer = setTimeout(() => res.end(), LINGER_MS);
+  finished(req, () => {
+    clearTimeout(timer);
+    res.end();
+  });
+  req.resume();
 }
 
 // Watches a folder and calls back once a burst of changes is over. Returns null where it cannot be watched.
@@ -408,7 +424,9 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
       if (body instanceof Readable) body.destroy();
       return;
     }
-    res.writeHead(status, { ...COMMON_HEADERS, ...headers });
+    const sent = { ...COMMON_HEADERS, ...headers };
+    if (!req.complete && !(body instanceof Readable)) return void answerEarly(req, res, status, sent, body);
+    res.writeHead(status, sent);
     // Closes the file when the client leaves, and drops the client when the file cannot be read to its end.
     if (body instanceof Readable) pipeline(body, res, () => {});
     else res.end(body);

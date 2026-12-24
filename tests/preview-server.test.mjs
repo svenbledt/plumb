@@ -496,6 +496,25 @@ test("a body that is not JSON is 400, not application/json is 415, over 16 KB is
   assert.equal((await state(o, "?screen=landing")).comments.length, 1);
 });
 
+test("a sender still sending when it is refused always reads the answer", async () => {
+  const body = "x".repeat(1024 * 1024);
+  for (const [type, status] of [[JSON_TYPE, 413], ["text/plain", 415]]) {
+    for (let n = 0; n < 30; n += 1) assert.equal((await send("POST", `${o}/api/comments`, { body, type })).status, status);
+  }
+});
+
+test("a refused sender that never finishes gets the answer and is then cut off", { timeout: 10_000 }, async () => {
+  const socket = connect(preview.port, "127.0.0.1");
+  socket.on("error", () => {});
+  let answer = "";
+  socket.setEncoding("latin1").on("data", (chunk) => (answer += chunk));
+  const closed = once(socket, "close");
+  socket.write(`POST ${o}/api/comments HTTP/1.1\r\nHost: 127.0.0.1:${preview.port}\r\nContent-Type: ${JSON_TYPE}\r\nContent-Length: 1000000\r\n\r\n`);
+  socket.write("x".repeat(20_000));
+  await closed;
+  assert.match(answer, /^HTTP\/1\.1 413 [\s\S]*\r\nConnection: close\r\n[\s\S]*\{"error":"too-large"\}$/);
+});
+
 test("a sender that hangs up halfway through a body stores nothing and leaves the server running", async () => {
   // A whole comment, but fewer bytes than announced: taking the hang-up for the end would store it.
   const body = JSON.stringify(comment());
