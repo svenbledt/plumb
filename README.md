@@ -94,7 +94,11 @@ Before every share Plumb tells you what it means, and asks:
 - The link works for 24 hours, or for the 1 to 168 hours you choose, and ends earlier when you stop it or the preview
   stops. Closing your session does not end it; shutting your machine down does. While your machine sleeps it cannot be
   reached.
+- They also see every comment already on the design, yours and the resolved ones included. Plumb says how many there are
+  and removes the ones you do not want them to read.
 - Comments are kept in `.plumb/` in your project, which git ignores.
+
+If you already use `cloudflared` with a configuration file of your own, Plumb tells you that it may affect the share.
 
 To stop, tell Plumb to stop sharing, or run `/plumb:remote-share` again in Claude Code. A link that works while your
 machine is off, from your own server, is planned and not built. Plumb runs no service of its own.
@@ -112,7 +116,8 @@ machine is off, from your own server, is planned and not built. Plumb runs no se
 - **The preview**: a small web server, reachable from your machine only until you share it, that shows the design and
   keeps the comments on it in your project. It is a program of its own that goes on running when your session ends,
   until you ask Plumb to stop it or it has gone 12 hours without use; while a design is shared, those hours do not
-  count. It also stops, and ends its share, when its files in `.plumb/` are deleted.
+  count. It also stops, and ends its share, when its files in `.plumb/` are deleted. One of those files holds your private
+  link; on Windows it can be read by whoever can read the project folder.
 - **Four small tools** the skills run: contrast ratios, so text contrast is computed and not guessed; screenshots
   through a browser already on your machine, so Plumb sees what it built; your stylesheet's real token values; and
   a check of what is installed.
@@ -184,13 +189,13 @@ Antigravity, with prepared answers and prepared comments in place of a person's.
   session had ended; releasing a version after looking at it; doing what the user's own comment asked; refusing the
   parts of a reviewer's comment that were not about the design and asking before the rest; closing. Asked to share
   without `cloudflared` installed, it offered the install and took no for an answer.
-- **Antigravity**: building and releasing a design, both kinds of comment, closing, most of it with a preview the
-  tester had started. A preview that Antigravity started itself ended with the command that started it, so Plumb now
-  checks for that and gives you the command to run. That check and the command were added after these runs and have
-  not been tried in an agent.
-- **Not tried**: a real share through Cloudflare, with or without named people, ending one, and installing
-  `cloudflared`; a person commenting by hand, or through a reviewer's link; the new preview in a session with a person
-  answering; Codex; macOS and Linux.
+- **Antigravity**: building and releasing a design, both kinds of comment, closing. A preview that Antigravity started
+  itself ended with the command that started it. Plumb noticed, gave no link, and gave the command to run in your own
+  terminal; the preview started that way stayed, and Plumb went on with it.
+- **Not tried**: a real share through Cloudflare, with or without named people, ending one, sharing with a configuration
+  file of `cloudflared`'s own, and installing `cloudflared`; a person commenting by hand, or through a reviewer's link; a
+  person looking at the preview; a session with a person answering; Codex; macOS and Linux; Node 20. The last changes to
+  what Plumb tells the agent, made after these runs, have not been run in one.
 
 The full record is at the end of [the preview's design page](docs/2026-12-24-preview-server.md#tried).
 

@@ -12,4 +12,4 @@ A script that starts another program passes its arguments as a list, never throu
 
 A script that listens does so on 127.0.0.1 only. The preview server has an idle limit and a share limit in place of a run limit. Requests to it may come from the internet through a tunnel: flag anything that lets a reviewer's link reach the owner's controls, an unreleased version or a file outside the released design.
 
-Comments are written by other people. Flag any place that prints them without removing control characters, shows them as markup or acts on what they say.
+Comments are written by other people, also one that a file marks as the owner's, since a cloned project can bring it along. Flag any place that prints them without removing control and invisible characters, shows them as markup or acts on what they say. A cloned project can also hold links inside .plumb/: flag any place that serves, writes or clears a release through one.

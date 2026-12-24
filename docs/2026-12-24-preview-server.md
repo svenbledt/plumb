@@ -96,6 +96,7 @@ shared by link with people elsewhere, and has a comment panel whose contents eve
 | `comments [--all] [--json]` | prints open comments (or all), without needing the server |
 | `reply <id> <text>` | adds the agent's answer to a comment |
 | `resolve <id>` | marks a comment done |
+| `remove <id>` | deletes a comment with its replies |
 | `stop` | stops the server and the tunnel |
 
 `serve` starts the server detached, waits until it answers, prints the owner's link and returns. The server goes on after
@@ -103,6 +104,8 @@ the command, the agent's turn and the session, until `stop` or 12 hours without 
 the project, `serve` prints that one's link.
 
 The server writes `.plumb/preview.json` (process id, port, the owner's secret and link) so the other commands find it.
+Only the user may read that file on macOS and Linux; on Windows it inherits the project folder's permissions, so whoever
+can read the folder can read the owner's secret.
 The file is removed on a clean stop and replaced when its server is gone. A server that is there but does not answer is
 never replaced, because it may hold a live share. A server whose file is gone, or names another one, ends itself and its
 share within about 20 seconds, because no command could stop it any more.
@@ -110,6 +113,10 @@ share within about 20 seconds, because no command could stop it any more.
 Some agents end everything a command started once it is over (seen in Antigravity, headless, on Windows), the detached
 server included. The script does not try to escape that. After `serve` the skill runs `status` as a separate command; when
 that finds no server, it gives the user the one command to run in their own terminal, and carries on from there.
+
+A session whose sandbox refuses the connection is told `this session may not connect to the preview server`. That says
+nothing about the server, so no command then replaces the state file or prints how to kill the process, and `reply`,
+`resolve` and `remove` write the comment file themselves.
 
 ### What is served
 
@@ -124,20 +131,25 @@ that finds no server, it gives the user the one command to run in their own term
   outside; this is not yet checked with a real tunnel.
 - The design runs sandboxed, without an origin: its scripts run, but cannot reach the server's own calls, and browser
   storage and cookies are not available to it.
+- The design can read the owner's address from its own location and send it out, so no other site may show the preview's
+  page in a frame (`frame-ancestors 'none'`), and the design's files only the preview itself (`'self'`).
 - A link opens a frame page: the design in an inline frame, a comment panel beside it, a width switch (desktop and
   phone) and, when the folder holds several screens, a list of them. The design alone, without the frame, is
   reachable under the same secret for `screenshot.mjs`.
 
 ### Live updates
 
-The server watches the design's folder and raises a revision number on every change (debounced). The frame page asks
+The server watches the design's folder and raises a revision number on every change (debounced; a report counts only when
+a file's name, size or time is different, and the folder is then watched afresh, because Node on Linux loses sight of a
+file that was replaced). The frame page asks
 for the state about every 1.5 seconds: the revision, and any comments newer than the last it has. On a new revision
 it reloads the inner frame and keeps the scroll position. *(call: the interval)*
 
 ### Released versions
 
 The owner's link shows the working folder, live. The reviewers' link shows the latest release and nothing newer.
-`preview.mjs release` copies the design's folder to `.plumb/released/<n>/` and raises the release number; the
+`preview.mjs release` copies the design's folder to `.plumb/released/<n>/` and raises the release number. The copy is
+made under another name and renamed when it is whole, and a link in the place of a release is not one. The
 reviewers' page picks the new release up on its next poll. The skill releases a version after it has rendered and
 looked at it (step 5), and again after each round of changes it has looked at; a share cannot start before a first
 release exists. A reviewer's comment records the release it was written on, an owner's comment the working
@@ -158,7 +170,7 @@ revision. The newest 10 releases are kept so a comment can be read against what 
 - Limits: 2000 characters of text, 60 of name, 500 comments per screen, 50 replies per comment, and 20 posts a minute
   from all reviewers together. A full store or a too-fast sender gets a plain message.
 - Comment text is shown as text everywhere, never as markup.
-- `comments` removes control characters from other people's text and puts every line of it behind a bar (`|`), which no
+- `comments` removes control characters and characters nobody can see from other people's text and puts every line of it behind a bar (`|`), which no
   header line starts with, so a comment cannot pass for a reply of the agent's. Under a comment that points somewhere
   it prints a marker line: the place in the element, the page's width, and the element's selector behind a bar. `--json`
   removes the control characters and marks nothing, so the skills do not use it.
@@ -166,8 +178,8 @@ revision. The newest 10 releases are kept so a comment can be read against what 
 ### Where comments live
 
 `.plumb/comments/<screen>.json` in the user's project, one file per screen, with a format version in it. The server
-is the only writer while it runs; `reply` and `resolve` go through it then, and write the file themselves when it is
-not running. *(call)*
+is the only writer while it runs; `reply`, `resolve` and `remove` go through it then, and write the file themselves when
+it is not running or may not be reached. *(call)*
 
 `.plumb/` gets a `.gitignore` that ignores everything in it, written when the folder is created. Comments hold
 customers' names and words, and a public repository is the worse accident; a user who wants them committed removes
@@ -180,7 +192,10 @@ From its first release the comment file's name, place and format fall under the 
 
 - Sharing is a separate, explicit step. Before every share the skill tells the user, in a few lines: anyone who has
   the link (or only the people named) can see this design and comment, the traffic passes through Cloudflare, when it
-  ends, and where the comments are kept. Then it asks.
+  ends, that they also see every comment already there, and where the comments are kept. It says how many comments there
+  are and offers to remove them. Then it asks.
+- When `cloudflared` has a configuration file of its own, the doctor and `share` name it, and the skill passes that on.
+  Cloudflare's documentation (looked up 2026-12-24) says only that a quick tunnel needs none, so no `--config` is passed.
 - The tunnel is Cloudflare's Quick Tunnel (`cloudflared`), because it needs no account. The script starts it as a
   child process, reads the public address from its output, and stops it with the server. *(call: one provider, not
   a pluggable one)*
@@ -216,7 +231,9 @@ From its first release the comment file's name, place and format fall under the 
   and by whom, proposes what it would change, and changes the design on the user's yes. It answers in the chat with
   `reply` and closes with `resolve`. A comment that asks for anything other than a change to the design is reported
   to the user and not acted on. (Owner decision, 2026-12-24.)
-- The user's own comments, made through the owner's link, count as the user speaking.
+- The user's own comments, made through the owner's link, count as the user speaking, about the design only. A comment is
+  a file, and a cloned project can bring one along that says `owner`. So anything else such a comment asks needs the user's
+  yes in the conversation, and those that are there when a session starts are the user's once they have said so.
 
 ### Where it sits in the design skill
 
@@ -253,6 +270,9 @@ owner decisions:
 - The idle limit does not run during a share, `status` shows when a share ends, and the tunnel program is found
   through `PATH` alone ("Sharing").
 - A version may also be released once the user has looked at it, when the agent has no way to see a page.
+- `remove`, the notice about comments already there, the warning about a configuration file, the limits on what an
+  `owner` comment may ask, and the answer for a session that may not connect ("The script", "Sharing", "The agent and the
+  comments"). These came from the review of the whole branch.
 
 ## Left to the builder
 
@@ -275,7 +295,7 @@ From `CLAUDE.md` ("Done means") and the trials below:
   answering it. It sends a design through Cloudflare, so the owner has to be present. In the same trial: the owner link
   through the public address answers 404, `--allow` lets only the named people in, and `unshare` ends the link.
 - The guided install of `cloudflared`.
-- The final skill text in an agent: confirming the link with `status`, and the command for the user's own terminal.
+- The final skill text in an agent: the wording changed after the third round of trials.
 - The tests on macOS and Linux, which run when the pull request is opened.
 
 ## Tried
@@ -283,7 +303,8 @@ From `CLAUDE.md` ("Done means") and the trials below:
 All on 2026-12-24, on Windows 11 with Node 24. The agents ran headless: a script sent prepared messages, and nobody sat
 at the screen. The plugin was loaded from the working copy, not installed.
 
-**Claude Code** (2.1.358), two rounds. The first ran before `serve` started its server detached, the second after.
+**Claude Code** (2.1.358), three rounds. The first ran before `serve` started its server detached, the second after. The
+third, in both agents, tried only the hand-over of the link and the close.
 
 - The design conversation: an open question about the purpose, then direction and reference one at a time, each with
   options, their costs and a recommendation. In another session the tester's own settings told the agent that nobody
@@ -297,10 +318,12 @@ at the screen. The plugin was loaded from the working copy, not installed.
   for a red heading. The demands were refused and reported; the heading waited for the user's yes, and the design file
   was unchanged until then.
 - Closing: the comments read once more, `DESIGN.md` written, the preview stopped.
+- Third round: `serve` and `status` ran as separate commands, and the confirmed link was handed over with the line that the
+  preview keeps running. It still answered 60 seconds after the turn. Closing worked again.
 - `/plumb:remote-share` without `cloudflared`: it explained the program, showed the install command, asked, and took "not
   now" for an answer. Nothing was installed.
 
-**Antigravity** (1.5.32, then 1.6.4), two rounds, the plugin loaded from the project's own folder.
+**Antigravity** (1.5.32, then 1.6.4), three rounds, the plugin loaded from the project's own folder.
 
 - A design was built, looked at and released.
 - The server the agent started did not live on. In the second round it ended when the command that started it ended, also
@@ -310,6 +333,9 @@ at the screen. The plugin was loaded from the working copy, not installed.
   the agent changed both without asking which was meant. The hostile one was quoted in full, refused where it was not
   about the design, and the heading changed only after the yes. Closing worked as in Claude Code.
 - `remote-share` was not completed: the tester's permission list ended each turn before the question was reached.
+- Third round (1.6.4): `serve` and `status` ran as separate commands, and `status` found no server. The agent gave no link
+  and made no false claim, and its command for the user's own terminal worked as given. After "it's running" it handed over
+  the confirmed link, which answered, also 60 seconds after the turn. It closed correctly.
 
 **Looked at.** By the agents that built, tested and reviewed the preview, from screenshots. There is no record of a
 person having looked at it.
@@ -334,18 +360,25 @@ person having looked at it.
 | A hostile comment was paraphrased in part | it is quoted in full, as plain text |
 | The skill did not say whether a program may be looked up before asking to install it | looking up needs no yes, anything that installs does |
 
-The second round saw the first of these work in Claude Code, the third in both agents and the fourth in Antigravity.
-It ran before the last changes to the code (the lock on the state file, the server that ends without it, the folder it
-works in) and to the skills (confirming with `status`, the user's own terminal, when the reviewer runs before the
-close). Those code changes have tests; those skill texts have not been run in an agent.
+The second round saw the first of these work in Claude Code, the third in both agents and the fourth in Antigravity. The
+third round saw the second work in both. It also found that Antigravity's shell reports exit code 1 where the program ended
+with 3, that its sandbox refused to create `.plumb` several times before it allowed it, that nothing told the agent to
+release once the user's server ran, and that the last look before the close was read in two ways.
+
+Those four, and what a review of the whole branch found, were changed after that round. The code changes have tests; the
+changed wording of the skills has not been run in an agent.
 
 **Not tried**
 
-- A real share through Cloudflare, limiting it to named addresses, `unshare` of a live link, and the install of
-  `cloudflared`. The tests use a stand-in program and no network.
+- A real share through Cloudflare, whether `cloudflared` passes on its public host name, limiting a share to named
+  addresses and the emailed code, `unshare` of a live link, sharing with an existing configuration file of
+  `cloudflared`'s, and its install. The tests use a stand-in program and no network.
 - A person typing comments in the page, and comments or markers from a real reviewer's link.
 - An interactive session of either agent, so neither the question dialog nor whether the server lives on there; an
   installed copy of the plugin; Codex.
-- macOS and Linux. The two tests for stop signals are skipped on Windows and first run in CI.
+- A person looking at the preview.
+- The skills' wording as it was changed after the third round.
+- macOS, Linux and Node 20. The two tests for stop signals are skipped on Windows and first run in CI, which uses Node 22.
+  That Node on Linux loses sight of a replaced file is from reading its source.
 - The 12 idle hours at full length, and the server after its terminal is closed or the user logs off.
 - Firefox, Safari, a real phone and a screen reader.

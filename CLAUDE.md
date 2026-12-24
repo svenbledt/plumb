@@ -35,7 +35,8 @@ Owner decisions (2026-12-24):
 - Plumb's own preview replaces the Claude Design artifact as the way a design is shown, in every agent, Claude
   included. This reverses the first decision of 2026-12-08 above, which is kept as history.
 - A reviewer's comment changes the design only after the user's yes. The user's own comments count as the user
-  speaking.
+  speaking. (Since the review of 2026-12-24 the skill takes that for changes to the design only: comments are files, and a
+  cloned project can bring some along that are marked as the user's.)
 - People a design is shared with see released versions only; the user sees it live.
 - The preview's own frame is always dark. The design inside it is shown as designed.
 - Sharing goes through a tunnel from the user's machine (`cloudflared`, which the user installs). Hosting a design on
@@ -71,13 +72,14 @@ scripts/contrast.mjs              a contrast ratio tool the skill runs
 scripts/screenshot.mjs            screenshots of a design, so the skill can look at what it built
 scripts/doctor.mjs                reports which programs Plumb uses are present
 scripts/tokens.mjs                prints a stylesheet's custom properties, to build a design from real values
-scripts/preview.mjs               the preview's command line: serve, release, share, comments and the rest
+scripts/preview.mjs               the preview's command line: serve, release, share, comments, reply, resolve, remove, stop
 scripts/preview-server.mjs        its web server: the owner's live link and the reviewers' released one
 scripts/preview-page.mjs          the page around the design, with the comment panel
 scripts/preview-pointer.mjs       the script put into a shown design, to point at a place in it
 scripts/preview-store.mjs         the comment files in the user's project
 scripts/preview-tunnel.mjs        finds and runs the tunnel program, and ends a share on time
 scripts/on-path.mjs               finds a program through PATH alone, never in the working folder
+scripts/is-main.mjs               tells a started script or hook from an imported one, also through a linked folder
 tests/*.test.mjs                  tests for the hooks, scripts and manifests
 tests/browser.mjs                 a headless browser the page tests drive
 tests/fixtures/                   helpers for the tests (a stand-in tunnel program that uses no network, and a preload
@@ -106,7 +108,8 @@ examples/                         pages built with and without the plugin, for t
 ```
 claude plugin validate .            check the Claude manifests and the plugin's files
 agy plugin validate .               check the Antigravity manifest, agent and rule
-node --test "tests/*.test.mjs"      the hook and script tests
+node --test "tests/*.test.mjs"      the hook and script tests (Node 21 or newer reads the pattern; on Node 20 leave the
+                                    quotes out, in a shell that expands it)
 claude --plugin-dir .               start a session with the working copy loaded, no install
 /reload-plugins                     in that session, pick up edits
 ```

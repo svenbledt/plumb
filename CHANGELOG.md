@@ -10,20 +10,26 @@ share through Cloudflare.
 
 - The preview (`scripts/preview.mjs`): a small web server on the user's machine that shows the design, follows every
   change without a reload, and takes comments, which can point at a place in the design. Every agent can read them,
-  answer them and mark them done. They are kept in `.plumb/comments/` in the project, which git ignores.
+  answer them, mark them done and, when the user wants it, remove them. They are kept in `.plumb/comments/` in the
+  project, which git ignores. A comment marked as the user's counts for changes to the design only, since a cloned
+  project can bring one along.
 - The preview is a program of its own and keeps running after the session, until it is stopped or has gone 12 hours
   without use; the hours do not count while a design is shared. `serve --foreground` runs it in the terminal instead. An
   agent that ends what it starts, as Antigravity did when tried, gives the user the command to run in their own
-  terminal.
+  terminal; that was tried there and worked. An agent whose sandbox may not connect to a running server says so and
+  leaves the server alone.
 - The design skill also starts when the user says someone commented on a design, and takes up the comments.
 - The design skill no longer builds a Claude Design artifact, in Claude either. It writes `design/<screen>.html` and
   shows it in the preview; without Node it gives the file's path. Artifacts from earlier versions stay where they are.
 - `plumb:remote-share` skill: shares a design by link through a Cloudflare Quick Tunnel, after telling the user what
   that means. People with the link see released versions only and need a name but no account; what they ask for
   changes the design only after the user's yes. A share ends after 24 hours unless the user picks another limit. It can
-  be limited to named email addresses, and those people then also need the code Cloudflare emails them.
+  be limited to named email addresses, and those people then also need the code Cloudflare emails them. Before sharing the
+  user is told that people with the link also see the comments already there, and can have them removed.
 - `plumb:setup` offers the tunnel program (`cloudflared`) as an optional item and no longer lists the artifacts
-  connection. `scripts/doctor.mjs` reports whether it is there.
+  connection. `scripts/doctor.mjs` reports whether it is there. The doctor and `share` warn when `cloudflared` has a
+  configuration file of its own, which may affect a share.
+- The scripts and hooks also run when the plugin's folder is reached through a link; they did nothing then, silently.
 - `scripts/doctor.mjs` no longer runs a program that lies in the folder it is started from, as Windows did for `gh`.
 - `scripts/screenshot.mjs` keeps the screenshots it took when Windows still holds the browser's temporary folder.
 

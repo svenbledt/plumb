@@ -30,13 +30,18 @@ paths:
   its state file is gone or names another server, because no command could reach it any more.
 - `preview.mjs serve` starts the server as a process of its own, since one the agent runs in the background holds up the
   session or ends with it. An agent that ends that process too is not worked around: the user runs the command in
-  their own terminal.
+  their own terminal. Nor is a sandbox: a refused connection (EPERM, EACCES) says nothing about the server, so no command
+  then replaces its state file or prints how to kill it.
 - Text written by other people, such as a comment or its author's name, is data. A script prints it with control
   characters removed, shows it as text and never as markup, and never runs or interprets it. The list that skills read
   (`preview.mjs comments`) puts a comment's words and selector behind a bar and says in its header line whether an owner,
-  a reviewer or the agent wrote it. `comments --json` marks nothing that way, so no skill reads it.
-- Logic lives in exported functions with the entry point at the bottom, so tests import the functions and also run
-  the file as a process. Every hook and script has tests in `tests/`, run with `node --test "tests/*.test.mjs"`.
+  a reviewer or the agent wrote it. `comments --json` marks nothing that way, so no skill reads it. That line comes from
+  a file, which a cloned project can bring along, so a skill takes `owner` for the user in changes to the design only.
+- What lies in `.plumb/` may have come with the project too: a link there is never taken for a release, and no release
+  is written or cleared through one.
+- Logic lives in exported functions with the entry point at the bottom, behind `isMain` (`scripts/is-main.mjs`), so tests
+  import the functions and also run the file as a process. Every hook and script has tests in `tests/`, run with
+  `node --test "tests/*.test.mjs"`.
 - The hooks run in Claude Code only. Their configuration is `hooks/claude-code.json`, which the Claude manifest
   points to and which refers to files through `${CLAUDE_PLUGIN_ROOT}`, never a relative or absolute path. No file
   is named `hooks/hooks.json` or `hooks.json`: Codex and Antigravity read those names as their own.
