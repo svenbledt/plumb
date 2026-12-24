@@ -352,7 +352,8 @@ const RUN = {
   async status(projectDir) {
     const state = await server(projectDir);
     const value = await expect(state, "state");
-    print(`owner: ${state.url}\nshare: ${value.share?.url ?? "none"}\nrelease: ${value.release}`);
+    const share = value.share ? `${value.share.url}\nends: ${value.share.endsAt}` : "none";
+    print(`owner: ${state.url}\nshare: ${share}\nrelease: ${value.release}`);
   },
   comments(projectDir, { all, json }) {
     const comments = listComments(ensurePlumbDir(projectDir), { all });

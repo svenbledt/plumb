@@ -257,7 +257,7 @@ test("share prints the link and its end, and stopping the server ends the tunnel
   const [, link, ends] = /^share: (https:\/\/quiet-river-fake\.trycloudflare\.com\/r\/[\w-]+\/)\nends: (\S+)\n$/.exec(shared.stdout) ?? [];
   assert.ok(link, shared.stdout);
   assert.ok(Math.abs(Date.parse(ends) - before - 2 * 3600e3) < 60_000, ends);
-  assert.match((await run(["status"])).stdout, new RegExp(`^share: ${link}$`, "m"));
+  assertRun(await run(["status"]), 0, `owner: ${server.url}\nshare: ${link}\nends: ${ends}\nrelease: 1\n`);
   const again = await run(["share"], env);
   assertRun(again, 1, "");
   assert.match(again.stderr, /unshare/);
