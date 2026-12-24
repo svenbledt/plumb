@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -52,8 +52,8 @@ function environment(extra = {}) {
   return { ...env, ...extra };
 }
 
-function start(args, env = environment()) {
-  const child = spawn(process.execPath, [script, ...args], { cwd: project, env, stdio: ["ignore", "pipe", "pipe"] });
+function start(args, env = environment(), timeout = undefined) {
+  const child = spawn(process.execPath, [script, ...args], { cwd: project, env, stdio: ["ignore", "pipe", "pipe"], timeout, killSignal: "SIGKILL" });
   children.push(child);
   const output = { stdout: "", stderr: "" };
   for (const name of ["stdout", "stderr"]) child[name].setEncoding("utf8").on("data", (chunk) => (output[name] += chunk));
@@ -61,7 +61,8 @@ function start(args, env = environment()) {
   return { child, output, done };
 }
 
-const run = (args, env) => start(args, env).done;
+// A command that should end is killed if it does not, so that it fails its test instead of holding up the run.
+const run = (args, env) => start(args, env, 30_000).done;
 
 async function until(check, what, limitMs = 10_000) {
   const end = Date.now() + limitMs;
@@ -177,7 +178,6 @@ test("release, then status, shows release 1 and no share", async () => {
 
 test("share prints the link and its end, and stopping the server ends the tunnel", async () => {
   // Node stands in for the program and runs the file named by its first argument, "tunnel".
-  copyFileSync(fake, join(project, "tunnel"));
   writeFileSync(join(project, "tunnel"), `require("node:fs").writeFileSync("tunnel.pid", String(process.pid));\n${readFileSync(fake, "utf8")}`);
   const env = environment({ PLUMB_TUNNEL: process.execPath });
   const server = await serve([], env);
