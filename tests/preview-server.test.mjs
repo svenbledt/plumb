@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { channel } from "node:diagnostics_channel";
 import { once } from "node:events";
 import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { request } from "node:http";
+import { Agent, request } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -46,14 +47,14 @@ afterEach(async () => {
 });
 
 // http.request sends the path as written; fetch would tidy ".." away before the server saw it.
-function send(method, path, { body, type, host, port = preview.port } = {}) {
+function send(method, path, { body, type, host, port = preview.port, agent = false } = {}) {
   return new Promise((resolve, reject) => {
     const headers = { ...(type && { "Content-Type": type }), ...(host && { Host: host }) };
-    const outgoing = request({ host: "127.0.0.1", port, method, path, headers, agent: false }, (answer) => {
+    const outgoing = request({ host: "127.0.0.1", port, method, path, headers, agent }, (answer) => {
       const chunks = [];
       answer.on("data", (chunk) => chunks.push(chunk));
       answer.on("error", reject);
-      answer.on("end", () => resolve({ status: answer.statusCode, headers: answer.headers, body: Buffer.concat(chunks).toString("utf8") }));
+      answer.on("end", () => resolve({ status: answer.statusCode, headers: answer.headers, body: Buffer.concat(chunks).toString("utf8"), reused: outgoing.reusedSocket }));
     });
     outgoing.on("error", reject);
     outgoing.end(body);
@@ -78,6 +79,24 @@ function replaceOpen(t, stand) {
     t.mock.restoreAll();
     syncBuiltinESMExports();
   });
+}
+
+// Every request the server receives during one test, as it sees them.
+function watchRequests(t) {
+  const received = [];
+  const requests = channel("http.server.request.start");
+  const note = ({ request: incoming }) => received.push(incoming);
+  requests.subscribe(note);
+  t.after(() => requests.unsubscribe(note));
+  return received;
+}
+
+const rawGet = (path) => `GET ${path} HTTP/1.1\r\nHost: 127.0.0.1:${preview.port}\r\n\r\n`;
+
+function silentClient() {
+  const socket = connect(preview.port, "127.0.0.1");
+  socket.on("error", () => {});
+  return socket.pause();
 }
 
 async function until(check, what, limitMs = 5000) {
@@ -200,6 +219,115 @@ test("a file that cannot be opened is 404", async (t) => {
   const open = fs.createReadStream;
   replaceOpen(t, () => open(join(design, "gone.css")));
   assertNotFound(await get(`${o}/raw/site.css`));
+});
+
+test("clients that reset while a file is being opened leave the server running and the files closed", async (t) => {
+  writeFileSync(join(design, "site.css"), "p{}");
+  const received = watchRequests(t);
+  const escaped = [];
+  const note = (error) => escaped.push(error);
+  process.on("unhandledRejection", note);
+  t.after(() => process.off("unhandledRejection", note));
+  const streams = [];
+  const open = fs.createReadStream;
+  const slowly = { ...fs, open: (...args) => setTimeout(() => fs.open(...args), 100) };
+  replaceOpen(t, (path) => {
+    streams.push(open(path, { fs: slowly }));
+    return streams.at(-1);
+  });
+  for (let n = 1; n <= 50; n += 1) {
+    const socket = silentClient();
+    socket.write(rawGet(`${o}/raw/site.css`));
+    await until(() => streams.length === n, "the file to be asked for");
+    socket.resetAndDestroy();
+  }
+  await until(() => received.every((incoming) => incoming.socket.destroyed), "the resets to arrive");
+  await until(() => streams.every((stream) => stream.closed), "the files to be closed");
+  const after = await get(`${o}/raw/site.css`);
+  assert.deepEqual([after.status, after.body], [200, "p{}"]);
+  assert.deepEqual(escaped, [], "nothing that would have ended the process");
+});
+
+test("an error nobody foresaw is a 500 or a closed connection, one line on stderr, and never the end", async (t) => {
+  writeFileSync(join(design, "site.css"), "p{}");
+  const lines = [];
+  t.mock.method(process.stderr, "write", (line) => lines.push(line));
+  let stand = () => {
+    throw new Error("first\nfault");
+  };
+  replaceOpen(t, (...args) => stand(...args));
+  const answer = await get(`${o}/raw/site.css`);
+  assert.deepEqual([answer.status, answer.body], [500, '{"error":"server"}']);
+  assert.equal(answer.headers["cache-control"], "no-store");
+
+  stand = () => {
+    const stream = new Readable({ read() {} });
+    stream.pipe = () => {
+      throw new Error("second fault");
+    };
+    setImmediate(() => stream.emit("open"));
+    return stream;
+  };
+  await assert.rejects(get(`${o}/raw/site.css`), { code: "ECONNRESET" }, "the headers were already on their way");
+  assert.equal(lines.length, 2);
+  for (const [at, fault] of ["first fault", "second fault"].entries()) assert.match(lines[at], new RegExp(`^plumb: [^\\n]*${fault}\\n$`));
+  assert.equal((await get(`${o}/api/state`)).status, 200);
+});
+
+test("requests sent before the last was answered end the connection, and one page at most is held for it", async (t) => {
+  writeFileSync(file, "x".repeat(5 * 1024 * 1024));
+  const received = watchRequests(t);
+  const read = t.mock.method(fs.promises, "readFile");
+  syncBuiltinESMExports();
+  t.after(() => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  });
+  const page = rawGet(`${o}/raw/landing.html`);
+
+  const atOnce = silentClient();
+  atOnce.write(page.repeat(200));
+  await until(() => received[0]?.socket.destroyed, "the connection to be closed");
+  await sleep(200);
+  assert.ok(read.mock.callCount() <= 1, `the page was read ${read.mock.callCount()} times`);
+  atOnce.destroy();
+
+  // One by one: the system may take the first answers off the server's hands, so count those it still holds.
+  read.mock.resetCalls();
+  let finished = 0;
+  const finishes = channel("http.server.response.finish");
+  const count = () => {
+    finished += 1;
+  };
+  finishes.subscribe(count);
+  t.after(() => finishes.unsubscribe(count));
+  const later = silentClient();
+  for (let n = 0; n < 30; n += 1) {
+    later.write(page);
+    await sleep(20);
+    const held = read.mock.callCount() - finished;
+    assert.ok(held <= 1, `${held} pages held for one connection`);
+  }
+  assert.ok(read.mock.callCount() >= 1);
+  later.destroy();
+});
+
+test("a client that keeps its connection and asks one thing after another is served", async () => {
+  writeFileSync(file, "x".repeat(3 * 1024 * 1024));
+  writeFileSync(join(design, "site.css"), "p{}".repeat(100_000));
+  const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+  try {
+    for (let n = 0; n < 25; n += 1) {
+      const answers = [];
+      for (const path of ["/raw/landing.html", "/raw/site.css", "/raw/none.css", "/api/state"]) answers.push(await send("GET", o + path, { agent }));
+      answers.push(await send("POST", `${o}/api/comments`, { body: JSON.stringify(comment()), type: JSON_TYPE, agent }));
+      assert.deepEqual(answers.map((answer) => answer.status), [200, 200, 404, 200, 201]);
+      assert.equal(answers[0].body.length, 3 * 1024 * 1024);
+      assert.ok(answers.slice(1).every((answer) => answer.reused), "all on one connection");
+    }
+  } finally {
+    agent.destroy();
+  }
 });
 
 test("a page over 5 MB is 413", async () => {

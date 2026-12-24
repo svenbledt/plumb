@@ -374,18 +374,42 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   }
 
   function answerError(error) {
-    const status = error instanceof StoreError ? STORE_STATUS[error.code] : error instanceof HttpError ? error.status : 500;
-    if (status === 404) return { status };
-    if (status === 500) process.stderr.write(`plumb: the preview could not answer a request: ${error.message}\n`);
-    return json(status, { error: status === 500 ? "internal" : error.code });
+    const status = error instanceof StoreError ? STORE_STATUS[error.code] : error instanceof HttpError ? error.status : undefined;
+    if (status === undefined) throw error;
+    return status === 404 ? { status } : json(status, { error: error.code });
   }
 
-  const server = createServer(async (req, res) => {
+  async function respond(req, res) {
     const { status, headers, body } = await answer(req).catch(answerError);
+    // The client may have left meanwhile, and a pipeline to a closed answer throws.
+    if (req.socket.destroyed || res.destroyed) {
+      if (body instanceof Readable) body.destroy();
+      return;
+    }
     res.writeHead(status, { ...COMMON_HEADERS, ...headers });
     // Closes the file when the client leaves, and drops the client when the file cannot be read to its end.
     if (body instanceof Readable) pipeline(body, res, () => {});
     else res.end(body);
+  }
+
+  // The last stop for any error: one that escaped from here would end the process.
+  function giveUp(req, res, error) {
+    try {
+      process.stderr.write(`plumb: the preview could not answer a request: ${String(error?.message ?? error).replace(/\s+/g, " ")}\n`);
+      if (res.headersSent) return void req.socket.destroy();
+      const { status, headers, body } = json(500, { error: "server" });
+      res.writeHead(status, { ...COMMON_HEADERS, ...headers });
+      res.end(body);
+    } catch {
+      req.socket.destroy();
+    }
+  }
+
+  const server = createServer((req, res) => {
+    // No socket yet means the answer before it is unfinished. Browsers never send ahead like this, and a client that
+    // does could have the server hold a page for each request.
+    if (res.socket === null) req.socket.destroy();
+    else respond(req, res).catch((error) => giveUp(req, res, error));
   });
   server.maxConnections = CONNECTIONS;
 
