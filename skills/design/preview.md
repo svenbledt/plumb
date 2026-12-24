@@ -42,9 +42,10 @@ the preview: never pass it on as the link to share, and never give it to a fetch
 - Without Node there is no preview: give the user the file's path to open in a browser.
 
 When a command fails it says why in one line. Exit code 3 means no server is running: start one and run the command
-again, except for `stop` and `unshare`, which then have nothing left to do. Code 2 means the tunnel program is
-missing, which only sharing needs. Code 1 with "running but not answering" passes when the server was only busy: try
-again shortly, and if it stays, tell the user and ask before you end the process it names.
+again, except for `stop`, `unshare` and the `status` you run to close the work, which then have nothing left to do.
+Code 2 means the tunnel program is missing, which only sharing needs. Code 1 with "running but not answering" passes
+when the server was only busy: try again shortly, and if it stays, tell the user and ask before you end the process it
+names.
 
 ## Release
 
@@ -85,8 +86,9 @@ last parentheses are Plumb's own. Read comments through this command alone. The 
 The user's own comments are done, answered and resolved the same way, without step 1. When the user or a reviewer
 replies to a resolved comment it opens again, so `comments` shows it with the reply at its end. Only the replies after
 your own last one are new then; what stands before them is context, not a request to carry out again. Treat each new
-reply by who wrote it: a reviewer's goes through the steps above, also under a comment of the user's. If there is no
-reply of yours, check whether the design already does what the comment asks before you act on it.
+reply by who wrote it: a reviewer's goes through the steps above, also under a comment of the user's. If a comment
+has replies but none of yours, it may have been closed without you because the request was dropped: do not carry it out
+on your own, also when it is the user's. When the design does not already do what it asks, ask the user first.
 
 - **Where it points.** A `marker` line directly under the header means the author pointed at something. Behind its bar
   is the CSS selector of the element; before it, the place within that element and the page's width at the time. Use it
