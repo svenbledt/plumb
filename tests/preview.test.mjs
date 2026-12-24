@@ -192,7 +192,7 @@ test("a server that is running but does not answer is left alone", async (t) => 
   const line = `a preview server is running but not answering (pid ${process.pid}); if none is running, delete ${stateFile}\n`;
   const id = leave("one").id;
   const elsewhere = start(["status", "--project", project], environment(), 30_000, tmpdir()).done;
-  const results = await Promise.all([["serve", "--port", "0"], ["status"], ["release"], ["stop"], ["reply", id, "x"], ["resolve", id]].map((args) => run(args)));
+  const results = await Promise.all([["serve", "--port", "0"], ["status"], ["release"], ["reply", id, "x"], ["resolve", id]].map((args) => run(args)));
   for (const result of [...results, await elsewhere]) {
     assertRun(result, 1, "");
     assert.equal(result.stderr, line);
@@ -223,6 +223,33 @@ test("a server that answers with a server error keeps its state file", async (t)
   assert.match(result.stderr, /^a preview server is running but not answering/);
   assert.deepEqual(readFileSync(stateFile), before);
   await close();
+  rmSync(stateFile);
+});
+
+test("stop ends a server that answers everything else with an error", async (t) => {
+  const failing = createWebServer((req, res) => {
+    const asked = req.method === "POST" && req.url === "/o/held/api/stop";
+    if (asked) rmSync(stateFile);
+    res.writeHead(asked ? 200 : 500).end();
+  });
+  const { port, close } = await listening(t, failing);
+  leaveState(port);
+  assertRun(await run(["stop"]), 0, "stopped\n");
+  await close();
+});
+
+test("a server that stop cannot end is named by its process id, with how to end it", async (t) => {
+  const refuses = createWebServer((_req, res) => res.writeHead(500).end());
+  for (const server of [refuses, createServer()]) {
+    const { port, close } = await listening(t, server);
+    const before = leaveState(port);
+    const result = await run(["stop"]);
+    assertRun(result, 1, "");
+    const command = process.platform === "win32" ? `taskkill /PID ${process.pid} /T /F` : `kill ${process.pid}`;
+    assert.equal(result.stderr, `the preview server did not stop; to end it by its process id: ${command} (if that is another program, delete ${stateFile} instead)\n`);
+    assert.deepEqual(readFileSync(stateFile), before);
+    await close();
+  }
   rmSync(stateFile);
 });
 

@@ -335,13 +335,22 @@ async function change(projectDir, { command, args: [id, text] }) {
   print(`${command === "reply" ? "replied" : "resolved"}: ${id}`);
 }
 
+// Asked of a busy server too: one that fails at everything else may still be able to end.
 async function stop(projectDir) {
-  const state = await server(projectDir);
-  await expect(state, "stop", {});
   const plumbDir = join(projectDir, ".plumb");
+  const state = readState(plumbDir);
+  if (!state || (await probe(state, BUSY_MS)) === "dead") throw new CliError(NO_SERVER, EXIT.noServer);
+  const end = Date.now() + STOP_MS;
+  // No answer proves nothing, since the server may have ended before it was read. A refusal does.
+  const { status } = await ask(state, "stop", { body: {}, signal: AbortSignal.timeout(STOP_MS) }).catch(() => ({ status: 0 }));
   // The file goes once the server and its tunnel have ended.
-  for (const end = Date.now() + STOP_MS; readState(plumbDir)?.secret === state.secret; await sleep(50)) {
-    if (Date.now() > end) throw new CliError("the preview server did not stop in time");
+  while (readState(plumbDir)?.secret === state.secret) {
+    if (status >= 300 || Date.now() > end) {
+      // The tree on Windows, where nothing else would end the tunnel.
+      const command = process.platform === "win32" ? `taskkill /PID ${state.pid} /T /F` : `kill ${state.pid}`;
+      throw new CliError(`the preview server did not stop; to end it by its process id: ${command} (if that is another program, delete ${stateFile(plumbDir)} instead)`);
+    }
+    await sleep(50);
   }
   print("stopped");
 }
