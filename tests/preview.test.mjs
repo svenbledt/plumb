@@ -53,8 +53,8 @@ function environment(extra = {}) {
   return { ...env, ...extra };
 }
 
-function start(args, env = environment(), timeout = undefined) {
-  const child = spawn(process.execPath, [script, ...args], { cwd: project, env, stdio: ["ignore", "pipe", "pipe"], timeout, killSignal: "SIGKILL" });
+function start(args, env = environment(), timeout = undefined, cwd = project) {
+  const child = spawn(process.execPath, [script, ...args], { cwd, env, stdio: ["ignore", "pipe", "pipe"], timeout, killSignal: "SIGKILL" });
   children.push(child);
   const output = { stdout: "", stderr: "" };
   for (const name of ["stdout", "stderr"]) child[name].setEncoding("utf8").on("data", (chunk) => (output[name] += chunk));
@@ -188,10 +188,12 @@ test("a server that is running but does not answer is left alone", async (t) => 
   const { port, close } = await listening(t, createServer());
   const before = leaveState(port);
   assert.equal(await isAlive(readState(plumbDir)), false);
-  const line = `a preview server is running but not answering (pid ${process.pid}); if none is running, delete .plumb/preview.json\n`;
+  // The full path, since --project may name another folder than the one the user is in.
+  const line = `a preview server is running but not answering (pid ${process.pid}); if none is running, delete ${stateFile}\n`;
   const id = leave("one").id;
+  const elsewhere = start(["status", "--project", project], environment(), 30_000, tmpdir()).done;
   const results = await Promise.all([["serve", "--port", "0"], ["status"], ["release"], ["stop"], ["reply", id, "x"], ["resolve", id]].map((args) => run(args)));
-  for (const result of results) {
+  for (const result of [...results, await elsewhere]) {
     assertRun(result, 1, "");
     assert.equal(result.stderr, line);
   }

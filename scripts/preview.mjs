@@ -183,7 +183,7 @@ export async function probe(state, timeoutMs = ALIVE_MS) {
 export const isAlive = async (state) => (await probe(state)) === "alive";
 
 // True for a server that answers, false for none. One that stays busy is an error, never taken for none.
-async function answers(state) {
+async function answers(state, plumbDir) {
   const end = Date.now() + BUSY_MS;
   let result = await probe(state, BUSY_MS);
   while (result === "busy" && Date.now() < end) {
@@ -191,7 +191,7 @@ async function answers(state) {
     result = await probe(state, Math.max(end - Date.now(), 1));
   }
   if (result === "busy") {
-    throw new CliError(`a preview server is running but not answering (pid ${state.pid}); if none is running, delete .plumb/preview.json`);
+    throw new CliError(`a preview server is running but not answering (pid ${state.pid}); if none is running, delete ${stateFile(plumbDir)}`);
   }
   return result === "alive";
 }
@@ -256,7 +256,7 @@ function designRoot(projectDir, given) {
 async function serve(projectDir, { args, port }) {
   const plumbDir = ensurePlumbDir(projectDir);
   const running = readState(plumbDir);
-  if (running && (await answers(running))) return print(`owner: ${running.url}`);
+  if (running && (await answers(running, plumbDir))) return print(`owner: ${running.url}`);
   const preview = await createPreview({ projectDir, root: designRoot(projectDir, args[0] ?? "design"), port });
 
   let ending;
@@ -285,8 +285,9 @@ async function serve(projectDir, { args, port }) {
 }
 
 async function server(projectDir) {
-  const state = readState(join(projectDir, ".plumb"));
-  if (!state || !(await answers(state))) throw new CliError(NO_SERVER, EXIT.noServer);
+  const plumbDir = join(projectDir, ".plumb");
+  const state = readState(plumbDir);
+  if (!state || !(await answers(state, plumbDir))) throw new CliError(NO_SERVER, EXIT.noServer);
   return state;
 }
 
@@ -322,7 +323,7 @@ async function change(projectDir, { command, args: [id, text] }) {
   const state = readState(plumbDir);
   // An id is put into an address, so one that cannot be a comment's is turned away here.
   if (!/^[\w-]+$/.test(id)) throw new CliError(NO_COMMENT);
-  if (state && (await answers(state))) {
+  if (state && (await answers(state, plumbDir))) {
     const failures = { 404: NO_COMMENT, 400: "a reply must be 1 to 2000 characters", 413: "a reply must be 1 to 2000 characters", full: "the comment takes no more replies" };
     if (command === "reply") await expect(state, `agent/replies/${id}`, { text }, failures);
     else await expect(state, `comments/${id}/resolve`, { resolved: true }, failures);
