@@ -1,6 +1,8 @@
 // Shares the preview through a Cloudflare Quick Tunnel: finds and runs the program, and ends a share on time.
 import { spawn, spawnSync } from "node:child_process";
 import { statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 import { endings, onPath } from "./on-path.mjs";
 
@@ -39,6 +41,25 @@ export function findTunnel(env = process.env, project = undefined) {
   const result = spawnSync(program, ["--version"], { env, stdio: "ignore", timeout: FIND_TIMEOUT_MS, windowsHide: true });
   return !result.error && result.status === 0 ? program : null;
 }
+
+// Where cloudflared looks for a configuration file by itself.
+function configFolders(home) {
+  const own = join(home, ".cloudflared");
+  return process.platform === "win32" ? [own] : [own, "/etc/cloudflared", "/usr/local/etc/cloudflared"];
+}
+
+// The configuration file cloudflared would find, or null. A share needs none, and its effect on one is not known.
+export function tunnelConfig({ home = homedir(), folders = configFolders(home) } = {}) {
+  const files = folders.flatMap((folder) => ["config.yml", "config.yaml"].map((name) => join(folder, name)));
+  try {
+    return files.find((file) => statSync(file, { throwIfNoEntry: false })?.isFile()) ?? null;
+  } catch {
+    // A folder that may not be read.
+    return null;
+  }
+}
+
+export const configWarning = (file) => `a cloudflared configuration file exists (${file}) and may affect sharing`;
 
 export function validEmail(text) {
   return typeof text === "string" && text.length <= 254 && !text.startsWith("-") && EMAIL.test(text);

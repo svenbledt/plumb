@@ -12,7 +12,7 @@ import { parseArgs as readArgs } from "node:util";
 import { isMain } from "./is-main.mjs";
 import { createPreview } from "./preview-server.mjs";
 import { addReply, ensurePlumbDir, listComments, removeComment, setResolved, StoreError } from "./preview-store.mjs";
-import { findTunnel, startTunnel, validEmail } from "./preview-tunnel.mjs";
+import { configWarning, findTunnel, startTunnel, tunnelConfig, validEmail } from "./preview-tunnel.mjs";
 
 const USAGE =
   "usage: node preview.mjs serve [<file or folder>] [--port <n>] [--foreground] | release | share [--allow <email>]... [--for <hours>]" +
@@ -506,7 +506,10 @@ async function expect(state, path, body, failures = {}, method = undefined) {
 
 async function share(projectDir, { allow, hours }) {
   if (!findTunnel(process.env, projectDir)) throw new CliError(NO_TUNNEL, EXIT.noTunnel);
-  const value = await expect(await server(projectDir), "share", { allow, hours }, {
+  const state = await server(projectDir);
+  const config = tunnelConfig();
+  if (config) process.stderr.write(`${oneLine(configWarning(config))}\n`);
+  const value = await expect(state, "share", { allow, hours }, {
     "no-release": "nothing is released yet; run release first",
     shared: "the preview is already shared; run unshare first",
     "tunnel-missing": [NO_TUNNEL, EXIT.noTunnel],

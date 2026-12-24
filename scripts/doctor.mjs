@@ -6,7 +6,7 @@ import { isAbsolute } from "node:path";
 
 import { isMain } from "./is-main.mjs";
 import { onPath } from "./on-path.mjs";
-import { findTunnel } from "./preview-tunnel.mjs";
+import { configWarning, findTunnel, tunnelConfig } from "./preview-tunnel.mjs";
 import { findBrowser } from "./screenshot.mjs";
 
 const MIN_NODE_MAJOR = 20;
@@ -57,14 +57,17 @@ export function githubCheck(version = firstLine("gh", ["--version"]), signedIn =
 
 const readVersion = (program) => (program === null ? null : firstLine(program, ["--version"]));
 
-export function tunnelCheck(found = findTunnel(), version = readVersion(found)) {
+export function tunnelCheck(found = findTunnel(), version = readVersion(found), config = tunnelConfig()) {
   if (!found) return { name: "tunnel", ok: false, detail: "cloudflared not found; needed only to share a design with people elsewhere" };
   const number = /\bversion (\d+)\.(\d+)\.(\d+)/.exec(version ?? "")?.slice(1).map(Number);
-  if (!number) return { name: "tunnel", ok: true, detail: `${found}, version unknown` };
-  const differs = number.findIndex((part, index) => part !== MAIL_VERSION[index]);
+  const differs = number?.findIndex((part, index) => part !== MAIL_VERSION[index]) ?? -1;
   const old = differs !== -1 && number[differs] < MAIL_VERSION[differs];
-  const note = old ? `; too old to limit a share to named people (needs ${MAIL_VERSION.join(".")} or newer)` : "";
-  return { name: "tunnel", ok: true, detail: `${found}, version ${number.join(".")}${note}` };
+  const notes = [
+    `${found}, version ${number?.join(".") ?? "unknown"}`,
+    old && `too old to limit a share to named people (needs ${MAIL_VERSION.join(".")} or newer)`,
+    config && configWarning(config),
+  ];
+  return { name: "tunnel", ok: true, detail: notes.filter(Boolean).join("; ") };
 }
 
 export function report(checks) {

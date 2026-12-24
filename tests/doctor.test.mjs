@@ -45,7 +45,7 @@ test("a missing tunnel program is reported as needed only for sharing", () => {
 });
 
 test("a tunnel program too old to limit a share to named people is said to be", () => {
-  const detail = (version) => tunnelCheck("/usr/bin/cloudflared", version).detail;
+  const detail = (version) => tunnelCheck("/usr/bin/cloudflared", version, null).detail;
   const said = (number) => detail(`cloudflared version ${number} (built 2026-01-01-0000 UTC)`);
   for (const old of ["2026.8.0", "2026.9.1", "2025.12.3"]) {
     assert.match(said(old), /; too old to limit a share to named people \(needs 2026\.9\.2 or newer\)$/, old);
@@ -56,10 +56,18 @@ test("a tunnel program too old to limit a share to named people is said to be", 
 
 test("a tunnel program whose version cannot be read is still present", () => {
   for (const version of [null, "", "something else"]) {
-    const check = tunnelCheck("/usr/bin/cloudflared", version);
+    const check = tunnelCheck("/usr/bin/cloudflared", version, null);
     assert.equal(check.ok, true);
     assert.equal(check.detail, "/usr/bin/cloudflared, version unknown");
   }
+});
+
+test("a configuration file of cloudflared's own is named at the end of the line", () => {
+  const detail = (number) => tunnelCheck("/usr/bin/cloudflared", `cloudflared version ${number}`, "/home/ana/.cloudflared/config.yml").detail;
+  const warning = "; a cloudflared configuration file exists (/home/ana/.cloudflared/config.yml) and may affect sharing";
+  assert.equal(detail("2026.11.1"), `/usr/bin/cloudflared, version 2026.11.1${warning}`);
+  assert.equal(detail("2025.1.0"), `/usr/bin/cloudflared, version 2025.1.0; too old to limit a share to named people (needs 2026.9.2 or newer)${warning}`);
+  assert.doesNotMatch(tunnelCheck(null, null, "/home/ana/.cloudflared/config.yml").detail, /configuration/, "of no interest without the program");
 });
 
 test("a PLUMB_TUNNEL that names a missing file is not reported as present", () => {

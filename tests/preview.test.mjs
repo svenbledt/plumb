@@ -580,9 +580,24 @@ test("share prints the link and its end, and stopping the server ends the tunnel
   assert.equal((await server.done).status, 0);
 });
 
+test("share warns of a configuration file of cloudflared's own, and shares all the same", async () => {
+  writeFileSync(join(project, "tunnel"), readFileSync(fake, "utf8"));
+  const home = join(project, "home");
+  mkdirSync(join(home, ".cloudflared"), { recursive: true });
+  const config = join(home, ".cloudflared", "config.yml");
+  writeFileSync(config, "");
+  const env = environment({ PLUMB_TUNNEL: process.execPath, HOME: home, USERPROFILE: home });
+  await serve([], env);
+  assertRun(await run(["release"]), 0);
+  const result = await run(["share"], env);
+  assertRun(result, 0);
+  assert.match(result.stdout, /^share: /);
+  assert.equal(result.stderr, `a cloudflared configuration file exists (${config}) and may affect sharing\n`);
+});
+
 test("a tunnel that fails to start is one line and exit 1", async () => {
   // No "tunnel" file here, so Node, standing in for the program, ends at once.
-  const env = environment({ PLUMB_TUNNEL: process.execPath });
+  const env = environment({ PLUMB_TUNNEL: process.execPath, HOME: project, USERPROFILE: project });
   await serve([], env);
   assertRun(await run(["release"]), 0);
   const result = await run(["share"], env);
@@ -598,7 +613,7 @@ test("a server that has no tunnel program answers as the command line does, exit
   for (const key of Object.keys(bare)) if (key.toUpperCase() === "PATH") delete bare[key];
   await serve([], { ...bare, PATH: empty });
   assertRun(await run(["release"]), 0);
-  const result = await run(["share"], environment({ PLUMB_TUNNEL: process.execPath }));
+  const result = await run(["share"], environment({ PLUMB_TUNNEL: process.execPath, HOME: project, USERPROFILE: project }));
   assertRun(result, 2, "");
   assert.equal(result.stderr, NO_TUNNEL);
 });

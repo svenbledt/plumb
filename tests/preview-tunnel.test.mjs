@@ -11,7 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { createPreview } from "../scripts/preview-server.mjs";
-import { createShare, findTunnel, startTunnel, stopper, TunnelError, tunnelArgs, validEmail } from "../scripts/preview-tunnel.mjs";
+import { createShare, findTunnel, startTunnel, stopper, tunnelConfig, TunnelError, tunnelArgs, validEmail } from "../scripts/preview-tunnel.mjs";
 
 const fake = fileURLToPath(new URL("./fixtures/fake-tunnel.mjs", import.meta.url));
 const HOUR = 3600e3;
@@ -221,6 +221,22 @@ test("a program in the working folder is not run unless PATH names another folde
     process.chdir(before);
     if (guard !== undefined) process.env.NoDefaultCurrentDirectoryInExePath = guard;
   }
+});
+
+test("a configuration file is found under both names, in the first folder that has one", () => {
+  const [first, second] = ["first", "second"].map((name) => join(project, name));
+  const folders = [first, second, join(project, "none")];
+  assert.equal(tunnelConfig({ folders }), null);
+  mkdirSync(join(first, "config.yml"), { recursive: true });
+  mkdirSync(second);
+  assert.equal(tunnelConfig({ folders }), null, "a folder of that name is none");
+  writeFileSync(join(second, "config.yaml"), "");
+  assert.equal(tunnelConfig({ folders }), join(second, "config.yaml"));
+
+  mkdirSync(join(project, ".cloudflared"));
+  const own = join(project, ".cloudflared", "config.yml");
+  writeFileSync(own, "");
+  assert.equal(tunnelConfig({ home: project }), own);
 });
 
 test("email addresses are checked before they reach the program", () => {
