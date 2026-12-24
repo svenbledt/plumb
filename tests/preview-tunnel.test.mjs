@@ -152,6 +152,20 @@ test("PLUMB_TUNNEL with a folder in it is used only when that file is there", ()
   }
 });
 
+test("a path in PLUMB_TUNNEL may leave out the extension on Windows", { skip: process.platform !== "win32" && "only Windows has such extensions" }, () => {
+  const named = join(project, "tools", "my-tunnel");
+  mkdirSync(join(project, "tools"));
+  const env = { PLUMB_TUNNEL: named, PATHEXT: ".COM;.EXE;.CMD" };
+  // A script cannot be started without a shell, so it is not the program.
+  writeFileSync(`${named}.cmd`, "");
+  assert.equal(findTunnel(env), null);
+  writeFileSync(`${named}.exe`, "");
+  assert.equal(findTunnel(env), `${named}.exe`);
+  assert.equal(findTunnel({ ...env, PLUMB_TUNNEL: `${named}.exe` }), `${named}.exe`);
+  mkdirSync(named);
+  assert.equal(findTunnel(env), `${named}.exe`, "a folder of that name is not it");
+});
+
 test("a bare name in PLUMB_TUNNEL is looked for in PATH, never in the working folder", () => {
   const windows = process.platform === "win32";
   const file = windows ? "my-tunnel.exe" : "my-tunnel";

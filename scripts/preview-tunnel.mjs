@@ -2,7 +2,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { statSync } from "node:fs";
 
-import { onPath } from "./on-path.mjs";
+import { endings, onPath } from "./on-path.mjs";
 
 const START_TIMEOUT_MS = 30_000;
 const FIND_TIMEOUT_MS = 8000;
@@ -27,7 +27,9 @@ export class TunnelError extends Error {
 // The program PLUMB_TUNNEL names, or null. A bare name is never started as given: see on-path.mjs.
 function namedTunnel(named, env) {
   if (!/[\\/]/.test(named)) return onPath(named, env);
-  return statSync(named, { throwIfNoEntry: false })?.isFile() ? named : null;
+  const isFile = (path) => statSync(path, { throwIfNoEntry: false })?.isFile();
+  // Windows itself adds a missing .exe when it starts a program, so such a path is a usable one.
+  return ["", ...endings(named, env)].map((ending) => named + ending).find(isFile) ?? null;
 }
 
 export function findTunnel(env = process.env) {
