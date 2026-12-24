@@ -197,7 +197,7 @@ const clean = (value) =>
   String(value)
     .replace(/\r\n?|[\u2028\u2029]/g, "\n")
     .replace(/\t/g, " ")
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "");
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "");
 const oneLine = (value) => clean(value).replace(/\n/g, " ");
 // Every line of theirs carries the bar, which no header line starts with.
 const quoted = (text, by) => clean(text).split("\n").map((line) => `${by}| ${line}`);

@@ -432,6 +432,11 @@ test("characters that cannot be seen are left out, and a page's width is a whole
   ]);
 });
 
+test("the joiners that words and emoji are built with stay", () => {
+  const joined = "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u{1f469}\u200d\u{1f4bb}";
+  assert.equal(formatComments([c(`\u200e${joined}\u202e`)]).split("\n")[1], `  | ${joined}`);
+});
+
 test("the json form is stripped too", async () => {
   leave("a\u009bb", { author: "A\u001bna" });
   const { stdout } = await run(["comments", "--json"]);
