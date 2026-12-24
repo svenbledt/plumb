@@ -515,6 +515,38 @@ test("a refused sender that never finishes gets the answer and is then cut off",
   assert.match(answer, /^HTTP\/1\.1 413 [\s\S]*\r\nConnection: close\r\n[\s\S]*\{"error":"too-large"\}$/);
 });
 
+test("a refused sender that keeps sending is cut off after about 1 MB, long before the wait is over", { timeout: 10_000 }, async () => {
+  const received = [];
+  const requests = channel("http.server.request.start");
+  const note = ({ request: incoming }) => received.push(incoming);
+  requests.subscribe(note);
+  try {
+    // One refused for its size, and one that never had the secret.
+    for (const [path, status] of [[`${o}/api/comments`, 413], ["/o/guess/api/comments", 404]]) {
+      const socket = connect(preview.port, "127.0.0.1");
+      socket.on("error", () => {});
+      socket.resume();
+      const began = Date.now();
+      let open = true;
+      const closed = new Promise((done) => socket.once("close", () => done((open = false))));
+      socket.write(`POST ${path} HTTP/1.1\r\nHost: 127.0.0.1:${preview.port}\r\nContent-Type: ${JSON_TYPE}\r\nContent-Length: 1000000000\r\n\r\n`);
+      const chunk = "x".repeat(64 * 1024);
+      const send = () => {
+        if (open) socket.write(chunk, () => setImmediate(send));
+      };
+      send();
+      await closed;
+      const incoming = received.at(-1);
+      const taken = incoming.socket.bytesRead;
+      assert.ok(Date.now() - began < 1500, `${status}: cut off after ${Date.now() - began} ms`);
+      assert.ok(taken > 1024 * 1024 && taken < 1.5 * 1024 * 1024, `${status}: ${taken} bytes were read`);
+      assert.ok(incoming.listenerCount("data") <= 1, `${status}: the refused body is still being collected`);
+    }
+  } finally {
+    requests.unsubscribe(note);
+  }
+});
+
 test("a sender that hangs up halfway through a body stores nothing and leaves the server running", async () => {
   // A whole comment, but fewer bytes than announced: taking the hang-up for the end would store it.
   const body = JSON.stringify(comment());

@@ -16,6 +16,8 @@ const HOST = "127.0.0.1";
 const BODY_LIMIT = 16 * 1024;
 // How long a sender that was refused may go on sending before the connection is closed on it.
 const LINGER_MS = 2000;
+// And how much it may still send: reading on without end would let a flood keep the server busy.
+const DRAIN_LIMIT = 1024 * 1024;
 // A page is held in memory while it is sent, since a script is added to it; other files are streamed.
 const PAGE_LIMIT = 5 * 1024 * 1024;
 const CONNECTIONS = 128;
@@ -162,11 +164,13 @@ function readBody(req) {
   return new Promise((done, fail) => {
     const chunks = [];
     let size = 0;
-    req.on("data", (chunk) => {
+    const collect = (chunk) => {
       size += chunk.length;
-      if (size <= BODY_LIMIT) chunks.push(chunk);
-      else fail(new HttpError(413, "too-large"));
-    });
+      if (size <= BODY_LIMIT) return void chunks.push(chunk);
+      req.off("data", collect);
+      fail(new HttpError(413, "too-large"));
+    };
+    req.on("data", collect);
     req.on("end", () => done(Buffer.concat(chunks).toString("utf8")));
     req.on("error", () => fail(new HttpError(400, "invalid")));
   });
@@ -185,7 +189,7 @@ function parseBody(raw) {
 }
 
 // Closing while bytes are unread resets the connection, which can lose the answer. So the answer goes out whole, and
-// the connection closes once the rest has been read and dropped, or after a short wait.
+// the connection closes once the rest has been read and dropped, or after a short wait. A flood is cut off.
 function answerEarly(req, res, status, headers, body = "") {
   res.writeHead(status, { ...headers, "Content-Length": Buffer.byteLength(body), Connection: "close" });
   res.flushHeaders();
@@ -194,6 +198,11 @@ function answerEarly(req, res, status, headers, body = "") {
   finished(req, () => {
     clearTimeout(timer);
     res.end();
+  });
+  let drained = 0;
+  req.on("data", (chunk) => {
+    drained += chunk.length;
+    if (drained > DRAIN_LIMIT) req.socket.destroy();
   });
   req.resume();
 }
