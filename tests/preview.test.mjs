@@ -385,7 +385,7 @@ test("a server that is running but does not answer is left alone", async (t) => 
   const line = `a preview server is running but not answering (pid ${process.pid}); if none is running, delete ${stateFile}\n`;
   const id = leave("one").id;
   const elsewhere = start(["status", "--project", project], environment(), 30_000, tmpdir()).done;
-  const results = await Promise.all([["serve", "--port", "0"], ["status"], ["release"], ["reply", id, "x"], ["resolve", id]].map((args) => run(args)));
+  const results = await Promise.all([["serve", "--port", "0"], ["status"], ["release"], ["reply", id, "x"], ["resolve", id], ["remove", id]].map((args) => run(args)));
   for (const result of [...results, await elsewhere]) {
     assertRun(result, 1, "");
     assert.equal(result.stderr, line);
@@ -429,6 +429,8 @@ test("a session that may not connect says so, and neither replaces the server no
   const { id } = leave("one");
   assertRun(await run(["reply", id, "done now"], env), 0, `replied: ${id}\n`);
   assertRun(await run(["resolve", id], env), 0, `resolved: ${id}\n`);
+  const other = leave("two").id;
+  assertRun(await run(["remove", other], env), 0, `removed: ${other}\n`);
   assert.deepEqual(readFileSync(stateFile), before);
   const state = JSON.parse((await get(`${server.url}api/state?screen=landing`)).body);
   assert.deepEqual(state.comments.map((comment) => [comment.replies.length, comment.resolved]), [[1, true]]);
@@ -637,6 +639,24 @@ test("reply and resolve work with and without a running server", async () => {
   const all = listComments(plumbDir, { all: true });
   assert.deepEqual(all.map((comment) => comment.replies.map((reply) => [reply.author, reply.via, reply.text])), [[["Plumb", "agent", "done now"]], [["Plumb", "agent", "done now"]]]);
   assert.match((await run(["comments", "--all"])).stdout, /\(reviewer, release 1\) resolved\n {2}\| one\n {2}reply from Plumb \(agent\):\n {4}\| done now\n/);
+});
+
+test("remove deletes a comment with its replies, with and without a running server", async () => {
+  const kept = leave("kept");
+  for (const served of [false, true]) {
+    const { id } = leave("one");
+    if (served) await serve();
+    assertRun(await run(["reply", id, "done now"]), 0);
+    assertRun(await run(["resolve", id]), 0);
+    assertRun(await run(["remove", id]), 0, `removed: ${id}\n`);
+    assert.deepEqual(listComments(plumbDir, { all: true }).map((comment) => comment.id), [kept.id]);
+    for (const gone of [id, "c0000000", "../landing"]) {
+      const refused = await run(["remove", gone]);
+      assertRun(refused, 1, "");
+      assert.equal(refused.stderr, "no comment has that id\n");
+    }
+  }
+  assert.throws(() => parseArgs(["remove"]), { name: "UsageError" });
 });
 
 test("comments shows a resolved comment again once someone replies to it", async () => {

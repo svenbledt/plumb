@@ -11,15 +11,16 @@ import { parseArgs as readArgs } from "node:util";
 
 import { isMain } from "./is-main.mjs";
 import { createPreview } from "./preview-server.mjs";
-import { addReply, ensurePlumbDir, listComments, setResolved, StoreError } from "./preview-store.mjs";
+import { addReply, ensurePlumbDir, listComments, removeComment, setResolved, StoreError } from "./preview-store.mjs";
 import { findTunnel, startTunnel, validEmail } from "./preview-tunnel.mjs";
 
 const USAGE =
   "usage: node preview.mjs serve [<file or folder>] [--port <n>] [--foreground] | release | share [--allow <email>]... [--for <hours>]" +
-  " | unshare | status | comments [--all] [--json] | reply <id> <text> | resolve <id> | stop   [--project <dir>]";
+  " | unshare | status | comments [--all] [--json] | reply <id> <text> | resolve <id> | remove <id> | stop   [--project <dir>]";
 const NO_TUNNEL = "no tunnel program found; run plumb:remote-share to set one up";
 const NO_SERVER = "no preview server is running; start one with: node preview.mjs serve";
 const NO_COMMENT = "no comment has that id";
+const DONE = { reply: "replied", resolve: "resolved", remove: "removed" };
 const EXIT = { usage: 1, noTunnel: 2, noServer: 3 };
 const DEFAULT_PORT = 4400;
 const DEFAULT_HOURS = 24;
@@ -47,6 +48,7 @@ const COMMANDS = {
   comments: [0, 0, "all", "json"],
   reply: [2, 2],
   resolve: [1, 1],
+  remove: [1, 1],
   stop: [0, 0],
 };
 const OPTIONS = {
@@ -234,14 +236,14 @@ async function writeState(plumbDir, state, replaced) {
 }
 
 // A request to the running server, always to this machine and never through a proxy.
-function ask(state, path, { body, signal = AbortSignal.timeout(ASK_MS) } = {}) {
+function ask(state, path, { body, method = body === undefined ? "GET" : "POST", signal = AbortSignal.timeout(ASK_MS) } = {}) {
   return new Promise((done, fail) => {
     const sent = body === undefined ? undefined : JSON.stringify(body);
     const outgoing = request(
       {
         host: "127.0.0.1",
         port: state.port,
-        method: sent === undefined ? "GET" : "POST",
+        method,
         path: `/o/${state.secret}/api/${path}`,
         headers: sent === undefined ? {} : { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(sent) },
         agent: false,
@@ -495,8 +497,8 @@ async function call(state, path, options) {
 }
 
 // The server's answer, or an error with the line that goes with its status.
-async function expect(state, path, body, failures = {}) {
-  const { status, value } = await call(state, path, { body });
+async function expect(state, path, body, failures = {}, method = undefined) {
+  const { status, value } = await call(state, path, { body, method });
   if (status < 300) return value;
   const [message, exit] = [failures[value?.error] ?? failures[status] ?? `the preview server answered ${status}`].flat();
   throw new CliError(message, exit);
@@ -522,13 +524,16 @@ async function change(projectDir, { command, args: [id, text] }) {
   if (state && (await waitFor(state, plumbDir)) === "alive") {
     const failures = { 404: NO_COMMENT, 400: "a reply must be 1 to 2000 characters", 413: "a reply must be 1 to 2000 characters", full: "the comment takes no more replies" };
     if (command === "reply") await expect(state, `agent/replies/${id}`, { text }, failures);
-    else await expect(state, `comments/${id}/resolve`, { resolved: true }, failures);
+    else if (command === "resolve") await expect(state, `comments/${id}/resolve`, { resolved: true }, failures);
+    else await expect(state, `comments/${id}`, undefined, failures, "DELETE");
   } else if (command === "reply") {
     addReply(plumbDir, id, { author: "Plumb", via: "agent", text });
-  } else {
+  } else if (command === "resolve") {
     setResolved(plumbDir, id, true);
+  } else if (!removeComment(plumbDir, id)) {
+    throw new CliError(NO_COMMENT);
   }
-  print(`${command === "reply" ? "replied" : "resolved"}: ${id}`);
+  print(`${DONE[command]}: ${id}`);
 }
 
 // The commands for a server that does not end when asked. A signal it can answer comes first, since only then does it
@@ -570,6 +575,7 @@ const RUN = {
   stop,
   reply: change,
   resolve: change,
+  remove: change,
   async release(projectDir) {
     const value = await expect(await server(projectDir), "release", {}, {
       404: "release failed: the design folder does not exist",
