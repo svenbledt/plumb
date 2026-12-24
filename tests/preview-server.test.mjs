@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { channel } from "node:diagnostics_channel";
+import { once } from "node:events";
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -65,6 +68,16 @@ const comment = (over = {}) => ({ screen: "landing", author: "Ana", text: "too s
 function assertNotFound(answer, message) {
   assert.equal(answer.status, 404, message);
   assert.equal(answer.body, "", message);
+}
+
+// Puts a stand-in for createReadStream into the server's own import of it, for one test.
+function replaceOpen(t, stand) {
+  t.mock.method(fs, "createReadStream", stand);
+  syncBuiltinESMExports();
+  t.after(() => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  });
 }
 
 async function until(check, what, limitMs = 5000) {
@@ -141,17 +154,105 @@ test("the owner's link answers a local host name only, the reviewers' link any",
   }
 });
 
-test("a raw page is sandboxed away from the server's origin; other raw files are not", async () => {
+test("every raw answer is sandboxed away from the server's origin", async () => {
   writeFileSync(join(design, "old.htm"), "<p>old</p>");
+  writeFileSync(join(design, "drawing.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
   writeFileSync(join(design, "site.css"), "p{}");
   preview.release();
   for (const base of [o, r]) {
-    for (const page of ["landing.html", "old.htm"]) {
-      assert.equal((await get(`${base}/raw/${page}`)).headers["content-security-policy"], "sandbox allow-scripts allow-forms", page);
+    for (const name of ["landing.html", "old.htm", "drawing.svg", "site.css"]) {
+      const { status, headers } = await get(`${base}/raw/${name}`);
+      assert.deepEqual([status, headers["content-security-policy"]], [200, "sandbox allow-scripts allow-forms"], name);
     }
-    const css = await get(`${base}/raw/site.css`);
-    assert.deepEqual([css.status, css.headers["content-security-policy"]], [200, undefined]);
   }
+});
+
+test("a client that asks for a large file and does not take it costs no memory and is let go of", async (t) => {
+  const size = 20 * 1024 * 1024;
+  const content = Buffer.alloc(size, "plumb");
+  writeFileSync(join(design, "film.mp4"), content);
+  const streams = [];
+  const open = fs.createReadStream;
+  replaceOpen(t, (...args) => {
+    streams.push(open(...args));
+    return streams.at(-1);
+  });
+  const whole = await get(`${o}/raw/film.mp4`);
+  assert.ok(whole.body === content.toString("utf8"), "the file arrives whole");
+
+  const before = process.memoryUsage().arrayBuffers;
+  const clients = Array.from({ length: 10 }, () => {
+    const socket = connect(preview.port, "127.0.0.1");
+    socket.on("error", () => {});
+    socket.write(`GET ${o}/raw/film.mp4 HTTP/1.1\r\nHost: 127.0.0.1:${preview.port}\r\n\r\n`);
+    return socket;
+  });
+  await sleep(500);
+  const held = process.memoryUsage().arrayBuffers - before;
+  for (const socket of clients) socket.destroy();
+  assert.ok(held < size, `${held} bytes held for clients that read nothing`);
+  assert.equal(streams.length, 11);
+  await until(() => streams.every((stream) => stream.closed), "the files to be closed");
+});
+
+test("a file that cannot be opened is 404", async (t) => {
+  writeFileSync(join(design, "site.css"), "p{}");
+  const open = fs.createReadStream;
+  replaceOpen(t, () => open(join(design, "gone.css")));
+  assertNotFound(await get(`${o}/raw/site.css`));
+});
+
+test("a page over 5 MB is 413", async () => {
+  const limit = 5 * 1024 * 1024;
+  writeFileSync(file, "x".repeat(limit));
+  assert.equal((await get(`${o}/raw/landing.html`)).status, 200);
+  writeFileSync(file, "x".repeat(limit + 1));
+  const refused = await get(`${o}/raw/landing.html`);
+  assert.deepEqual([refused.status, refused.body], [413, '{"error":"too-large"}']);
+});
+
+test("the server holds at most 128 connections", async () => {
+  let closed = 0;
+  const sockets = Array.from({ length: 140 }, () => {
+    const socket = connect(preview.port, "127.0.0.1");
+    socket.on("error", () => {});
+    socket.on("close", () => {
+      closed += 1;
+    });
+    return socket;
+  });
+  try {
+    await until(() => closed >= 12, "the connections over the limit to be closed");
+    await sleep(200);
+    assert.equal(closed, 12);
+  } finally {
+    for (const socket of sockets) socket.destroy();
+  }
+  await until(() => closed === 140, "the rest to close");
+  await until(async () => (await get(`${o}/api/state`).catch(() => null))?.status === 200, "an answer once there is room");
+});
+
+test("options that make no sense are refused with a plain message", async () => {
+  const outside = mkdtempSync(join(tmpdir(), "plumb-outside-"));
+  try {
+    symlinkSync(outside, join(project, "elsewhere"), "junction");
+    const refused = async (options, name, message) => {
+      const label = JSON.stringify(options);
+      const result = await start(options).then((server) => server.close(), (error) => error);
+      assert.ok(result instanceof Error, `${label} was accepted`);
+      assert.equal(result.name, name, label);
+      assert.match(result.message, message, label);
+    };
+    for (const idleMs of ["12h", "1000", null]) await refused({ idleMs }, "TypeError", /^idleMs must be/);
+    for (const idleMs of [0, -1, NaN, Infinity]) await refused({ idleMs }, "RangeError", /^idleMs must be/);
+    for (const port of ["4400", 80.5, null, NaN]) await refused({ port }, "TypeError", /^port must be/);
+    for (const port of [-1, 65536]) await refused({ port }, "RangeError", /^port must be/);
+    for (const root of ["", undefined, null, 5]) await refused({ root }, "TypeError", /^root must be/);
+    for (const root of ["..", "../..", outside, "elsewhere", "none", "secret.txt"]) await refused({ root }, "RangeError", /^root must be/);
+  } finally {
+    rmSync(outside, cleanup);
+  }
+  for (const root of [".", "./design", design]) extra.push(await start({ root }));
 });
 
 test("paths that leave the folder or name a dot file are 404", async () => {
@@ -264,16 +365,36 @@ test("a body that is not JSON is 400, not application/json is 415, over 16 KB is
   assert.equal((await state(o, "?screen=landing")).comments.length, 1);
 });
 
-test("a sender that hangs up halfway through a body leaves the server running", async () => {
-  await new Promise((resolve, reject) => {
-    const socket = connect(preview.port, "127.0.0.1", () => {
-      const head = `POST ${o}/api/comments HTTP/1.1\r\nHost: x\r\nContent-Type: ${JSON_TYPE}\r\nContent-Length: 100\r\n\r\n{`;
-      socket.write(head, () => socket.destroy());
+test("a sender that hangs up halfway through a body stores nothing and leaves the server running", async () => {
+  // A whole comment, but fewer bytes than announced: taking the hang-up for the end would store it.
+  const body = JSON.stringify(comment());
+  const received = [];
+  const requests = channel("http.server.request.start");
+  const note = ({ request: incoming }) => received.push(incoming);
+  requests.subscribe(note);
+  try {
+    const socket = connect(preview.port, "127.0.0.1");
+    socket.write(
+      `POST ${o}/api/comments HTTP/1.1\r\nHost: 127.0.0.1:${preview.port}\r\nContent-Type: ${JSON_TYPE}\r\n` +
+        `Content-Length: ${body.length + 10}\r\nExpect: 100-continue\r\n\r\n`,
+    );
+    const [first] = await once(socket, "data");
+    assert.match(first.toString(), /^HTTP\/1\.1 100 /);
+    let taken = 0;
+    received[0].on("data", (chunk) => {
+      taken += chunk.length;
     });
-    socket.on("close", resolve);
-    socket.on("error", reject);
-  });
-  assert.equal((await get(`${o}/api/state`)).status, 200);
+    socket.write(body);
+    await until(() => taken === body.length, "the server to read what was sent");
+    socket.destroy();
+    await until(() => received[0].closed, "the server to notice");
+    assert.equal(received[0].errored?.code, "ECONNRESET");
+  } finally {
+    requests.unsubscribe(note);
+  }
+  const after = await get(`${o}/api/state?screen=landing`);
+  assert.equal(after.status, 200);
+  assert.deepEqual(JSON.parse(after.body).comments, []);
 });
 
 test("a full comment is 409 and a screen the link does not serve is 404", async () => {

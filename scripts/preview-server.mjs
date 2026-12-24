@@ -1,16 +1,21 @@
 // The preview's web server: a design folder behind two secret links, the owner's (live) and the reviewers' (released).
 // Requests may come from the internet through a tunnel, so everything in one is untrusted.
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { copyFileSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, watch } from "node:fs";
+import { once } from "node:events";
+import { copyFileSync, createReadStream, mkdirSync, readdirSync, realpathSync, rmSync, statSync, watch } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { pipeline, Readable } from "node:stream";
 
 import { FRAME_CSP, framePage, injectPointer } from "./preview-page.mjs";
 import { addComment, addReply, ensurePlumbDir, loadScreen, removeComment, screenName, setResolved, StoreError } from "./preview-store.mjs";
 
 const HOST = "127.0.0.1";
 const BODY_LIMIT = 16 * 1024;
+// A page is held in memory while it is sent, since a script is added to it; other files are streamed.
+const PAGE_LIMIT = 5 * 1024 * 1024;
+const CONNECTIONS = 128;
 const WATCH_DEBOUNCE_MS = 150;
 const RELEASES_KEPT = 10;
 const REVIEWER_POSTS = 20;
@@ -42,8 +47,9 @@ const TYPES = {
 };
 // The address holds the secret and a design may load things from other sites, so no referrer is ever sent.
 const COMMON_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
-// A design opened outside the frame gets an origin of its own too, so its scripts cannot call the API.
-const PAGE_SANDBOX = { "Content-Security-Policy": "sandbox allow-scripts allow-forms" };
+// Every raw file, since more than HTML can run scripts when opened by itself (SVG does). Without the server's origin
+// they cannot call the API; the design's frame has no origin either, so its fonts need the open Allow-Origin.
+const RAW_HEADERS = { "Content-Security-Policy": "sandbox allow-scripts allow-forms", "Access-Control-Allow-Origin": "*" };
 const STORE_STATUS = { invalid: 400, full: 409, "not-found": 404 };
 
 class HttpError extends Error {
@@ -123,6 +129,25 @@ function releaseNumbers(releasedDir) {
   }
 }
 
+async function readPage(file) {
+  try {
+    if (statSync(file).size <= PAGE_LIMIT) return injectPointer(await readFile(file, "utf8"));
+  } catch {
+    throw notFound();
+  }
+  throw new HttpError(413, "too-large");
+}
+
+async function openFile(file) {
+  const stream = createReadStream(file);
+  try {
+    await once(stream, "open");
+  } catch {
+    throw notFound();
+  }
+  return stream;
+}
+
 function readBody(req) {
   return new Promise((done, fail) => {
     const chunks = [];
@@ -187,7 +212,28 @@ function listen(server, port) {
   });
 }
 
+function isFolderWithin(parent, folder) {
+  try {
+    const below = relative(realpathSync.native(parent), realpathSync.native(folder));
+    return !isAbsolute(below) && below.split(sep)[0] !== ".." && statSync(folder).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function checkOptions({ projectDir, root, port, idleMs }) {
+  if (typeof idleMs !== "number") throw new TypeError("idleMs must be a number of milliseconds");
+  if (!Number.isFinite(idleMs) || idleMs <= 0) throw new RangeError("idleMs must be more than 0 and finite");
+  if (!Number.isInteger(port)) throw new TypeError("port must be a whole number");
+  if (port < 0 || port > 65535) throw new RangeError("port must be from 0 to 65535");
+  if (typeof root !== "string" || root === "") throw new TypeError("root must be the path of the design folder");
+  if (!isFolderWithin(projectDir, resolve(projectDir, root))) {
+    throw new RangeError("root must be an existing folder, the project folder or one inside it");
+  }
+}
+
 export async function createPreview({ projectDir, root, port = 4400, idleMs = 12 * 3600e3, now = Date.now }) {
+  checkOptions({ projectDir, root, port, idleMs });
   const designDir = resolve(projectDir, root);
   // Asked for at each use, since the user may delete the folder while the server runs.
   const plumbDir = () => ensurePlumbDir(projectDir);
@@ -293,16 +339,9 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   async function answerRaw(role, address) {
     const file = rawFile(servedDir(role), address);
     if (file === null) throw notFound();
-    let body;
-    try {
-      body = await readFile(file);
-    } catch {
-      throw notFound();
-    }
     const type = TYPES[extname(file).toLowerCase()] ?? "application/octet-stream";
-    const headers = { "Content-Type": type, "Access-Control-Allow-Origin": "*" };
-    if (type !== HTML) return { status: 200, headers, body };
-    return { status: 200, headers: { ...headers, ...PAGE_SANDBOX }, body: injectPointer(body.toString("utf8")) };
+    const body = await (type === HTML ? readPage(file) : openFile(file));
+    return { status: 200, headers: { ...RAW_HEADERS, "Content-Type": type }, body };
   }
 
   function answerPage(role) {
@@ -344,8 +383,11 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   const server = createServer(async (req, res) => {
     const { status, headers, body } = await answer(req).catch(answerError);
     res.writeHead(status, { ...COMMON_HEADERS, ...headers });
-    res.end(body);
+    // Closes the file when the client leaves, and drops the client when the file cannot be read to its end.
+    if (body instanceof Readable) pipeline(body, res, () => {});
+    else res.end(body);
   });
+  server.maxConnections = CONNECTIONS;
 
   try {
     await listen(server, port);
