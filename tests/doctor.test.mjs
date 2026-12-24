@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { browserCheck, firstLine, githubCheck, githubSignedIn, nodeCheck, report } from "../scripts/doctor.mjs";
+import { browserCheck, firstLine, githubCheck, githubSignedIn, nodeCheck, report, tunnelCheck } from "../scripts/doctor.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "doctor.mjs");
 
@@ -38,11 +38,36 @@ test("a command that does not exist yields null, one that runs yields its first 
   assert.match(firstLine(process.execPath, ["--version"]), /^v\d+\./);
 });
 
-test("the report has one line per check and the command prints three", () => {
+test("a missing tunnel program is reported as needed only for sharing", () => {
+  assert.equal(tunnelCheck(null).ok, false);
+  assert.match(tunnelCheck(null).detail, /only to share/);
+  assert.equal(tunnelCheck("cloudflared").ok, true);
+});
+
+test("a tunnel program too old to limit a share to named people is said to be", () => {
+  const detail = (version) => tunnelCheck("/usr/bin/cloudflared", version).detail;
+  const said = (number) => detail(`cloudflared version ${number} (built 2026-01-01-0000 UTC)`);
+  for (const old of ["2026.8.0", "2026.9.1", "2025.12.3"]) {
+    assert.match(said(old), /; too old to limit a share to named people \(needs 2026\.9\.2 or newer\)$/, old);
+  }
+  for (const enough of ["2026.9.2", "2026.11.1", "2027.1.0"]) assert.doesNotMatch(said(enough), /too old/, enough);
+  assert.match(said("2026.9.2"), /2026\.9\.2/);
+});
+
+test("a tunnel program whose version cannot be read is still present", () => {
+  for (const version of [null, "", "something else"]) {
+    const check = tunnelCheck("/usr/bin/cloudflared", version);
+    assert.equal(check.ok, true);
+    assert.equal(check.detail, "/usr/bin/cloudflared, version unknown");
+  }
+});
+
+test("the report has one line per check and the command prints four", () => {
   assert.equal(report([{ name: "a", ok: true, detail: "x" }, { name: "b", ok: false, detail: "y" }]), "ok      a: x\nmissing b: y");
   const result = spawnSync(process.execPath, [script], { encoding: "utf8" });
   assert.equal(result.status, 0);
   const lines = result.stdout.trim().split("\n");
-  assert.equal(lines.length, 3);
+  assert.equal(lines.length, 4);
   assert.match(lines[0], /^ok {6}node: Node \d+/);
+  assert.match(lines[3], /^(ok {5}|missing) tunnel: /);
 });

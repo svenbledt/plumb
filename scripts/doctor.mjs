@@ -6,10 +6,13 @@ import { isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { onPath } from "./on-path.mjs";
+import { findTunnel } from "./preview-tunnel.mjs";
 import { findBrowser } from "./screenshot.mjs";
 
 const MIN_NODE_MAJOR = 20;
 const TIMEOUT_MS = 8000;
+// The first cloudflared that takes --allowed-mail.
+const MAIL_VERSION = [2026, 9, 2];
 
 // The first line a command prints, or null when it is absent, fails or hangs.
 export function firstLine(command, args) {
@@ -52,10 +55,22 @@ export function githubCheck(version = firstLine("gh", ["--version"]), signedIn =
     : { name: "gh", ok: false, detail: `${version}, not signed in; run gh auth login to let Plumb post an issue for you` };
 }
 
+const readVersion = (program) => (program === null ? null : firstLine(program, ["--version"]));
+
+export function tunnelCheck(found = findTunnel(), version = readVersion(found)) {
+  if (!found) return { name: "tunnel", ok: false, detail: "cloudflared not found; needed only to share a design with people elsewhere" };
+  const number = /\bversion (\d+)\.(\d+)\.(\d+)/.exec(version ?? "")?.slice(1).map(Number);
+  if (!number) return { name: "tunnel", ok: true, detail: `${found}, version unknown` };
+  const differs = number.findIndex((part, index) => part !== MAIL_VERSION[index]);
+  const old = differs !== -1 && number[differs] < MAIL_VERSION[differs];
+  const note = old ? `; too old to limit a share to named people (needs ${MAIL_VERSION.join(".")} or newer)` : "";
+  return { name: "tunnel", ok: true, detail: `${found}, version ${number.join(".")}${note}` };
+}
+
 export function report(checks) {
   return checks.map((check) => `${check.ok ? "ok     " : "missing"} ${check.name}: ${check.detail}`).join("\n");
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  process.stdout.write(`${report([nodeCheck(), browserCheck(), githubCheck()])}\n`);
+  process.stdout.write(`${report([nodeCheck(), browserCheck(), githubCheck(), tunnelCheck()])}\n`);
 }

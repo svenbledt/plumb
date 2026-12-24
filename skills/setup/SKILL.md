@@ -23,10 +23,10 @@ Check quietly, then show the user one short table: what Plumb uses, whether it i
 | Node 20 or newer | `node --version` | the contrast, screenshot and token tools, and in Claude Code the two hooks | contrast and screenshots by other means; in Claude Code, no design reminder at session start and no colour notes |
 | Chrome, Edge or Chromium | the doctor script below | Plumb looking at its own designs | Plumb asks the user to be its eyes |
 | A browser tool in the session | your tool list (a browser extension or built-in browser, Playwright) | checking hover, focus and other states | still images only |
-| The Claude artifacts connection (Claude only) | your tool list (an artifacts `guide` tool) | building the design as a Claude Design artifact | the design is a local HTML file, as it always is in other agents |
 | A documentation or search tool | your tool list (a documentation lookup such as Context7, web search, a fetch tool) | checking that a recommended library or browser feature is current | suggestions from memory, marked as possibly dated |
 | Superpowers | your skill list (a `writing-plans` skill) | implementing an approved design with plans and reviews | Plumb's own shorter plan, build and check steps |
 | GitHub CLI, signed in | the doctor script below | posting a feedback issue for the user | Plumb gives a link to open by hand |
+| The tunnel program (`cloudflared`) | the doctor script below | sharing a design by link with people elsewhere | the preview works on this machine only |
 
 With Node present, one command covers the programs:
 `node "<scripts>/doctor.mjs"`, where `<scripts>` is the plugin's `scripts` folder, `../../scripts` from the folder this file
@@ -61,8 +61,6 @@ What each one takes:
   unusual place, set `PLUMB_BROWSER` to its path. Otherwise the package manager installs Chromium or Chrome.
 - **A browser tool**: this is an extension or connection the user enables in their agent's own settings. Tell them
   where; you cannot enable it for them.
-- **The artifacts connection**: in Claude, likewise a connection in the user's settings; say that the design will
-  be a local file until it is there. In another agent there is nothing to install: do not list it as missing.
 - **A documentation or search tool**: a connection or plugin the user adds in their agent's own settings (a
   documentation lookup, or web search where their plan has it). Tell them where; you cannot enable it for them.
 - **Superpowers**: a plugin with its own install step per agent. In Claude Code the user runs
@@ -71,6 +69,11 @@ What each one takes:
   they start a new session.
 - **GitHub CLI**: the package manager (`winget install GitHub.cli`, `brew install gh`), then `gh auth login`, which
   the user completes in their browser.
+- **The tunnel program**: the package manager (`winget install Cloudflare.cloudflared`, `brew install cloudflared`,
+  Cloudflare's package repository on Linux; look the current command up when a documentation tool is there), with no
+  account and no sign-in. Limiting a share to named people needs version 2026.9.2 or newer. Offer it once and do not
+  press: one line on what it is for, that everything else works without it, and that `plumb:remote-share` sets it up
+  whenever they want it. It does not count as missing for the task unless the user asked to share.
 
 Skipping is always allowed and is never argued with. Say in a line what Plumb will do instead.
 
