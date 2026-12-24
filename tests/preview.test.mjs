@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer as createWebServer, request } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -28,7 +28,8 @@ let children;
 let ledger;
 
 beforeEach(() => {
-  project = mkdtempSync(join(tmpdir(), "plumb-cli-"));
+  // The real path, which a command run in it prints: on macOS the folder for temporary files is behind a link.
+  project = realpathSync.native(mkdtempSync(join(tmpdir(), "plumb-cli-")));
   plumbDir = join(project, ".plumb");
   stateFile = join(plumbDir, "preview.json");
   mkdirSync(join(project, "design"));
