@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer as createWebServer, request } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -36,14 +36,17 @@ beforeEach(() => {
 
 afterEach(async () => {
   // Asked to stop first: a killed server on Windows cannot end its tunnel.
-  if (existsSync(stateFile)) await run(["stop"]);
+  const stopped = existsSync(stateFile) ? await run(["stop"]) : null;
   for (const child of children) {
     if (child.exitCode === null && child.signalCode === null) {
       child.kill("SIGKILL");
       await once(child, "exit");
     }
   }
+  const left = existsSync(stateFile);
   rmSync(project, cleanup);
+  // A server that runs on by itself would outlive the tests, so one that may still be there fails its test.
+  assert.equal(left, false, `a state file was left behind; stop said: ${stopped?.stderr}`);
 });
 
 // The tests' own tunnel settings and PATH never reach a child unless a test gives them.
@@ -73,8 +76,9 @@ async function until(check, what, limitMs = 10_000) {
   }
 }
 
+// Kept in the foreground, for the tests that need the server's process: its id, its end or a signal to it.
 async function serve(args = [], env) {
-  const server = start(["serve", "--port", "0", ...args], env);
+  const server = start(["serve", "--foreground", "--port", "0", ...args], env);
   await until(() => OWNER.test(server.output.stdout) || server.child.exitCode !== null, "the owner line");
   assert.match(server.output.stdout, OWNER, server.output.stderr);
   return { ...server, url: OWNER.exec(server.output.stdout)[1] };
@@ -125,6 +129,82 @@ test("serve prints the owner's link and writes the state file; stop removes it",
   assert.equal(await isAlive(state), false);
 });
 
+// Through pipes and blocking, as a coding agent runs a command: it hangs if the server holds on to either pipe.
+function serveDetached(args = [], options = {}) {
+  const result = spawnSync(process.execPath, [script, "serve", "--port", "0", ...args], { cwd: project, env: environment(), encoding: "utf8", timeout: 20_000, killSignal: "SIGKILL", ...options });
+  assert.equal(result.error, undefined);
+  return result;
+}
+
+test("serve returns with the owner's link and the server runs on by itself until stop", async () => {
+  const result = serveDetached();
+  assertRun(result, 0);
+  assert.equal(result.stderr, "");
+  const state = readState(plumbDir);
+  assert.equal(result.stdout, `owner: ${state.url}\n`);
+  assert.notEqual(state.pid, result.pid);
+  await sleep(500);
+  assert.equal((await get(`${state.url}raw/landing.html`)).status, 200);
+  assert.equal(serveDetached().stdout, `owner: ${state.url}\n`, "a second serve names the same server");
+  assertRun(await run(["stop"]), 0, "stopped\n");
+  assert.equal(existsSync(stateFile), false);
+  await until(() => !running(state.pid), "the server's process to end");
+});
+
+test("a server of its own does not keep the project folder from being deleted", async () => {
+  mkdirSync(join(project, "mocks"));
+  writeFileSync(join(project, "mocks", "home.html"), "<p>home</p>");
+  assertRun(serveDetached(["mocks/home.html", "--project", project], { cwd: tmpdir() }), 0);
+  const { url, pid } = readState(plumbDir);
+  assert.equal((await get(`${url}raw/home.html`)).status, 200);
+  try {
+    rmSync(project, cleanup);
+    assert.equal(existsSync(project), false);
+  } finally {
+    await fetch(`${url}api/stop`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    await until(() => !running(pid), "the server's process to end");
+  }
+});
+
+test("a server that cannot start says why in one line, exit 1", () => {
+  // A folder in the state file's place, which only the server's own process runs into.
+  ensurePlumbDir(project);
+  mkdirSync(stateFile);
+  const result = serveDetached();
+  rmSync(stateFile, cleanup);
+  assertRun(result, 1, "");
+  assert.match(result.stderr, /^the preview could not start: .*(EPERM|EISDIR|ENOTEMPTY|EEXIST|EACCES).*\n$/);
+});
+
+test("two serves at once end up with one server", async () => {
+  const [one, two] = await Promise.all([run(["serve", "--port", "0"]), run(["serve", "--port", "0"])]);
+  assertRun(one, 0, `owner: ${readState(plumbDir).url}\n`);
+  assertRun(two, 0, one.stdout);
+});
+
+test("stopping a server of its own ends its tunnel", async () => {
+  // Node stands in for the program. The server works in no folder of the test's, so the stand-in's part is preloaded:
+  // it names an address and waits, before Node would look for a file called "tunnel".
+  const pidFile = join(project, "tunnel.pid");
+  const preload = join(project, "preload.cjs").replaceAll("\\", "/");
+  writeFileSync(preload, `if (/(^|[\\\\/])tunnel$/.test(process.argv[1] ?? "")) {
+    require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+    require("node:fs").writeSync(2, "https://quiet-river-fake.trycloudflare.com\\n");
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60_000);
+    process.exit(2);
+  }`);
+  // A relative path is meant from the folder of whoever ran serve.
+  (process.platform === "win32" ? copyFileSync : symlinkSync)(process.execPath, join(project, "stand-in.exe"));
+  const env = environment({ PLUMB_TUNNEL: "./stand-in.exe", NODE_OPTIONS: `--require "${preload}"` });
+  assertRun(serveDetached([], { env }), 0);
+  assertRun(await run(["release"]), 0);
+  assertRun(await run(["share"], env), 0);
+  const pids = [Number(readFileSync(pidFile, "utf8")), readState(plumbDir).pid];
+  assert.deepEqual(pids.map(running), [true, true]);
+  assertRun(await run(["stop"]), 0, "stopped\n");
+  await until(() => !pids.some(running), "the server and its tunnel to end");
+});
+
 test("serve takes a file for its folder, and --project from elsewhere", async () => {
   mkdirSync(join(project, "mocks"));
   writeFileSync(join(project, "mocks", "home.html"), "<p>home</p>");
@@ -136,10 +216,12 @@ test("serve refuses a root that would release more than a design", async () => {
   for (const folder of ["site/.git", "other/.plumb", "kept/.git/design"]) mkdirSync(join(project, folder), { recursive: true });
   writeFileSync(join(project, "index.html"), "<p>index</p>");
   for (const root of [".", "index.html", "site", "other", "other/.plumb", "kept/.git/design", "..", "none"]) {
-    const result = await run(["serve", root, "--port", "0"]);
-    assertRun(result, 1, "");
-    assert.equal(result.stderr.trim().split("\n").length, 1, `${root}: ${result.stderr}`);
-    assert.equal(existsSync(stateFile), false, root);
+    for (const how of [[], ["--foreground"]]) {
+      const result = await run(["serve", root, "--port", "0", ...how]);
+      assertRun(result, 1, "");
+      assert.match(result.stderr, /^(there is no design|the project folder|the design folder|a folder that)[^\n]+\n$/, root);
+      assert.equal(existsSync(stateFile), false, root);
+    }
   }
 });
 
@@ -399,7 +481,7 @@ test("unknown commands and bad flags exit 1 with a usage line", async () => {
   const wrong = [
     [], ["dance"], ["status", "--nope"], ["status", "extra"], ["status", "--all"], ["serve", "a", "b"], ["serve", "--port", "x"],
     ["serve", "--port", "65536"], ["share", "--for", "0"], ["share", "--for", "169"], ["share", "--for", "soon"],
-    ["share", "--allow", "not-an-address"], ["share", "--allow"], ["reply", "c1"], ["reply", "c1", "two", "words"], ["resolve"],
+    ["stop", "--foreground"], ["share", "--allow", "not-an-address"], ["share", "--allow"], ["reply", "c1"], ["reply", "c1", "two", "words"], ["resolve"],
   ];
   for (const args of wrong) assert.throws(() => parseArgs(args), { name: "UsageError" }, args.join(" "));
   for (const args of [[], ["dance"], ["share", "--for", "200"]]) {
@@ -414,6 +496,7 @@ test("parseArgs reads each command's flags", () => {
   assert.deepEqual([share.command, share.project, share.allow, share.hours], ["share", "p", ["a@b.co", "*@c.de"], 168]);
   assert.deepEqual([parseArgs(["share"]).hours, parseArgs(["share"]).allow], [24, []]);
   assert.deepEqual([parseArgs(["serve"]).port, parseArgs(["serve", "--port", "0"]).port], [4400, 0]);
+  assert.deepEqual([parseArgs(["serve"]).foreground, parseArgs(["serve", "--foreground"]).foreground], [false, true]);
   assert.deepEqual(parseArgs(["reply", "c1", "--", "- done"]).args, ["c1", "- done"]);
 });
 

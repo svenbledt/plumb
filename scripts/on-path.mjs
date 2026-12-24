@@ -32,11 +32,11 @@ export function endings(name, env) {
 }
 
 // The full path of a program in PATH's folders, or null. The working folder is left out, since a project can put a
-// program of its own there.
-export function onPath(name, env = process.env) {
+// program of its own there, and so is the project's folder for a process that works elsewhere.
+export function onPath(name, env = process.env, project = process.cwd()) {
   for (const entry of variable(env, "PATH").split(delimiter)) {
     const folder = windows ? entry.replaceAll('"', "") : entry;
-    if (!isAbsolute(folder) || sameFolder(folder, process.cwd())) continue;
+    if (!isAbsolute(folder) || [process.cwd(), project].some((one) => sameFolder(folder, one))) continue;
     const found = endings(name, env).map((ending) => join(folder, name + ending)).find(runnable);
     if (found) return found;
   }

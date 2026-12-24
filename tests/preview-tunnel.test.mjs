@@ -183,6 +183,10 @@ test("a bare name in PLUMB_TUNNEL is looked for in PATH, never in the working fo
       assert.equal(findTunnel(env(name, "", ".", planted)), null, name);
       assert.equal(findTunnel(env(name, planted, installed)), join(installed, file), name);
     }
+    // A server of its own works in another folder, and leaves the project's out all the same.
+    process.chdir(before);
+    assert.equal(findTunnel(env("my-tunnel", planted), planted), null);
+    assert.equal(findTunnel(env("my-tunnel", planted, installed), planted), join(installed, file));
   } finally {
     process.chdir(before);
   }

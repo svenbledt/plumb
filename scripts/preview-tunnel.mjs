@@ -25,16 +25,16 @@ export class TunnelError extends Error {
 }
 
 // The program PLUMB_TUNNEL names, or null. A bare name is never started as given: see on-path.mjs.
-function namedTunnel(named, env) {
-  if (!/[\\/]/.test(named)) return onPath(named, env);
+function namedTunnel(named, env, project) {
+  if (!/[\\/]/.test(named)) return onPath(named, env, project);
   const isFile = (path) => statSync(path, { throwIfNoEntry: false })?.isFile();
   // Windows itself adds a missing .exe when it starts a program, so such a path is a usable one.
   return ["", ...endings(named, env)].map((ending) => named + ending).find(isFile) ?? null;
 }
 
-export function findTunnel(env = process.env) {
-  if (env.PLUMB_TUNNEL) return namedTunnel(env.PLUMB_TUNNEL, env);
-  const program = onPath("cloudflared", env);
+export function findTunnel(env = process.env, project = undefined) {
+  if (env.PLUMB_TUNNEL) return namedTunnel(env.PLUMB_TUNNEL, env, project);
+  const program = onPath("cloudflared", env, project);
   if (program === null) return null;
   const result = spawnSync(program, ["--version"], { env, stdio: "ignore", timeout: FIND_TIMEOUT_MS, windowsHide: true });
   return !result.error && result.status === 0 ? program : null;

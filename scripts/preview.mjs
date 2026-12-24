@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 // Starts the preview server and talks to it. Usage: node preview.mjs <command> [--project <dir>]
+import { spawn } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs as readArgs } from "node:util";
 
 import { createPreview } from "./preview-server.mjs";
 import { addReply, ensurePlumbDir, listComments, setResolved, StoreError } from "./preview-store.mjs";
-import { findTunnel, validEmail } from "./preview-tunnel.mjs";
+import { findTunnel, startTunnel, validEmail } from "./preview-tunnel.mjs";
 
 const USAGE =
-  "usage: node preview.mjs serve [<file or folder>] [--port <n>] | release | share [--allow <email>]... [--for <hours>]" +
+  "usage: node preview.mjs serve [<file or folder>] [--port <n>] [--foreground] | release | share [--allow <email>]... [--for <hours>]" +
   " | unshare | status | comments [--all] [--json] | reply <id> <text> | resolve <id> | stop   [--project <dir>]";
 const NO_TUNNEL = "no tunnel program found; run plumb:remote-share to set one up";
 const NO_SERVER = "no preview server is running; start one with: node preview.mjs serve";
@@ -27,10 +28,11 @@ const BUSY_MS = 5000;
 // A share waits for the tunnel's address and a release copies the whole design.
 const ASK_MS = 60_000;
 const STOP_MS = 15_000;
+const START_MS = 10_000;
 
 // The arguments each command takes, fewest and most, and the flags besides --project.
 const COMMANDS = {
-  serve: [0, 1, "port"],
+  serve: [0, 1, "port", "foreground"],
   release: [0, 0],
   share: [0, 0, "allow", "for"],
   unshare: [0, 0],
@@ -43,6 +45,7 @@ const COMMANDS = {
 const OPTIONS = {
   project: { type: "string" },
   port: { type: "string" },
+  foreground: { type: "boolean" },
   allow: { type: "string", multiple: true },
   for: { type: "string" },
   all: { type: "boolean" },
@@ -91,6 +94,7 @@ export function parseArgs(argv) {
     args,
     project: values.project,
     port: wholeNumber(values.port, DEFAULT_PORT, 0, 65535, "--port"),
+    foreground: values.foreground ?? false,
     hours: wholeNumber(values.for, DEFAULT_HOURS, 1, MAX_HOURS, "--for"),
     allow,
     all: values.all ?? false,
@@ -113,13 +117,17 @@ export function readState(plumbDir) {
   return usable && typeof secret === "string" && /^[\w-]+$/.test(secret) && typeof url === "string" ? { pid, port, secret, url } : null;
 }
 
-// The owner's secret is in it, so only the user may read it.
-function writeState(plumbDir, state) {
+// The owner's secret is in it, so only the user may read it. A file written since `replaced` was read belongs to a
+// server that started at the same time: it is returned and left alone, or nothing could stop that server any more.
+function writeState(plumbDir, state, replaced) {
   const temporary = `${stateFile(plumbDir)}.${process.pid}.tmp`;
   try {
     rmSync(temporary, { force: true });
     writeFileSync(temporary, `${JSON.stringify(state)}\n`, { mode: 0o600, flag: "wx" });
+    const other = readState(plumbDir);
+    if (other && other.secret !== replaced?.secret) return other;
     renameSync(temporary, stateFile(plumbDir));
+    return null;
   } finally {
     rmSync(temporary, { force: true });
   }
@@ -253,11 +261,57 @@ function designRoot(projectDir, given) {
   return root;
 }
 
-async function serve(projectDir, { args, port }) {
+async function serve(projectDir, { args, port, foreground }) {
   const plumbDir = ensurePlumbDir(projectDir);
   const running = readState(plumbDir);
   if (running && (await answers(running, plumbDir))) return print(`owner: ${running.url}`);
-  const preview = await createPreview({ projectDir, root: designRoot(projectDir, args[0] ?? "design"), port });
+  const root = designRoot(projectDir, args[0] ?? "design");
+  if (foreground) await serveHere(projectDir, { plumbDir, root, port, replaced: running });
+  else print(`owner: ${await startServer(projectDir, { plumbDir, root, port })}`);
+}
+
+// Runs the server as a process of its own, so that it neither holds up the command's caller nor ends with it.
+// Resolves with the owner's link once the server answers.
+async function startServer(projectDir, { plumbDir, root, port }) {
+  // The server works in another folder, which a relative path would then start from.
+  const named = process.env.PLUMB_TUNNEL;
+  if (named && /[\\/]/.test(named)) process.env.PLUMB_TUNNEL = resolve(named);
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(import.meta.url), "serve", "--foreground", "--port", String(port), "--project", projectDir, "--", root],
+    // Windows does not let go of a folder a process works in, so that is not the project's. The channel is for the
+    // reason of a failure only; unlike a pipe, it does the server no harm when this end closes.
+    { cwd: parse(process.execPath).root, detached: true, stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true },
+  );
+  let reason;
+  let ended = false;
+  child.on("message", ({ error }) => (reason = error));
+  child.on("error", (error) => {
+    reason = error.message;
+    ended = true;
+  });
+  child.on("exit", (status, signal) => {
+    reason ??= `its process ended with ${signal ?? `status ${status}`}`;
+    ended = true;
+  });
+  for (const end = Date.now() + START_MS; Date.now() < end; await sleep(50)) {
+    // Read before the look at the file, which another server may have written just before this one gave way to it.
+    const over = ended && !child.connected;
+    const state = readState(plumbDir);
+    if (state && (await isAlive(state))) {
+      if (child.connected) child.disconnect();
+      child.unref();
+      return state.url;
+    }
+    if (over) throw new CliError(`the preview could not start: ${reason}`);
+  }
+  child.kill("SIGKILL");
+  throw new CliError(`the preview could not start: its server did not answer within ${START_MS / 1000} seconds`);
+}
+
+async function serveHere(projectDir, { plumbDir, root, port, replaced }) {
+  const tunnel = (options) => startTunnel({ ...options, command: findTunnel(process.env, projectDir) });
+  const preview = await createPreview({ projectDir, root, port, tunnel });
 
   let ending;
   const end = () =>
@@ -276,7 +330,12 @@ async function serve(projectDir, { args, port }) {
   preview.onStop(end);
 
   try {
-    writeState(plumbDir, { pid: process.pid, port: preview.port, secret: preview.ownerSecret, url: preview.ownerUrl });
+    const state = { pid: process.pid, port: preview.port, secret: preview.ownerSecret, url: preview.ownerUrl };
+    for (let other = replaced; (other = writeState(plumbDir, state, other)); ) {
+      if (!(await answers(other, plumbDir))) continue;
+      await preview.close();
+      return print(`owner: ${other.url}`);
+    }
   } catch (error) {
     await preview.close();
     throw error;
@@ -308,7 +367,7 @@ async function expect(state, path, body, failures = {}) {
 }
 
 async function share(projectDir, { allow, hours }) {
-  if (!findTunnel()) throw new CliError(NO_TUNNEL, EXIT.noTunnel);
+  if (!findTunnel(process.env, projectDir)) throw new CliError(NO_TUNNEL, EXIT.noTunnel);
   const value = await expect(await server(projectDir), "share", { allow, hours }, {
     "no-release": "nothing is released yet; run release first",
     shared: "the preview is already shared; run unshare first",
@@ -390,6 +449,8 @@ async function main(argv) {
   } catch (error) {
     const message = error instanceof StoreError && error.code === "not-found" ? NO_COMMENT : error.message;
     process.stderr.write(`${oneLine(message)}\n`);
+    // A server started by another serve has no output of its own, and tells that one.
+    if (process.connected) process.send({ error: oneLine(message) });
     if (error instanceof UsageError) process.stderr.write(`${USAGE}\n`);
     process.exitCode = error.exit ?? 1;
   }
