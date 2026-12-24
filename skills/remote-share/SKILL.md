@@ -44,8 +44,9 @@ about the user's project. Whatever installs, changes the system or needs adminis
 
 ## 3. Something to show
 
-If no server runs, start one as `preview.md` says. Reviewers see the last release only, so `release: 0` means they
-would see nothing.
+If no server runs, start one as `preview.md` says, and let `status` confirm it before you go on to the notice and the
+question. If your agent ends what it starts, the user runs the server from their own terminal, and the share lives as
+long as that server does. Reviewers see the last release only, so `release: 0` means they would see nothing.
 
 Release the current version if it has been looked at. If it has not, or you cannot tell, look at it first as
 `../design/seeing.md` describes; if something is broken, tell the user and let them decide before it is released.
@@ -94,7 +95,7 @@ type a name and need no account, or, with named addresses, that they get the cod
 `status` is the user's alone and is never the one to pass on.
 
 - Exit code 2 although the doctor finds the program: the server was started before the install. Run `stop`, start it
-  again, give the user the new owner link, and run `share` again.
+  again as `preview.md` says, give the user the new owner link, and run `share` again.
 - `share failed`: try once more. If it fails again, stop and say what may be behind it: the network may block the
   tunnel or, with `--allow`, the program may not know the flag, above all when the doctor said `version unknown`.
   Updating the program settles the second. Do not fall back to the plain link without asking.
