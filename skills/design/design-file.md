@@ -47,7 +47,7 @@ The handful of rules that keep the design itself: what the accent is reserved fo
 use, how density changes between screens.
 
 ## Designs
-Each approved design: the screen's name, the link to its artifact or the path of its file, and the date.
+Each approved design: the screen's name, the path of its file, and the date.
 
 ## Decisions
 A dated line per decision that was not obvious, with its reason. Newest first.
@@ -60,4 +60,5 @@ A dated line per decision that was not obvious, with its reason. Newest first.
 - Record a decision the user made as theirs and a call you made as yours ("chosen by the user", "proposed and
   accepted"), so a later session knows what is safe to revisit.
 - When updating, change the value and add a Decisions line. Do not leave the old value beside the new one.
+- A design is recorded by its file's path, never by a preview or share link: both are dead by the next session.
 - Nothing private goes in beyond what the project already holds: no account names, credentials or personal data.

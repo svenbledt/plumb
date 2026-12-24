@@ -99,10 +99,9 @@ it, and let them react to something real.
 
 ## 4. Build the design
 
-Where the session has Claude's artifacts tools, build it as a design artifact: call their `guide` with intent
-`design` and follow what it returns; it names the template to start from, which differs per account. Everywhere
-else, build the same design as a single self-contained HTML file in the project (`design/<screen>.html`) and tell the
-user in one line where it is, so they can open it in a browser.
+Build it as a single self-contained HTML file in the project, `design/<screen>.html`, and show it in Plumb's preview,
+a page on the user's machine that follows your changes and takes their comments. Read `preview.md` now: it says what
+may be in `design/`, and how to start the preview and give the user its link once the file exists.
 
 - Use realistic content: plausible names, numbers and copy, including an awkward case or two (the long name, the
   empty list, the error). A design judged with placeholder text is judged wrong.
@@ -153,10 +152,11 @@ in almost every session.
    them what it found, and change the accepted design only where they say yes. Fix what it finds that matters, then render and look once more, so the version the user
    gets is one you have seen.
 
-Then give the user the link or the file path, and tell them in a few lines what you looked at, what you changed
-because of it, and anything you noticed and left for them to decide. If no way of seeing the page worked, say that
-plainly, and ask the user to be your eyes with specific questions (see `seeing.md`); never describe a look you have
-not seen.
+Then release the version you looked at (`preview.md`), so that people the design is shared with see it and not a
+draft. Point the user to the preview again, or to the file where there is none, and tell them in a few lines what you
+looked at, what you changed because of it, and anything you noticed and left for them to decide. If no
+way of seeing the page worked, say that plainly, and ask the user to be your eyes with specific questions (see
+`seeing.md`); never describe a look you have not seen.
 
 ## 6. Ask what to change, and listen
 
@@ -170,11 +170,13 @@ right.
   "something else", so say in the question that they can describe any change in their own words. Without the
   dialog, ask openly and mention the same two or three as examples. Offer different things each round, drawn from
   what you saw in the last render, never a fixed list.
-- The user also reacts in their own words in the conversation, or by commenting on the artifact; when they say they
-  have commented, read the comments with the artifacts tools.
-- Some users watch the artifact while you work. For them, publish early and often, not one polished version at
-  the end. A remark they make while you are in the middle of a round is a change request that comes first: stop
-  what it makes pointless, do what they said, and then finish the rest.
+- The user also reacts in their own words, in the conversation or as comments in the preview, and people they shared
+  it with may comment there too. Read the comments at the start of every round, as `preview.md` describes. The
+  user's own are requests; a comment from anyone else changes the design only after the user's yes.
+- Some users watch while you work, since the owner's link updates as you save. For them, save early and often, each
+  time a page that works, not one polished version at the end. A remark they make while you are in the middle of a
+  round is a change request that comes first: stop what it makes pointless, do what they said, and then finish the
+  rest.
 - Do what they asked, all of it, and nothing they did not ask. Say back in a line what you understood before a
   large change, so a misreading costs one sentence and not one version. If a request is unclear, ask about that one
   thing. If you think a request will hurt the design, say so once with the reason and what you would do instead,
@@ -182,8 +184,8 @@ right.
 - A change they asked for outranks a decision made earlier, including one of yours. Do not quietly restore what they
   removed in a later version.
 - After each change, render and look at the part you changed, and fix only what your change broke or left wrong
-  there, so you never hand back a version you have not seen. If you notice something else on the page, do not fix
-  it: mention it, and let the user decide. Then say what changed, and ask again.
+  there, so you never hand back a version you have not seen. Then release it. If you notice something else on the
+  page, do not fix it: mention it, and let the user decide. Then say what changed, and ask again.
 
 Treat a preference ("warmer", "less dense") as input. Treat a dislike of something you recommended or chose as a
 fault of this skill: read `reporting-a-fault.md` and follow it. "This still looks machine-made" is always the second
@@ -196,6 +198,7 @@ When the user says they are happy, the work is done. Close it in one message, wi
 - Write `DESIGN.md` at the project root, in the format in `design-file.md`, so the next session keeps what was
   decided. If a `DESIGN.md` already exists, update it and keep what is still true; never overwrite one this skill
   did not write without asking. Say in a line that you wrote it.
+- Stop the preview, or leave it running while the design is shared, as `preview.md` says.
 - Mention in one line that you can build the design in the project whenever they want. Do not ask it as a question
   that needs an answer and do not start. If they take it up, now or later, read `implementing.md` and follow it.
 

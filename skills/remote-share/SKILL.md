@@ -1,0 +1,96 @@
+---
+name: remote-share
+description: Use when the user wants to show a design to someone else by link, such as a customer or a colleague, wants other people to comment on it, asks whether or until when a design is shared, or wants to stop sharing it.
+---
+
+# Sharing a design by link
+
+This gives people elsewhere a link to the design's released version, where they can look and comment. Sharing is the
+one place Plumb sends anything off the user's machine, so nothing is shared before the user has been told what it
+means and has said yes, every time.
+
+The commands are `node "<scripts>/preview.mjs" <command>`, where `<scripts>` is the plugin's `scripts` folder,
+`../../scripts` from the folder this file is in. Run them from the project's root. Read `../design/preview.md` first: it
+says how the preview is started, what its exit codes mean and what may be in the design folder. Where a step asks the
+user something, use the question dialog when your session has one, otherwise plain text. If Node is missing, use the
+setup skill first (`plumb:setup` in Claude Code, `setup` in other agents, else `../setup/SKILL.md`).
+
+## 1. What is there
+
+Run `status`. Exit code 3 (no server is running) and `share: none` both mean that nothing is shared. Go on with step
+2, or, if the user only wanted to stop sharing or to know, say so and stop here.
+
+If a link is shown and the user wants to stop sharing, run `unshare`. When it prints `share: none`, the link is dead.
+If it says the tunnel program did not stop, the link may still be open: tell the user so, and run `stop`.
+
+Otherwise show the link and when it ends, which `status` does not print: read `share.endsAt` (in UTC; give the user
+local time) from the JSON at `<owner link>api/state`. Then ask: keep it as it is, stop sharing, or share again with a
+new limit. Recommend the one that fits what they came for. Sharing again is `unshare` and then steps 2 to 5; it gives
+a new link, and the old one stops working.
+
+## 2. The tunnel program
+
+Run `node "<scripts>/doctor.mjs"` and read its `tunnel:` line. If it says `missing`, install the program together with
+the user the way the setup skill does (its sections "Install what is missing, together" and "The tunnel program"): say
+what it is, a small Cloudflare program that gives a page on this machine a temporary public address, with no account;
+show the exact command for their system; ask; run it on their yes; run the doctor again.
+
+- Still `missing` right after an install that succeeded: this session does not see the new program yet. Say that a new
+  terminal and a new session are needed, and that they can ask to share again there. Do not install it twice.
+- If the user declines, say that the design can still be shown on this machine, and stop here.
+
+## 3. Something to show
+
+If no server runs, start one as `preview.md` says. Reviewers see the last release only, so `release: 0` means they
+would see nothing.
+
+Release the current version if it has been looked at. If it has not, or you cannot tell, look at it first as
+`../design/seeing.md` describes; if something is broken, tell the user and let them decide before it is released.
+Everything in the design folder is released, so check that it holds only what these people may see, and name the
+screens to the user when there is more than one.
+
+## 4. Say what it means, then ask
+
+Before every share, give this notice in the user's language, in four lines at most:
+
+- The link is public: anyone who has it can see the design and comment on it.
+- The traffic passes through Cloudflare.
+- It ends after 24 hours or when you stop it, and works only while this machine is awake and the preview runs.
+- Comments are kept in `.plumb/` in your project, which git ignores.
+
+Then ask, with these options:
+
+- **Share by link**: reviewers need only a name. Recommended for most designs.
+- **Share with named email addresses only**: Cloudflare emails each person a one-time code to get in, so it is given
+  their addresses. Recommended first when the user has called the design confidential.
+- **Not now**: nothing is shared.
+
+Leave the second option out when the doctor says the program is too old for it. Say why it is missing and that
+updating the program brings it; for a confidential design, recommend updating before sharing.
+
+If the user wants another time limit, `--for <hours>` takes 1 to 168; say that number in the notice instead of 24.
+
+## 5. Share
+
+Run `share`, adding `--allow <email>` once per person when they chose named addresses; ask for the addresses, never
+guess them. When a documentation tool is there, first look up that Cloudflare's quick tunnels still take
+`--allowed-mail`, which `--allow` uses. It can take half a minute and prints:
+
+```
+share: <link>
+ends: <time in UTC>
+```
+
+Give the user the `share:` link on a line of its own to pass on, with the end in their local time. Say that reviewers
+type a name and need no account, or, with named addresses, that they get the code by email first. The owner link from
+`status` is the user's alone and is never the one to pass on.
+
+- Exit code 2 although the doctor finds the program: the server was started before the install. Run `stop`, start it
+  again, give the user the new owner link, and run `share` again.
+- `share failed`: try once more. If it fails again, say that this network may block the tunnel, and stop.
+
+## Where this stops
+
+This skill does not change the design. Reading and answering the comments is part of the design skill, in the
+"Comments" section of `../design/preview.md`: say that you will look at them when the user tells you someone has
+commented.

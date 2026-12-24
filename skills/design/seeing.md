@@ -5,27 +5,19 @@ Read this when you need a picture of a design you built: before the user first s
 You judge the rendered page, never the source. Take the first way below that works in this session, and say in a
 line which one you used.
 
-## Keep a local copy
+## What to point at
 
-Whatever the design ends up as, keep its page as a file on disk (for an artifact, the file you publish from). A
-browser you start yourself is not signed in to the user's account, so it can open the local file but not a private
-artifact link. Render the local file, and publish the same file.
-
-## A design-canvas artifact
-
-An artboard file made for the design canvas (a `.dc.html` page) does not render on its own: it needs the canvas
-around it, so a screenshot of the bare file shows nothing. Keep one source for each artboard and generate from it a
-standalone preview page (the artboard's markup and styles in an ordinary HTML document) beside the canvas file, and
-take your pictures of the preview. Regenerate both from the source on every change, so they cannot drift.
-
-The user can save a version of the artifact from their side between two of yours. Before every publish, read the
-live version; if it is not the one you published last, tell the user and ask before you overwrite it.
+Take the picture of the design itself: its file, or `<owner link>raw/<screen>.html` while the preview runs
+(`preview.md`). Do not use the owner link alone, which opens the preview's frame with the comment panel around the
+design. Write screenshots to a folder outside the design folder, because everything in that one is released to
+reviewers.
 
 ## Ways to get a picture
 
 1. **A browser tool.** If the session has one (Claude in Chrome, a built-in browser, a Playwright or similar tool),
-   open the local file or the artifact link in it, set the window to the width you want, and take a screenshot. This
-   is the only way that also lets you hover, focus and click, so prefer it when the design has states worth checking.
+   open the file or the raw address in it (some refuse local files), set the window to the width you want, and take a
+   screenshot. This is the only way that also lets you hover, focus and click, so prefer it when the design has
+   states worth checking.
 2. **The screenshot script.** With Node and Chrome, Edge or Chromium installed:
    `node "<scripts>/screenshot.mjs" <file or URL> <output folder> [--name <stem>] [<width>x<height> ...]`.
    It writes one PNG per size, named `<stem>-<width>x<height>.png` (`screen` without `--name`; give each page its
