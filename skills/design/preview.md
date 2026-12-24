@@ -22,27 +22,32 @@ work without them.
 
 ## Start
 
-Once the first file exists, run `comments`, if you have not in this session: what it shows was there before the user
-could have written to you (see "Comments"). Then run `serve design`. It starts the server as a program of its own, prints
-one line, `owner: <link>`, and returns. Then, before you give the user anything, run `status` in a new tool call of its
-own, once `serve` has returned. Never join the two in one command line or script (`&&`, `;`, a pipe): some agents end whatever a
-command started as soon as that command is over, and a joined `status` would confirm a link that dies a moment later.
+Once the first file exists, run `comments`, if you have not in this session: what it shows was there before you
+("Comments" says what that means). Then run `serve design`. It starts the server as a program of its own, prints one
+line, `owner: <link>`, and returns. Then, before you give the user anything, run `status` in a new tool call of its own,
+once `serve` has returned. Never join the two in one command line or script (`&&`, `;`, a pipe): some agents end
+whatever a command started as soon as that command is over, and a joined `status` would confirm a link that dies a
+moment later.
 
 - **`status` shows the same `owner:` link.** Give the user that link in one line and say that the page follows your
   changes and that they can comment on it. Because this leaves a program running on their machine, say once, in one
   more line, that the preview stays on after this session too, until you stop it when the design is done or nobody has
   had it open for 12 hours.
-- **`status` exits with code 3.** Your agent ends what it starts, and trying again changes nothing. Say so in one line,
-  and give the user this command to run in a terminal of their own, with both paths written out in full and the folder
-  you served: `node "<scripts>/preview.mjs" serve "<folder>" --project "<project root>"`. Ask them to tell you when it
-  has run, then run `status` and give them the link it shows, with the same two remarks. Every other command works as
-  usual. For the rest of this session, starting a server means asking the user in this way.
-- **`status` still exits with code 3 after the user has run it.** You cannot reach their programs from where you run, so
-  do not ask again, and do not run `serve` yourself: it would take their server for a dead one and replace it. Say so,
-  and tell them that their link is the `owner:` line their own terminal printed. Look at the design through its file.
-  `comments`, `reply` and `resolve` work on the project's files and need no server; if `comments` does not show what the
-  user sees, ask them to read it out. `release` and `stop` are theirs to run, with the command above and that word in
-  place of `serve "<folder>"`.
+- **`status` says `no preview server is running`.** Your agent ends what it starts, and trying again changes nothing.
+  Say so in one line, and give the user this command to run in a terminal of their own, with both paths written out in
+  full and the folder you served: `node "<scripts>/preview.mjs" serve "<folder>" --project "<project root>"`. Ask them
+  to tell you when it has run, then run `status`. When it shows a link, you are where the bullet above leaves you: give
+  them that link with the same two remarks, release the version you have looked at if that is still to be done
+  ("Release"), and go on with the step you came from. Every command works as usual from here. For the rest of this
+  session, starting a server means asking the user in this way.
+- **`status` still says so after the user has run it, or any command says `this session may not connect to the preview
+  server`.** You cannot reach a server of theirs from where you run, which does not mean that anything is wrong with it.
+  If they have not started one yet, give them the command above, once. Otherwise do not ask again, and do not run
+  `serve` yourself: it could take their server for a dead one and replace it. Say so, and tell them that their link is
+  the `owner:` line their own terminal printed. Look at the design through its file. `comments`, `reply`, `resolve` and
+  `remove` work on the project's files and need no server; if `comments` does not show what the user sees, ask them to
+  read it out. `release`, `status` and `stop` are theirs to run: give them the command above with that word in place of
+  `serve "<folder>"`.
 
 Otherwise never hand over a link that `status` has not confirmed, and never say that the preview stays on when it did
 not.
@@ -59,16 +64,29 @@ as the link to share, and never give it to a fetch tool or a browser that runs e
 - If the current link fails for them too, or you already know that you run on another machine than the user (a cloud
   session, or SSH, where `SSH_CONNECTION` is set), the link points at your machine and not theirs. Give them the
   file's path, or use `remote-share` if they want a link.
-- Without Node, or when `serve` says twice that the preview could not start, there is no preview: give the user the
-  file's path to open in a browser.
+- If `serve` says `another preview server seems to be starting` and names two files to delete, a server that was killed
+  has probably left them. Ask the user whether you may delete them, delete the ones that exist on their yes, and run
+  `serve` again.
+- Without Node, or when `serve` says twice that the preview could not start and none of the messages here covers it,
+  there is no preview: give the user the file's path to open in a browser.
 
-When a command fails it says why in one line. Exit code 3 means no server is running: start one as above and run the
-command again, except for `stop`, `unshare` and the `status` you run to close the work, which then have nothing left to
-do. Code 2 means the tunnel program is missing, which only sharing needs. Code 1 with "running but not answering" passes
-when the server was only busy: try again shortly. If it stays, tell the user and ask before you run `stop`, which ends a
-share as well, and start the server again. When `stop` cannot end it either, it prints a command that does; ask before
-you run that too. On Linux and macOS it also prints what to do when that one is ignored: a server ended by `kill -9` can
-leave its tunnel program (`cloudflared`) running and the share open, until that is ended as well.
+When a command fails it says why in one line. Go by that line: some shells report every failure as code 1, whatever code
+the program ended with.
+
+- **`no preview server is running`** (code 3). Start one as above and run the command again. `stop`, `unshare` and the
+  `status` you run to close the work then have nothing left to do, unless the user started the server themselves and you
+  could never reach it: ask them to run `stop` in their own terminal instead, as "Stop" describes.
+- **`this session may not connect to the preview server`** (code 1). The third bullet under "Start" says how to go on.
+- **`a preview server is running but not answering`** (code 1). This passes when the server was only busy: try again
+  shortly. If it stays, tell the user and ask before you run `stop`, which ends a share as well, and start the server
+  again. When `stop` cannot end it either, it prints a command that does; ask before you run that too. On Linux and
+  macOS it also prints what to do when that one is ignored: a server ended by `kill -9` can leave its tunnel program
+  (`cloudflared`) running and the share open, until that is ended as well.
+- **`could not create the folder`** or **`could not write in the folder`** (code 1). Your agent's sandbox may refuse it
+  one time and allow it the next, so run the same command once more. If it says so again, the command is one for the
+  user's own terminal: for `serve`, go on with the second bullet under "Start"; for any other, give it to them in the
+  same form and ask what it prints.
+- **`no tunnel program found`** (code 2). Only sharing needs it, and `remote-share` deals with it.
 
 ## Release
 
@@ -147,10 +165,16 @@ run `share` without it: it tells the user what sharing means and asks first.
 
 ## Stop
 
-When the user is happy and the work is closed, run `status`. Exit code 3 here means that nothing is running and nothing
-needs stopping, so do not start a server for it. If it shows no share, run `stop`, and say that the file
-stays and the preview can be started again. If it shows one, tell the user that stopping ends the link for the people
-who have it, and ask whether to stop now or leave it until the time after `ends:`.
+When the user is happy and the work is closed, run `status`.
+
+- It says `no preview server is running`: nothing needs stopping, so do not start a server for it. This does not hold
+  when the user started the server themselves and you could never reach it; then do as in the next bullet.
+- It says `this session may not connect to the preview server`, or you could never reach the one the user started: ask
+  them to run `node "<scripts>/preview.mjs" stop --project "<project root>"` in their own terminal, with both paths
+  written out in full, when they no longer need the preview. Say that this ends a share too.
+- It shows `share: none`: run `stop`, and say that the file stays and the preview can be started again.
+- It shows a share: tell the user that stopping ends the link for the people who have it, and ask whether to stop now or
+  leave it until the time after `ends:`.
 
 A stopped server ends its share for good, and the next share has a new link. A share you leave running goes on when this
 session closes: say so, and that the user can ask in any later session to end it sooner. Once the share has ended, the
