@@ -36,7 +36,8 @@ Owner decisions (2026-12-24):
   included. This reverses the first decision of 2026-12-08 above, which is kept as history.
 - A reviewer's comment changes the design only after the user's yes. The user's own comments count as the user
   speaking. (Since the review of 2026-12-24 the skill takes that for changes to the design only: comments are files, and a
-  cloned project can bring some along that are marked as the user's.)
+  cloned project can bring some along that are marked as the user's. This narrowing awaits the owner's
+  confirmation.)
 - People a design is shared with see released versions only; the user sees it live.
 - The preview's own frame is always dark. The design inside it is shown as designed.
 - Sharing goes through a tunnel from the user's machine (`cloudflared`, which the user installs). Hosting a design on
