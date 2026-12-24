@@ -10,6 +10,7 @@ import { pipeline, Readable } from "node:stream";
 
 import { FRAME_CSP, framePage, injectPointer } from "./preview-page.mjs";
 import { addComment, addReply, ensurePlumbDir, loadScreen, removeComment, screenName, setResolved, StoreError } from "./preview-store.mjs";
+import { createShare, startTunnel, TunnelError } from "./preview-tunnel.mjs";
 
 const HOST = "127.0.0.1";
 const BODY_LIMIT = 16 * 1024;
@@ -51,6 +52,13 @@ const COMMON_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": 
 // they cannot call the API; the design's frame has no origin either, so its fonts need the open Allow-Origin.
 const RAW_HEADERS = { "Content-Security-Policy": "sandbox allow-scripts allow-forms", "Access-Control-Allow-Origin": "*" };
 const STORE_STATUS = { invalid: 400, full: 409, "not-found": 404 };
+const TUNNEL_ANSWERS = {
+  invalid: [400, "invalid"],
+  shared: [409, "shared"],
+  missing: [503, "tunnel-missing"],
+  timeout: [502, "tunnel-failed"],
+  exited: [502, "tunnel-failed"],
+};
 
 class HttpError extends Error {
   constructor(status, code) {
@@ -232,7 +240,7 @@ function checkOptions({ projectDir, root, port, idleMs }) {
   }
 }
 
-export async function createPreview({ projectDir, root, port = 4400, idleMs = 12 * 3600e3, now = Date.now }) {
+export async function createPreview({ projectDir, root, port = 4400, idleMs = 12 * 3600e3, now = Date.now, tunnel = startTunnel }) {
   checkOptions({ projectDir, root, port, idleMs });
   const designDir = resolve(projectDir, root);
   // Asked for at each use, since the user may delete the folder while the server runs.
@@ -294,6 +302,14 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     return number;
   }
 
+  // Reviewers see releases only, so there is nothing to share before the first one.
+  async function share(options) {
+    if (releaseNumber === 0) throw new HttpError(409, "no-release");
+    return sharing.start(options);
+  }
+
+  const unshare = () => sharing.stop();
+
   const servedDir = (role) => (role === "owner" ? designDir : join(releasedDir, String(releaseNumber)));
 
   function state(role, query) {
@@ -301,7 +317,7 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     const screen = new URLSearchParams(query).get("screen");
     const comments = screens.includes(screen) ? loadScreen(plumbDir(), screen).comments : [];
     if (role === "reviewer") return { role, revision: releaseNumber, screens, comments };
-    return { role, revision, screens, comments, share: null, release: releaseNumber };
+    return { role, revision, screens, comments, share: sharing.current(), release: releaseNumber };
   }
 
   function comment(role, { screen, author, text, pin }) {
@@ -316,6 +332,8 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     { path: /^api\/comments\/([\w-]+)\/replies$/, status: 201, run: (role, { author, text }, id) => addReply(plumbDir(), id, { author, via: role, text }) },
     { path: /^api\/comments\/([\w-]+)\/resolve$/, status: 200, ownerOnly: true, run: (_role, { resolved }, id) => setResolved(plumbDir(), id, resolved) },
     { path: /^api\/release$/, status: 200, ownerOnly: true, run: () => ({ release: release() }) },
+    { path: /^api\/share$/, status: 200, ownerOnly: true, run: (_role, { allow, hours }) => share({ allow, hours }) },
+    { path: /^api\/unshare$/, status: 200, ownerOnly: true, run: () => (unshare(), { share: null }) },
     { path: /^api\/agent\/replies\/([\w-]+)$/, status: 201, ownerOnly: true, run: (_role, { text }, id) => addReply(plumbDir(), id, { author: "Plumb", via: "agent", text }) },
   ];
 
@@ -333,7 +351,7 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     if (type !== "application/json") throw new HttpError(415, "unsupported-type");
     if (role === "reviewer") countReviewerPost();
     const body = parseBody(await readBody(req));
-    return json(route.status, route.run(role, body, route.path.exec(path)[1]));
+    return json(route.status, await route.run(role, body, route.path.exec(path)[1]));
   }
 
   async function answerRaw(role, address) {
@@ -374,6 +392,10 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   }
 
   function answerError(error) {
+    if (error instanceof TunnelError) {
+      const [status, code] = TUNNEL_ANSWERS[error.code];
+      return json(status, { error: code });
+    }
     const status = error instanceof StoreError ? STORE_STATUS[error.code] : error instanceof HttpError ? error.status : undefined;
     if (status === undefined) throw error;
     return status === 404 ? { status } : json(status, { error: error.code });
@@ -423,6 +445,7 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   const { address, port: actualPort } = server.address();
   // A tunnel passes on the public host name, so an owner's link that leaks is of no use from outside.
   const ownerHosts = [HOST, "localhost", "[::1]"].map((name) => `${name}:${actualPort}`);
+  const sharing = createShare({ port: actualPort, reviewerSecret, now, tunnel });
   keepWatching();
 
   const idleTimer = setInterval(() => {
@@ -434,6 +457,7 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
   function close() {
     clearInterval(idleTimer);
     clearTimeout(debounce);
+    sharing.close();
     watcher?.close();
     watcher = null;
     return new Promise((done) => {
@@ -449,6 +473,8 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     reviewerSecret,
     ownerUrl: `http://${address}:${actualPort}/o/${ownerSecret}/`,
     release,
+    share,
+    unshare,
     close,
     onIdle: (callback) => idleCallbacks.push(callback),
     get revision() {
