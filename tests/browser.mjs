@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const WAIT_MS = 15_000;
+const KILL_MS = 3000;
 
 export async function startBrowser(path) {
   const profile = mkdtempSync(join(tmpdir(), "plumb-browser-"));
@@ -92,12 +93,19 @@ export async function startBrowser(path) {
     return { run, picture, inDesign, until, untilInDesign: (expression) => until(expression, inDesign), mouse, click, close: () => send("Target.closeTarget", { targetId }) };
   }
 
+  // Asked, then killed, then left alone: a browser that does not end must not hold up the whole run.
   async function close() {
-    const gone = once(child, "exit");
-    child.kill();
-    await gone;
+    const gone = child.exitCode === null && child.signalCode === null ? once(child, "exit") : Promise.resolve();
+    for (const signal of ["SIGTERM", "SIGKILL"]) {
+      child.kill(signal);
+      const limit = new AbortController();
+      await Promise.race([gone, sleep(KILL_MS, null, { signal: limit.signal }).catch(() => {})]);
+      limit.abort();
+    }
+    for (const pipe of [child.stdio[3], child.stdio[4]]) pipe.destroy();
+    child.unref();
     try {
-      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     } catch {
       // Still held by the browser's last processes; a temp folder left behind is no reason to fail a test.
     }
