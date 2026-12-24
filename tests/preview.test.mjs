@@ -418,6 +418,20 @@ test("a marker cannot pass for another line, nor a comment's text for a marker",
   ]);
 });
 
+test("characters that cannot be seen are left out, and a page's width is a whole number", () => {
+  const hidden = "a\u200bb\u200e\u200fc\u061cd\u202ee\u2066f\ufeffg";
+  const out = formatComments([
+    c(hidden, { author: hidden, pin: { selector: hidden, x: 0, y: 0, width: 390.4 }, replies: [{ author: hidden, via: "reviewer", text: hidden }] }),
+  ]);
+  assert.deepEqual(out.split("\n"), [
+    "c1234567 [landing] abcdefg (reviewer, release 1)",
+    "  marker (0% across, 0% down, page 390 px wide) | abcdefg",
+    "  | abcdefg",
+    "  reply from abcdefg (reviewer):",
+    "    | abcdefg",
+  ]);
+});
+
 test("the json form is stripped too", async () => {
   leave("a\u009bb", { author: "A\u001bna" });
   const { stdout } = await run(["comments", "--json"]);
