@@ -34,7 +34,9 @@ Sharing again is `unshare` and then steps 2 to 5; it gives a new link, and the o
 Run `node "<scripts>/doctor.mjs"` and read its `tunnel:` line. If it says `missing`, install the program together with
 the user the way the setup skill does (its sections "Install what is missing, together" and "The tunnel program"): say
 what it is, a small Cloudflare program that gives a page on this machine a temporary public address, with no account;
-show the exact command for their system; ask; run it on their yes; run the doctor again.
+show the exact command for their system; ask; run it on their yes; run the doctor again. Looking something up first
+(whether the package exists, what its documentation says) needs no yes, as long as it installs nothing and sends nothing
+about the user's project. Whatever installs, changes the system or needs administrator rights waits for the yes.
 
 - Still `missing` right after an install that succeeded: this session does not see the new program yet. Say that a new
   terminal and a new session are needed, and that they can ask to share again there. Do not install it twice.
