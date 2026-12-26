@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { browserCheck, firstLine, githubCheck, githubSignedIn, nodeCheck, report, tunnelCheck } from "../scripts/doctor.mjs";
+import { browserCheck, firstLine, githubCheck, githubSignedIn, hostingCheck, nodeCheck, report, tunnelCheck } from "../scripts/doctor.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "doctor.mjs");
 
@@ -76,12 +76,22 @@ test("a PLUMB_TUNNEL that names a missing file is not reported as present", () =
   assert.match(result.stdout, /^missing tunnel: cloudflared not found/m);
 });
 
-test("the report has one line per check and the command prints four", () => {
+test("the report has one line per check and the command prints five", () => {
   assert.equal(report([{ name: "a", ok: true, detail: "x" }, { name: "b", ok: false, detail: "y" }]), "ok      a: x\nmissing b: y");
   const result = spawnSync(process.execPath, [script], { encoding: "utf8" });
   assert.equal(result.status, 0);
   const lines = result.stdout.trim().split("\n");
-  assert.equal(lines.length, 4);
+  assert.equal(lines.length, 5);
   assert.match(lines[0], /^ok {6}node: Node \d+/);
   assert.match(lines[3], /^(ok {5}|missing) tunnel: /);
+  assert.match(lines[4], /^(ok {5}|missing) hosting: /);
+});
+
+test("Cloudflare's program counts as present only with a Node that can run it", () => {
+  const cf = { entry: "/usr/lib/node_modules/cf/bin/cf", version: "1.4.0" };
+  assert.deepEqual(hostingCheck(cf, true), { name: "hosting", ok: true, detail: `${cf.entry}, version 1.4.0` });
+  assert.match(hostingCheck(null, true).detail, /cf not found; needed only to host a design/);
+  const old = hostingCheck(cf, false);
+  assert.equal(old.ok, false);
+  assert.match(old.detail, /needs Node 22\.19 or newer/);
 });

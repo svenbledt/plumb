@@ -133,3 +133,18 @@ starts that with Node, after checking that it is Cloudflare's. Version 0.7.0.
 - One real run on a Cloudflare account, with its owner present: set up, open the reviewers' link on a phone, comment,
   fetch, reply, release again, remove, and see in the dashboard that nothing is left.
 - How `cf deploy` takes a Worker without a build step is looked up and tried while building.
+
+## Built and tried (2026-12-26)
+
+- `cf` 1.4.0 deploys a folder in the form its own build leaves (`.cloudflare/output/v1`) with `deploy --prebuilt`, so Plumb
+  writes that folder itself and nothing is built. The keys go in through `--secrets-file`, never on a command line.
+- `previewUrls` is off: with it, Cloudflare gives each version a second public address.
+- `unhost` first closes the page and then fetches the comments, or one written in between would be lost.
+- An account without a name for its `workers.dev` addresses cannot deploy until its owner picks one in the dashboard. That name
+  is part of the link, which the user is told before anything goes online.
+- One real run on a Cloudflare account, on Windows with Node 24.21.0, with a made-up design: set up in 12 seconds; both links
+  opened in a browser; a reviewer's comment fetched, answered and resolved; a second release; the end moved close, after
+  which the design was gone and the page said so; brought back at the same address; a last comment saved by `unhost`; the
+  Worker gone, the address dead and the account's other Workers unchanged.
+- Not tried: the link on a phone; an account that is new, has several members or is on another plan; signing in with a
+  person; macOS and Linux; a design near the limits.

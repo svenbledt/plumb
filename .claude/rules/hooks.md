@@ -17,13 +17,18 @@ paths:
   checked before use, and text taken from a project file is quoted as data in the note, never passed on as an
   instruction.
 - Hooks and scripts collect and send nothing. The one exception is a share the user asked for (`releases.md`), which
-  only `scripts/preview.mjs share` starts.
+  only `scripts/preview.mjs share` or `host` starts; from then on the other commands and the local server exchange releases
+  and comments with the hosted page.
 - A script, unlike a hook, may start another program when that is its job (the screenshot tool starts a browser, the
-  doctor asks programs for their version, the preview runs the tunnel). It passes arguments as a list, never through a
+  doctor asks programs for their version, the preview runs the tunnel and Cloudflare's `cf`). It passes arguments as a list, never through a
   shell, validates what came from the command line first, and sets a time limit.
 - A script never starts a program by its bare name, because Windows looks in the working folder first and a cloned
   project can hold a program of that name. It starts a full path, and finds one through the folders in `PATH` alone
-  (`scripts/on-path.mjs`).
+  (`scripts/on-path.mjs`). `cf` is an npm package whose Windows command needs a shell, so `scripts/preview-cloud.mjs`
+  finds its folder beside the ones in `PATH`, checks that it is Cloudflare's, and starts its entry file with Node, in an
+  empty folder, since `cf` reads the settings and `.env` of the folder it runs in.
+- Tests never reach Cloudflare: they use `tests/fixtures/fake-cf.mjs` for the program and `reroute.mjs` for its addresses.
+  A real run deletes only Workers it made itself.
 - A script may listen on the loopback address (`127.0.0.1`) only, never on another interface. A server has no run
   limit; in its place it has an idle limit (12 hours, not counted while a share is live) and a share limit (24 hours
   unless the user picks 1 to 168), so that a forgotten one ends by itself. It also ends, and its share with it, when

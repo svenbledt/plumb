@@ -231,7 +231,7 @@ test("a record that came with a copied project is shown and used only when the u
 test("without a server, status, comments, reply, resolve and remove work on the hosted preview", async () => {
   await good("host");
   const { keys, name, ends } = record();
-  assert.equal(await good("status"), `hosted: live\nhost: https://${name}.fake-sub.workers.dev/o/${keys.owner}/\nreviewers: https://${name}.fake-sub.workers.dev/r/${keys.reviewer}/\nhosted until: ${new Date(ends).toISOString()}\n`);
+  assert.equal(await good("status"), `no preview server is running\nhosted: live\nhost: https://${name}.fake-sub.workers.dev/o/${keys.owner}/\nreviewers: https://${name}.fake-sub.workers.dev/r/${keys.reviewer}/\nhosted until: ${new Date(ends).toISOString()}\n`);
   const { id } = await customer("Too dark");
   assert.match(await good("comments"), /Ann \(reviewer, release 1\)[\s\S]*Too dark/);
   await good("reply", id, "Lighter now");

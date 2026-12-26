@@ -205,7 +205,8 @@ look for nothing more. If it turns up nothing, do not ask. Then close in one mes
 - Write `DESIGN.md` at the project root, in the format in `design-file.md`, so the next session keeps what was
   decided. If a `DESIGN.md` already exists, update it and keep what is still true; never overwrite one this skill
   did not write without asking. Say in a line that you wrote it.
-- Stop the preview as `preview.md` says; when the design is shared, that is the user's choice.
+- Stop the preview as `preview.md` says; when the design is shared or hosted, that is the user's choice. A hosted page is
+  removed when it is no longer needed, so that nothing stays online by accident.
 - Mention in one line that you can build the design in the project whenever they want. Do not ask it as a question
   that needs an answer and do not start. If they take it up, now or later, read `implementing.md` and follow it.
 

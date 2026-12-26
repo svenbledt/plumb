@@ -53,12 +53,13 @@ Owner decisions (2026-12-26):
   design styles it; everything else in the design is still shown as designed.
 - A lasting public link is to come from the user's own Cloudflare account, so that hosting costs Plumb's owner nothing.
   Plumb first asks whether the user needs to show the preview to customers publicly, and only then recommends it and
-  guides them through the setup. When the user is done, what was hosted is removed again. Not built yet.
+  guides them through the setup. When the user is done, what was hosted is removed again. Built in 0.7.0
+  (`docs/2026-12-26-hosted-preview.md`).
 
 Status: early. Three skills exist: `skills/design` (`/plumb:design`), designed in `docs/2026-12-08-design-skill.md`;
 `skills/remote-share` (`/plumb:remote-share`), designed with the preview in `docs/2026-12-24-preview-server.md`; and
 `skills/setup` (`/plumb:setup`). Around them are a reviewer agent, two hooks, the preview server and four smaller tools.
-Codex and a real share through the tunnel are untried. What else has and has not been tried is at the end of those two
+Codex and a real share through the tunnel are untried; hosting has had one real run. What else has and has not been tried is at the end of those two
 pages.
 
 ## Layout
@@ -76,6 +77,7 @@ skills/design/SKILL.md            the design skill: the conversation, the design
 skills/design/*.md                its reference files (the preview and its comments, rework, seeing, unchosen parts,
                                   techniques, stack, design file, implementing, reporting a fault)
 skills/remote-share/SKILL.md      shares a design by link with people elsewhere, and stops sharing it
+skills/remote-share/hosting.md    the hosted way: on the user's own Cloudflare account, from setup to removal
 skills/<name>/SKILL.md            one folder per further skill, with its reference files beside it
 claude-code/agents/design-critic.md  the reviewer: an agent in Claude Code, and the brief a read-only subagent gets elsewhere
 hooks/claude-code.json            the hooks (Claude Code only): design memory at session start, colour drift after an edit
@@ -91,6 +93,12 @@ scripts/preview-page.mjs          the page around the design, with the comment p
 scripts/preview-pointer.mjs       the script put into a shown design, to point at a place in it
 scripts/preview-store.mjs         the comment files in the user's project
 scripts/preview-tunnel.mjs        finds and runs the tunnel program, and ends a share on time
+scripts/preview-serving.mjs       limits, headers and file types the local server and the hosted page share
+scripts/comment-rules.mjs         what a comment may be, and how hosted and local ones are merged
+scripts/hosted-worker.mjs         the hosted preview itself; it runs at Cloudflare and imports only the shared modules
+scripts/preview-hosting.mjs       the record of a hosted preview, and what goes up and comes back
+scripts/preview-cloud.mjs         finds and runs Cloudflare's program cf
+scripts/preview-host.mjs          host and unhost: sets a hosted preview up and removes it
 scripts/on-path.mjs               finds a program through PATH alone, never in the working folder
 scripts/is-main.mjs               tells a started script or hook from an imported one, also through a linked folder
 tests/*.test.mjs                  tests for the hooks, scripts and manifests

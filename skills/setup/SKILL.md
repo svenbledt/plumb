@@ -26,7 +26,8 @@ Check quietly, then show the user one short table: what Plumb uses, whether it i
 | A documentation or search tool | your tool list (a documentation lookup such as Context7, web search, a fetch tool) | checking that a recommended library or browser feature is current | suggestions from memory, marked as possibly dated |
 | Superpowers | your skill list (a `writing-plans` skill) | implementing an approved design with plans and reviews | Plumb's own shorter plan, build and check steps |
 | GitHub CLI, signed in | the doctor script below | posting a feedback issue for the user | Plumb gives a link to open by hand |
-| The tunnel program (`cloudflared`) | the doctor script below | sharing a design by link with people elsewhere | the preview works on this machine only |
+| The tunnel program (`cloudflared`) | the doctor script below | sharing a design by link with people elsewhere | no share through this machine |
+| Cloudflare's program (`cf`), with a free Cloudflare account | the doctor script below (its `hosting:` line) | hosting a design on the user's own account, so that its link works while their machine is off | sharing works only while the machine is on |
 
 With Node present, one command covers the programs:
 `node "<scripts>/doctor.mjs"`, where `<scripts>` is the plugin's `scripts` folder, `../../scripts` from the folder this file
@@ -74,6 +75,9 @@ What each one takes:
   account and no sign-in. Limiting a share to named people needs version 2026.9.2 or newer. Offer it once and do not
   press: one line on what it is for, that everything else works without it, and that `plumb:remote-share` sets it up
   whenever they want it. It does not count as missing for the task unless the user asked to share.
+- **Cloudflare's program**: `npm install --global cf`, with Node 22.19 or newer. Treat it like the tunnel program: it counts
+  as missing only when the user wants a design hosted, and `plumb:remote-share` then goes through it with them, the account
+  and the sign-in included.
 
 Skipping is always allowed and is never argued with. Say in a line what Plumb will do instead.
 

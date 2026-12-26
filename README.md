@@ -7,7 +7,7 @@ default: it talks the screen through with you first, settles on one direction ti
 decisions into a design file your project keeps, and checks the built result by looking at it.
 
 **Status: early.** Three skills, lightly tried. The preview is new in 0.5.0 and has been tried in short unattended runs;
-sharing by link is new too, and no design has been shared through it yet. [What has been tried](#what-has-been-tried)
+hosting on Cloudflare is new in 0.7.0 and has been tried once for real; no design has been shared through the tunnel yet. [What has been tried](#what-has-been-tried)
 says more. Reports are welcome.
 
 ## The same request, with and without
@@ -99,12 +99,36 @@ tells you what it would remove before it builds anything.
 ## Sharing a design
 
 To show a design to a customer or a colleague, ask Plumb to share it, or run `/plumb:remote-share` in Claude Code.
-They need the link and a name to comment under, no account; if you limit the link to people you name, also a code they
-get by email. They see the last version Plumb released, not the work in progress, and can point at the part they mean.
+They need the link and a name to comment under, no account. They see the last version Plumb released, not the work in progress, and can point at the part they mean.
 They can write comments and nothing more: replying, resolving and deleting work only through your own link, which is for
 you alone. Plumb tells you what they said and what it would change; the design changes only when you say yes.
 
-Before every share Plumb tells you what it means, and asks:
+Plumb first asks whether people are to open it while your machine is off. That decides between two ways:
+
+| | Hosted on your Cloudflare account | Through your machine |
+| --- | --- | --- |
+| Works while your machine is off | yes | no |
+| The link | stays the same for every new version | a new one each time |
+| Needs | a free Cloudflare account and its program `cf` | the program `cloudflared`, no account |
+| Can be limited to people you name | no | yes |
+| Ends by itself | after 14 days, or the 1 to 60 you choose | after 24 hours, or the 1 to 168 you choose |
+
+### Hosted on your own Cloudflare account
+
+Plumb goes through the setup with you, one step at a time: the account and the sign-in are yours to do, in your own browser.
+Then it puts the last released version and its comments on your account and gives you two links, one for you and one to
+pass on. Each version Plumb releases later shows up at the same address.
+
+- It fits Cloudflare's free plan, which allows 100,000 requests a day. Past that the page pauses until the next day and
+  nothing is charged. On a paid plan its requests count toward that plan.
+- Anyone with the link can see the design and comment on it. The address contains the name your account has for such pages.
+- When you are done, Plumb fetches the comments, deletes the page with everything in it and checks that the address is dead.
+- If you never come back, the page deletes the design by itself when its time is over, and the comments 14 days later. An
+  empty page without content stays on your account until Plumb next runs in the project, or you delete it.
+
+### Through your machine
+
+Before every such share Plumb tells you what it means, and asks:
 
 - Anyone with the link can see the design and comment on it. You can limit it to email addresses you name instead;
   Cloudflare then emails each person a code.
@@ -119,8 +143,7 @@ Before every share Plumb tells you what it means, and asks:
 
 If you already use `cloudflared` with a configuration file of your own, Plumb tells you that it may affect the share.
 
-To stop, tell Plumb to stop sharing, or run `/plumb:remote-share` again in Claude Code. A link that works while your
-machine is off, from your own Cloudflare account, is planned and not built. Plumb runs no service of its own.
+To stop, tell Plumb to stop sharing, or run `/plumb:remote-share` again in Claude Code. Plumb runs no service of its own.
 
 ## What is in it
 
@@ -145,7 +168,8 @@ machine is off, from your own Cloudflare account, is planned and not built. Plum
   a check of what is installed.
 - **A setup skill**, `plumb:setup`: checks what Plumb can use on your machine and installs what is missing together
   with you, one item at a time and only when you say yes.
-- **A sharing skill**, `plumb:remote-share`: gives other people a link to a design, and ends it.
+- **A sharing skill**, `plumb:remote-share`: gives other people a link to a design, through your machine or hosted on your
+  Cloudflare account, and ends it.
 
 ## What it uses
 
@@ -158,12 +182,13 @@ you through adding it.
 | Chrome, Edge or Chromium | Plumb looking at its own designs |
 | A browser tool in your agent | checking hover, focus and other states |
 | `cloudflared` | sharing a design by link; 2026.9.2 or newer to limit it to named people |
+| `cf` and a free Cloudflare account | hosting a design, so that its link works while your machine is off; needs Node 22.19 or newer |
 | Superpowers | implementing a finished design |
 | A documentation or search tool in your agent | checking that a recommended library or feature is current |
 | GitHub CLI | posting a feedback issue for you |
 
 Plumb collects nothing and sends nothing, with one exception: a design is served to other people when, and only while,
-you have asked Plumb to share it, through a tunnel program you installed, after being told what that means. A feedback
+you have asked Plumb to share it, through a tunnel program you installed or on your own Cloudflare account, after being told what that means. A feedback
 issue is your own post: it goes out from your GitHub account, once you have approved its exact text.
 
 ## Install

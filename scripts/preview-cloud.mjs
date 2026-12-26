@@ -12,7 +12,7 @@ import { pathFolders } from "./on-path.mjs";
 const RUN_MS = 180_000;
 const OUTPUT_LIMIT = 16 * 1024 * 1024;
 const PAGE = 50;
-const NODE_NEEDED = [22, 19];
+export const NODE_NEEDED = [22, 19];
 // Another program is called cf too: Cloud Foundry's.
 const SOURCE = /^(git\+)?https:\/\/github\.com\/cloudflare\/cf(\.git)?$/;
 export const WORKER_NAME = /^plumb-[a-z0-9]{8}$/;

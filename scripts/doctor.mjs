@@ -6,6 +6,7 @@ import { isAbsolute } from "node:path";
 
 import { isMain } from "./is-main.mjs";
 import { onPath } from "./on-path.mjs";
+import { findCf, NODE_NEEDED, nodeIsEnough } from "./preview-cloud.mjs";
 import { configWarning, findTunnel, tunnelConfig } from "./preview-tunnel.mjs";
 import { findBrowser } from "./screenshot.mjs";
 
@@ -70,10 +71,16 @@ export function tunnelCheck(found = findTunnel(), version = readVersion(found), 
   return { name: "tunnel", ok: true, detail: notes.filter(Boolean).join("; ") };
 }
 
+export function hostingCheck(cf = findCf(), enough = nodeIsEnough()) {
+  if (!cf) return { name: "hosting", ok: false, detail: "Cloudflare's program cf not found; needed only to host a design on the user's own Cloudflare account" };
+  const detail = `${cf.entry}, version ${cf.version}`;
+  return enough ? { name: "hosting", ok: true, detail } : { name: "hosting", ok: false, detail: `${detail}; it needs Node ${NODE_NEEDED.join(".")} or newer` };
+}
+
 export function report(checks) {
   return checks.map((check) => `${check.ok ? "ok     " : "missing"} ${check.name}: ${check.detail}`).join("\n");
 }
 
 if (isMain(import.meta.url)) {
-  process.stdout.write(`${report([nodeCheck(), browserCheck(), githubCheck(), tunnelCheck()])}\n`);
+  process.stdout.write(`${report([nodeCheck(), browserCheck(), githubCheck(), tunnelCheck(), hostingCheck()])}\n`);
 }

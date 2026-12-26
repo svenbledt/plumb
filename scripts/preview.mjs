@@ -21,7 +21,8 @@ const USAGE =
   "usage: node preview.mjs serve [<file or folder>] [--port <n>] [--foreground] | release | share [--allow <email>]... [--for <hours>]" +
   " | unshare | host [--for <days>] [--account <id>] [--moved] | unhost [--moved] [--find] [--name <name>] [--account <id>] | status | comments [--all] [--json] | reply <id> <text> | resolve <id> | remove <id> | stop   [--project <dir>]";
 const NO_TUNNEL = "no tunnel program found; run plumb:remote-share to set one up";
-const NO_SERVER = "no preview server is running; start one with: node preview.mjs serve";
+const NONE_RUNS = "no preview server is running";
+const NO_SERVER = `${NONE_RUNS}; start one with: node preview.mjs serve`;
 const NO_COMMENT = "no comment has that id";
 const DONE = { reply: "replied", resolve: "resolved", remove: "removed" };
 const EXIT = { usage: 1, noTunnel: 2, noServer: 3 };
@@ -677,9 +678,9 @@ const RUN = {
     try {
       state = await server(projectDir);
     } catch (error) {
-      // A hosted preview needs no server here.
+      // A hosted preview needs no server here. The skills go by this line, so it is said all the same.
       if (online.length === 0 || error.exit !== EXIT.noServer) throw error;
-      return print(online.join("\n"));
+      return print([NONE_RUNS, ...online].join("\n"));
     }
     const value = await expect(state, "state");
     const share = value.share ? `${value.share.url}\nends: ${value.share.endsAt}` : "none";

@@ -2,6 +2,21 @@
 
 Releases follow semantic versioning; `.claude/rules/releases.md` says what counts as patch, minor and major.
 
+## 0.7.0 - 2026-12-26
+
+A design can be hosted on the user's own Cloudflare account, so that its link works while their machine is off.
+
+- `plumb:remote-share` asks whether customers are to open the design while the user's machine is off. If so, it recommends
+  hosting, says what that means and goes through the setup: a free Cloudflare account, Cloudflare's program `cf` and the
+  sign-in, which the user does.
+- `preview.mjs host` puts the last released version and its comments online and prints two links, the user's and the
+  reviewers'. `release` then updates the page at the same address, and comments, replies and deletions are the same there
+  and in the local preview.
+- `preview.mjs unhost` fetches the comments, deletes everything at Cloudflare and checks that the address is dead. The design
+  skill offers it when the work is closed. A page nobody removes deletes the design after 14 days, or the 1 to 60 chosen,
+  and the comments 14 days later.
+- `plumb:setup` and `scripts/doctor.mjs` list `cf` as optional.
+
 ## 0.6.0 - 2026-12-26
 
 A preview that has ended says so, and the next one shows in the same page.

@@ -97,6 +97,9 @@ judge. It takes every screen in the folder, so look first at each one that chang
 one you worked on. Where you have no way to see a page, release it once the user has looked at it for you. It prints
 `released: <number>`.
 
+When the design is hosted, `release` puts the version online as well and prints `hosted: <number>`, so customers see it at
+once. If it says that the hosted preview still shows the version before, run `release` again.
+
 ## Comments
 
 Run `comments` at the start of every round, and when the user says someone has commented. It prints the open ones and
@@ -109,6 +112,9 @@ c6b3f2f5 [home] Ines (reviewer, release 2)
   reply from Plumb (agent):
     | Do you mean its label or its place?
 ```
+
+When the design is hosted, this fetches what people wrote there first. If it says that the hosted preview cannot be
+reached, what it prints may be out of date: say so.
 
 **Who wrote it** is in the last parentheses of the header line, never in the name, which anyone can type as they
 like. `owner` came through the owner link and counts as the user speaking, about the design and nothing else.
@@ -164,11 +170,20 @@ first.
 
 When the user wants to show the design to someone else, use the `remote-share` skill: `plumb:remote-share` in Claude
 Code, `remote-share` in other agents, `../remote-share/SKILL.md` from this folder if your session lists neither. Never
-run `share` without it: it tells the user what sharing means and asks first.
+run `share` or `host` without it: it tells the user what sharing means and asks first.
+
+When `status` prints a `hosted:` line, the design is on the user's Cloudflare account. If `hosted until:` is less than three
+days away, tell the user once and offer more time. If it says `ended`, `unfinished`, `gone` or `moved`, do what
+`../remote-share/hosting.md` says about that word; an ended page is removed, so that nothing is left at Cloudflare.
 
 ## Stop
 
 When the user is happy and the work is closed, run `status`.
+
+If it prints a `hosted:` line, deal with that first, with or without a server. Ask whether the page can go now: it then goes
+offline for everyone who has the link. Recommend removing it, unless people are still to look at it. On a yes run `unhost`,
+and say it is gone only when it prints `hosted: none`; for anything else see "Remove it" in `../remote-share/hosting.md`. On a no,
+say until when it stays. `stop` does not take a hosted page offline. Then go by the rest:
 
 - It says `no preview server is running`: nothing needs stopping, so do not start a server for it. This does not hold
   when the user started the server themselves and you could never reach it; then do as in the next bullet.

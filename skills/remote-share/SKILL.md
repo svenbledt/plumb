@@ -1,13 +1,14 @@
 ---
 name: remote-share
-description: Use when the user wants to show a design to someone else by link, such as a customer or a colleague, wants other people to comment on it, asks whether or until when a design is shared, or wants to stop sharing it.
+description: Use when the user wants to show a design to someone else by link, such as a customer or a colleague, wants other people to comment on it, wants a design hosted or online, asks whether or until when a design is shared, or wants to stop sharing it.
 ---
 
 # Sharing a design by link
 
-This gives people elsewhere a link to the design's released version, where they can look and comment. A share makes
-something on the user's machine reachable from the internet, so nothing is shared before the user has been told what
-that means and has said yes, every time.
+This gives people elsewhere a link to the design's released version, where they can look and comment. There are two ways:
+through a tunnel from the user's machine, for a short time, which this file describes; or hosted on the user's own
+Cloudflare account, which works with the machine off and is in `hosting.md`. Either puts the design on the internet, so
+nothing is shared before the user has been told what that means and has said yes, every time.
 
 The commands are `node "<scripts>/preview.mjs" <command>`, where `<scripts>` is the plugin's `scripts` folder,
 `../../scripts` from the folder this file is in. Run them from the project's root. Read `../design/preview.md` first: it
@@ -17,7 +18,8 @@ setup skill first (`plumb:setup` in Claude Code, `setup` in other agents, else `
 
 ## 1. What is there
 
-Run `status` and go by the line it prints, since some shells do not pass its exit code on. `no preview server is
+Run `status` and go by what it prints, since some shells do not pass its exit code on. If there is a `hosted:` line, the
+design is hosted: read `hosting.md` and go on there. `no preview server is
 running` (exit code 3) and `share: none` both mean that no preview is sharing this design, with two exceptions:
 
 - The user started the server in their own terminal and you could never reach it, or `status` says `this session may
@@ -41,9 +43,23 @@ instead, which ends both.
 
 Otherwise show the link and when it ends, from the `ends:` line (it is in UTC; give the user local time). Then ask:
 keep it as it is, stop sharing, or share again with a new limit. Recommend the one that fits what they came for.
-Sharing again is `unshare` and then steps 2 to 5; it gives a new link, and the old one stops working.
+Sharing again is `unshare` and then steps 3 to 6; it gives a new link, and the old one stops working.
 
-## 2. The tunnel program
+## 2. Which way
+
+Find out whether the people who get the link are to open it while this machine is off, or over several days. If the user
+has not said, ask that one question, with these options, the one that fits what they told you first and recommended:
+
+- **Hosted on your own Cloudflare account**: one link that works day and night and stays the same for each new version;
+  free, but it needs a Cloudflare account and a few minutes to set up once. Fits customers who look when they have time.
+- **Through this machine, for a day or so**: ready in a minute and needs no account, but works only while this machine is on,
+  and each share has a new link. Fits a call or a colleague. For a confidential design it is the only one that can be limited to
+  people you name.
+- **Not now**: nothing is shared.
+
+Hosted: go on in `hosting.md`. Through this machine: go on here.
+
+## 3. The tunnel program
 
 Run `node "<scripts>/doctor.mjs"` and read its `tunnel:` line. If it says `missing`, install the program together with
 the user the way the setup skill does (its sections "Install what is missing, together" and "The tunnel program"): say
@@ -58,7 +74,7 @@ about the user's project. Whatever installs, changes the system or needs adminis
 - The line ends with `a cloudflared configuration file exists (<path>) and may affect sharing`: tell the user so in one
   sentence, with the path, and go on. The file is theirs, so leave it as it is.
 
-## 3. Something to show
+## 4. Something to show
 
 If no server runs, start one as `preview.md` says, and let `status` confirm it, in a new tool call of its own and never
 joined to `serve`, before you go on to the notice and the question. If your agent ends what it starts, the user runs the
@@ -72,7 +88,7 @@ Release the current version if it has been looked at. If it has not, or you cann
 Everything in the design folder is released, so check that it holds only what these people may see, and name the
 screens to the user when there is more than one.
 
-## 4. Say what it means, then ask
+## 5. Say what it means, then ask
 
 Before every share, give this notice in the user's language, in five lines at most:
 
@@ -101,7 +117,7 @@ is missing and that updating the program brings it; for a confidential design, r
 
 If the user wants another time limit, `--for <hours>` takes 1 to 168; say that number in the notice instead of 24.
 
-## 5. Share
+## 6. Share
 
 Run `share`, adding `--allow <email>` once per person when they chose named addresses; ask for the addresses, never
 guess them. When a documentation tool is there, first look up how Cloudflare's quick tunnels take `--allowed-mail`, the

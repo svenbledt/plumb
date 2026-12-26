@@ -23,7 +23,7 @@
 - The skills are `design`, `setup` and `remote-share`; in Claude Code each is also a command (`/plumb:remote-share`).
 - A release is a commit on `main` that bumps the version, tagged `v<version>`, with a line in `CHANGELOG.md`.
 - The plugin bundles no dependencies and runs no install step of its own. What it uses from the user's machine
-  (Node, a browser, the GitHub CLI, the tunnel program `cloudflared`) and from their coding agent's setup (a browser
+  (Node, a browser, the GitHub CLI, the tunnel program `cloudflared`, Cloudflare's program `cf`) and from their coding agent's setup (a browser
   tool, a documentation or search tool, Superpowers) is checked by `plumb:setup`, which installs what is missing
   together with the user, one item at a time and only on their yes (owner decision, 2026-12-08). A skill never leaves
   the user with a bare error, and never installs anything silently. Every such item stays optional: the skill says
@@ -40,9 +40,11 @@
   changes still updates the date. A correction is a patch release; a new kind of technique is a minor one.
 - The plugin collects nothing and sends nothing, with one exception (owner decision, 2026-12-24): a design is served
   to other people when, and only while, the user has asked Plumb to share it, through a tunnel program the user
-  installed, after being told what that means. A feedback issue is the user's own post: it goes out from their GitHub
+  installed or on the user's own Cloudflare account (owner decision, 2026-12-26), after being told what that means. A feedback issue is the user's own post: it goes out from their GitHub
   account, once they have approved its exact text. `README.md` says the same; the two change together.
-- What the plugin keeps (the design file, the designs, `.plumb/`) is in the user's project. Outside it there are three
+- What the plugin keeps (the design file, the designs, `.plumb/`) is in the user's project. Outside it there are four
   things: the screenshots, which go to the folder the agent names; the browser profile `scripts/screenshot.mjs` makes in
-  the system's temporary folder, which it deletes afterwards but may leave there when Windows still holds it; and the
-  preview server, a process that goes on after the session until it is stopped or idle for 12 hours (`hooks.md`).
+  the system's temporary folder, which it deletes afterwards but may leave there when Windows still holds it; the
+  preview server, a process that goes on after the session until it is stopped or idle for 12 hours (`hooks.md`); and, when
+  the user asked for it, a hosted preview on their Cloudflare account, which `unhost` removes and which deletes its own
+  content at its end date.
