@@ -40,7 +40,11 @@ beforeEach(() => {
   writeFileSync(ledger, "");
 });
 
-const started = () => readFileSync(ledger, "utf8").split("\n").filter(Boolean).map(Number);
+// Without the children seen to end: the system may have given the process id of one to a program that is not ours.
+const started = () => {
+  const over = children.filter((child) => child.exitCode !== null || child.signalCode !== null).map((child) => child.pid);
+  return readFileSync(ledger, "utf8").split("\n").filter(Boolean).map(Number).filter((pid) => !over.includes(pid));
+};
 
 afterEach(async () => {
   // Asked to stop first: a killed server on Windows cannot end its tunnel.
