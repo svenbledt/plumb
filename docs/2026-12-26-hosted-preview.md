@@ -146,5 +146,9 @@ starts that with Node, after checking that it is Cloudflare's. Version 0.7.0.
   opened in a browser; a reviewer's comment fetched, answered and resolved; a second release; the end moved close, after
   which the design was gone and the page said so; brought back at the same address; a last comment saved by `unhost`; the
   Worker gone, the address dead and the account's other Workers unchanged.
+- A second real run for what a review found: the page's code replaced while it was live, with the address and a comment kept;
+  the Worker deleted by hand, after which `host` put it up again with its comments; removal.
+- The skill in unattended sessions: in Claude Code a vague request (it asked and put nothing online), hosting for three days,
+  and, in a new session, removing the page with a last comment saved; in Antigravity a request (it explained and asked).
 - Not tried: the link on a phone; an account that is new, has several members or is on another plan; signing in with a
   person; macOS and Linux; a design near the limits.

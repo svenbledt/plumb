@@ -21,7 +21,7 @@ every version. Plumb's owner has no part in it and no access to it. The commands
 - **`hosted: gone`**: the page was deleted at Cloudflare. `unhost` clears the record here; `host` would put it up anew, so
   ask first.
 - **`hosted: moved`**: the record was made in another folder, so this project was moved or is a copy. Ask which. Moved:
-  run the command you need once with `--moved`. A copy: leave it alone, since the page belongs to the other folder.
+  run `host --moved` or `unhost --moved`, whichever fits, once. A copy: leave it alone, since the page belongs to the other folder.
 - **`hosted: unreachable`**: there is no connection to it from here. Say so; nothing is wrong with the page as far as you
   know.
 
@@ -84,7 +84,7 @@ also answer, resolve and delete, from any device. Whoever has it can do the same
 - Anything else: try once more, then say what it printed. `unhost` removes what was begun.
 
 From now on `release` puts each version online as well and prints `hosted: <number>`, so release only what customers may
-see. If it says that the hosted preview still shows the version before, run `release` again. The comments people write come
+see. If it says that the hosted preview still shows the version before, run `release` again; if it says that this version is not online, do what the message says. The comments people write come
 with `comments`, as always.
 
 ## Remove it
@@ -97,6 +97,8 @@ a whole, and not only with the link, run `stop` too, since the preview on their 
 
 - `nothing was deleted, as the comments could not be fetched`: the page is still there, though it may already be closed.
   Try again when there is a connection.
+- `is still on the account`: its address stopped working, for example because the account's name for such addresses was
+  changed. Run `host`, which gives it a working one, then `unhost`.
 - Any other failure: say that the page may still be online, and until when. The user can delete it by hand in Cloudflare's
   dashboard, under Workers, by its name, which starts with `plumb-`. That also deletes comments not fetched yet, so
   `comments` comes first. Then `unhost` clears the record.

@@ -5,7 +5,7 @@ import { lstatSync, openSync, readdirSync, readFileSync, readSync, closeSync, re
 import { join } from "node:path";
 
 import { mergeComments, parseScreen, screenName } from "./comment-rules.mjs";
-import { HOSTED } from "./hosted-worker.mjs";
+import { HOSTED, plainPath } from "./hosted-worker.mjs";
 import { ACCOUNT_ID, WORKER_NAME } from "./preview-cloud.mjs";
 import { folderKey, loadScreen, replaceComments, screens } from "./preview-store.mjs";
 
@@ -13,7 +13,7 @@ const DAY_MS = 24 * 3600e3;
 const CALL_MS = 30_000;
 const BATCH_BYTES = 1024 * 1024;
 const REFRESH_MS = 15_000;
-const ADDRESS = /^https:\/\/plumb-[a-z0-9]{8}\.[a-z0-9-]{1,63}\.workers\.dev$/;
+const ADDRESS = /^https:\/\/(plumb-[a-z0-9]{8})\.[a-z0-9-]{1,63}\.workers\.dev$/;
 const KEY = /^[\w-]{22}$/;
 const KEYS = ["owner", "reviewer", "files", "agent"];
 
@@ -46,7 +46,8 @@ export function newHosting(plumbDir, { days }) {
 
 function usable({ name, address, account, keys, ends, known, folder } = {}) {
   return (
-    WORKER_NAME.test(name) && (address === null || ADDRESS.test(address)) && (account === null || ACCOUNT_ID.test(account)) &&
+    // The name is what gets deleted and the address what gets asked, so both have to be the same page.
+    WORKER_NAME.test(name) && (address === null || (ADDRESS.exec(address)?.[1] === name && account !== null)) && (account === null || ACCOUNT_ID.test(account)) &&
     KEYS.every((key) => typeof keys?.[key] === "string" && KEY.test(keys[key])) && Number.isInteger(ends) &&
     Array.isArray(known) && known.every((id) => typeof id === "string") && typeof folder === "string"
   );
@@ -163,6 +164,8 @@ async function sendFile(record, upload, index, file, size) {
 // A release's files, or an error when it is past what a hosted preview takes.
 export function releaseFiles(plumbDir, number) {
   const files = filesIn(join(plumbDir, "released", String(number)));
+  const odd = files.find(({ path }) => !plainPath(path));
+  if (odd) throw new HostingError("odd-name", `a hosted preview does not take the file ${JSON.stringify(odd.path)}; give it a shorter name without a colon, a backslash or a leading dot, and release again`);
   if (files.length > HOSTED.files) throw new HostingError("too-many-files");
   if (files.reduce((sum, { size }) => sum + size, 0) > HOSTED.release) throw new HostingError("too-large");
   return files;

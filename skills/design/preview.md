@@ -98,7 +98,8 @@ one you worked on. Where you have no way to see a page, release it once the user
 `released: <number>`.
 
 When the design is hosted, `release` puts the version online as well and prints `hosted: <number>`, so customers see it at
-once. If it says that the hosted preview still shows the version before, run `release` again.
+once. If it says that the hosted preview still shows the version before, run `release` again. If it says that this version is not online, repeating it does not help: do what the message says, and see
+the `hosted:` line of `status` in `../remote-share/hosting.md`.
 
 ## Comments
 

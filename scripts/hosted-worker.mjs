@@ -106,6 +106,10 @@ export default {
 
 const partCount = ({ size }) => Math.ceil(size / HOSTED.part);
 const partKeys = (kind, { id, files }) => files.flatMap((file, index) => Array.from({ length: partCount(file) }, (_, part) => `${kind}/${id}/${index}/${part}`));
+// Whether a file of a release can be served under its name.
+export const plainPath = (path) =>
+  typeof path === "string" && path.length <= HOSTED.path && path.split("/").every((part) => part !== "" && !part.startsWith(".") && !/[\\:]/.test(part));
+
 const screensOf = (release) => (release?.files ?? []).map(({ path }) => screenName(path)).filter((name) => name !== null).sort();
 
 function checkFiles(files) {
@@ -114,8 +118,7 @@ function checkFiles(files) {
   const seen = new Set();
   let total = 0;
   for (const { path, size } of files.map((file) => file ?? {})) {
-    const plain = typeof path === "string" && path.length <= HOSTED.path && path.split("/").every((part) => part !== "" && !part.startsWith(".") && !/[\\:]/.test(part));
-    if (!plain || seen.has(path) || !Number.isInteger(size) || size < 0) throw invalid("a file of the release is not valid");
+    if (!plainPath(path) || seen.has(path) || !Number.isInteger(size) || size < 0) throw invalid("a file of the release is not valid");
     seen.add(path);
     total += size;
   }

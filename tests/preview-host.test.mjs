@@ -303,3 +303,78 @@ test("once the preview has ended, status says so and host brings it back at the 
   assert.equal(record().name, name);
   assert.match(await good("status"), /^hosted: live$/m);
 });
+
+test("a page whose time was long over comes back with the comments, and none is lost here", async () => {
+  await good("host");
+  await customer("Too dark");
+  await good("comments");
+  await site.storage.deleteAll();
+  await good("host");
+  assert.match(await good("comments"), /Too dark/);
+  const { comments } = await (await site.fetch(`/r/${record().keys.reviewer}/api/state?screen=home`)).json();
+  assert.deepEqual(comments.map(({ text }) => text), ["Too dark"]);
+});
+
+test("host puts a page up anew that was deleted in the dashboard", async () => {
+  await good("host");
+  await customer("Too dark");
+  await good("comments");
+  setCloud({ workers: {} });
+  await site.storage.deleteAll();
+  assert.match(await good("status"), /^hosted: gone$/m);
+  await good("host");
+  assert.match(await good("status"), /^hosted: live$/m);
+  assert.match(await good("comments"), /Too dark/);
+});
+
+test("unhost deletes nothing while the page is on the account and only its address is dead", async () => {
+  await good("host");
+  await customer("Not fetched yet");
+  served.mode = "removed";
+  const { status, stderr } = await run("unhost");
+  assert.equal(status, 1);
+  assert.match(stderr, /nothing was deleted.*still on the account.*run host/);
+  assert.equal(Object.keys(cloud().workers).length, 1);
+  assert.ok(record());
+});
+
+test("a longer time counts only once the page has it", async () => {
+  await good("host", "--for", "2");
+  const { ends } = record();
+  served.mode = "offline";
+  const { status, stderr } = await run("host", "--for", "30");
+  assert.equal(status, 1);
+  assert.match(stderr, /cannot be reached/);
+  assert.equal(record().ends, ends);
+});
+
+test("a release while the preview has ended says what to do, and not that an older version shows", async () => {
+  await good("host");
+  await good("serve", "--port", "0");
+  await site.storage.put("meta", { ...(await site.storage.get("meta")), ends: Date.now() - 1 });
+  const { status, stdout, stderr } = await run("release");
+  assert.equal(status, 1);
+  assert.equal(stdout, "released: 2\n");
+  assert.match(stderr, /is not online: .*has ended; run host again/);
+});
+
+test("a moved record whose page is not on the account is not contacted", async () => {
+  await good("host");
+  writeFileSync(join(plumbDir, "hosting.json"), JSON.stringify({ ...record(), folder: "1:1" }));
+  setCloud({ workers: {} });
+  served.isUp = undefined;
+  const asked = served.asked.length;
+  const refused = await run("host", "--moved");
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /not on this Cloudflare account/);
+  assert.equal(await good("unhost", "--moved"), "hosted: none\n");
+  assert.equal(served.asked.length, asked, "its key and the comments went nowhere");
+});
+
+test("a file the hosted page would refuse is named before anything goes online", async () => {
+  writeFileSync(join(plumbDir, "released", "1", ".odd.png"), "x");
+  const { status, stderr } = await run("host");
+  assert.equal(status, 1);
+  assert.match(stderr, /"\.odd\.png"/);
+  assert.equal(cloud().calls.length, 0);
+});

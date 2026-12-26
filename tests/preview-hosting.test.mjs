@@ -67,7 +67,7 @@ test("the record is read back, for the user only, and one from another folder is
 
 test("a record that leads anywhere but to a Worker of Plumb's is not taken", () => {
   for (const change of [
-    { address: "https://plumb-abcdefgh.example.com" }, { address: "https://evil.example/?.workers.dev" }, { address: "http://plumb-abcdefgh.me.workers.dev" }, { address: "http://127.0.0.1:80" },
+    { address: "https://plumb-abcdefgh.example.com" }, { address: "https://evil.example/?.workers.dev" }, { address: "http://plumb-abcdefgh.me.workers.dev" }, { address: "https://plumb-otherone.me.workers.dev" }, { account: null }, { address: "http://127.0.0.1:80" },
     { name: "my-shop" }, { name: "--force" }, { account: "x; rm" }, { keys: { ...record.keys, agent: "" } }, { ends: "soon" }, { known: "all" },
   ]) {
     writeFileSync(join(plumbDir, "hosting.json"), JSON.stringify({ ...record, ...change }));

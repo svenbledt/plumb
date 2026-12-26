@@ -644,7 +644,8 @@ const RUN = {
     try {
       await uploadRelease(online, join(projectDir, ".plumb"), value.release);
     } catch (error) {
-      throw new CliError(`the hosted preview still shows the version before: ${error.message}`);
+      const said = error.code === "offline" ? "the hosted preview still shows the version before" : "this version is not online";
+      throw new CliError(`${said}: ${error.message}`);
     }
     print(`hosted: ${value.release}`);
   },

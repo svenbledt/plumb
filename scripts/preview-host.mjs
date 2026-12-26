@@ -11,10 +11,10 @@ const DAY_MS = 24 * 3600e3;
 // A new address takes a while to be known everywhere, and a deleted one to be forgotten.
 const SETTLE_MS = 90_000;
 
-// The record, taken over from another folder only when the user has said so.
+// The record, and whether it was made in another folder, which counts only when the user has said the project moved.
 function ownRecord(plumbDir, moved) {
   const found = readHosting(plumbDir);
-  if (found === null) return null;
+  if (found === null) return { record: null, foreign: false };
   if (found.foreign && !moved) {
     throw new HostingError(
       "foreign",
@@ -22,8 +22,10 @@ function ownRecord(plumbDir, moved) {
         " A copy leaves the page to the project it came from",
     );
   }
-  return { ...found.record, folder: folderKey(plumbDir) };
+  return { record: { ...found.record, folder: folderKey(plumbDir) }, foreign: found.foreign };
 }
+
+const onAccount = async (cf, { name, account }) => (await listWorkers(cf, account)).includes(name);
 
 async function settle(attempt) {
   for (const end = Date.now() + SETTLE_MS; ; await sleep(2000)) {
@@ -35,46 +37,78 @@ async function settle(attempt) {
   }
 }
 
+// What the page says of itself, or null when nothing of Plumb's is at its address.
+async function look(record) {
+  try {
+    return await callHosted(record, "GET", "state");
+  } catch (error) {
+    if (error.code === "gone") return null;
+    throw error;
+  }
+}
+
 export async function host(projectDir, plumbDir, { days, account, moved }) {
-  let record = ownRecord(plumbDir, moved);
+  const own = ownRecord(plumbDir, moved);
+  let { record } = own;
   const number = lastRelease(plumbDir);
   if (number === 0) throw new HostingError("no-release", "nothing is released yet; run release first");
   releaseFiles(plumbDir, number);
+  // A record can come along with a project. Its address gets the design and its key only when the page is the user's.
+  if (own.foreign && record.address !== null) {
+    const cf = needCf(projectDir);
+    await pickAccount(cf, record.account);
+    if (!(await onAccount(cf, record))) {
+      throw new HostingError("not-theirs", "the page in the record is not on this Cloudflare account; run unhost --moved to drop the record, then host again");
+    }
+  }
   const { files, key } = workerCode();
-  if (!record?.address || record.code !== key) {
+  let state = record?.address ? await look(record) : null;
+  if (state === null || record.code !== key) {
     const cf = needCf(projectDir);
     const chosen = await pickAccount(cf, record?.account ?? account);
     // Written before anything is online, so that a setup that breaks off can still be removed.
     record = { ...(record ?? newHosting(plumbDir, { days })), account: chosen };
     writeHosting(plumbDir, record);
     record = { ...record, address: await deployWorker(cf, { ...record, files }), code: key };
+    writeHosting(plumbDir, record);
+    state = await settle(() => callHosted(record, "GET", "state"));
   }
-  record.ends = Date.now() + days * DAY_MS;
+  // Nothing is there, so nothing counts as deleted there: otherwise the next fetch would delete the comments here.
+  if (state.phase === "empty") record.known = [];
   writeHosting(plumbDir, record);
-  await settle(() => callHosted(record, "POST", "end", { ends: record.ends }));
+  const ends = Date.now() + days * DAY_MS;
+  await callHosted(record, "POST", "end", { ends });
+  record.ends = ends;
+  writeHosting(plumbDir, record);
   await uploadRelease(record, plumbDir, number);
   return record;
 }
 
-async function bringHome(record, plumbDir) {
+async function bringHome(cf, record, plumbDir) {
   try {
     await callHosted(record, "POST", "close", {});
     await pullComments(record, plumbDir);
   } catch (error) {
-    // Deleted already, in the dashboard for one: there is nothing left to bring.
     if (error.code !== "gone") throw new HostingError(error.code, `nothing was deleted, as the comments could not be fetched: ${error.message}`);
+    // Deleted in the dashboard, for one: there is nothing left to bring. Otherwise its comments are still in it.
+    if (await onAccount(cf, record)) {
+      throw new HostingError("gone", "nothing was deleted: the page does not answer at its address but is still on the account, maybe with new comments; run host to give it a working address, then unhost");
+    }
   }
 }
 
 export async function unhost(projectDir, plumbDir, { moved }) {
-  const record = ownRecord(plumbDir, moved);
+  const { record, foreign } = ownRecord(plumbDir, moved);
   if (record === null) return;
-  const cf = record.account === null ? null : needCf(projectDir);
+  if (record.account === null) return forgetHosting(plumbDir);
+  const cf = needCf(projectDir);
+  await pickAccount(cf, record.account);
+  if (foreign && !(await onAccount(cf, record))) return forgetHosting(plumbDir);
   if (record.address !== null) {
-    if (moved) writeHosting(plumbDir, record);
-    await bringHome(record, plumbDir);
+    if (foreign) writeHosting(plumbDir, record);
+    await bringHome(cf, record, plumbDir);
   }
-  if (cf) await deleteWorker(cf, record);
+  await deleteWorker(cf, record);
   if (record.address !== null) {
     for (const end = Date.now() + SETTLE_MS; !(await addressIsGone(record)); await sleep(2000)) {
       if (Date.now() > end) {
