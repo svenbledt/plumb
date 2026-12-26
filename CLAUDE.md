@@ -59,7 +59,7 @@ Owner decisions (2026-12-26):
 Status: early. Three skills exist: `skills/design` (`/plumb:design`), designed in `docs/2026-12-08-design-skill.md`;
 `skills/remote-share` (`/plumb:remote-share`), designed with the preview in `docs/2026-12-24-preview-server.md`; and
 `skills/setup` (`/plumb:setup`). Around them are a reviewer agent, two hooks, the preview server and four smaller tools.
-Codex and a real share through the tunnel are untried; hosting has had one real run. What else has and has not been tried is at the end of those two
+Codex and a real share through the tunnel are untried; hosting has had real runs on one account. What else has and has not been tried is at the end of those two
 pages.
 
 ## Layout

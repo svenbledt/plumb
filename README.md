@@ -7,7 +7,7 @@ default: it talks the screen through with you first, settles on one direction ti
 decisions into a design file your project keeps, and checks the built result by looking at it.
 
 **Status: early.** Three skills, lightly tried. The preview is new in 0.5.0 and has been tried in short unattended runs;
-hosting on Cloudflare is new in 0.7.0 and has been tried once for real; no design has been shared through the tunnel yet. [What has been tried](#what-has-been-tried)
+hosting on Cloudflare is new in 0.7.0 and has been tried for real on one account; no design has been shared through the tunnel yet. [What has been tried](#what-has-been-tried)
 says more. Reports are welcome.
 
 ## The same request, with and without
