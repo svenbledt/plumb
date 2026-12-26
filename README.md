@@ -101,7 +101,7 @@ Before every share Plumb tells you what it means, and asks:
 If you already use `cloudflared` with a configuration file of your own, Plumb tells you that it may affect the share.
 
 To stop, tell Plumb to stop sharing, or run `/plumb:remote-share` again in Claude Code. A link that works while your
-machine is off, from your own server, is planned and not built. Plumb runs no service of its own.
+machine is off, from your own Cloudflare account, is planned and not built. Plumb runs no service of its own.
 
 ## What is in it
 
@@ -116,8 +116,11 @@ machine is off, from your own server, is planned and not built. Plumb runs no se
 - **The preview**: a small web server, reachable from your machine only until you share it, that shows the design and
   keeps the comments on it in your project. It is a program of its own that goes on running when your session ends,
   until you ask Plumb to stop it or it has gone 12 hours without use; while a design is shared, those hours do not
-  count. It also stops, and ends its share, when its files in `.plumb/` are deleted. One of those files holds your private
-  link; on Windows it can be read by whoever can read the project folder.
+  count. It also stops, and ends its share, when its files in `.plumb/` are deleted. Two of those files hold your private
+  link; on Windows they can be read by whoever can read the project folder.
+- **An ending that says so**: when a preview has ended, its page says that it is completed. Your next preview of the project
+  has the same link and shows in the page you left open; for that, the link stays in `.plumb/` between previews. People
+  you shared with are told that they will get a new link, because a tunnel's address is a new one each time.
 - **Four small tools** the skills run: contrast ratios, so text contrast is computed and not guessed; screenshots
   through a browser already on your machine, so Plumb sees what it built; your stylesheet's real token values; and
   a check of what is installed.

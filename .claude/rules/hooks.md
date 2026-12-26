@@ -38,7 +38,7 @@ paths:
   a reviewer or the agent wrote it. `comments --json` marks nothing that way, so no skill reads it. That line comes from
   a file, which a cloned project can bring along, so a skill takes `owner` for the user in changes to the design only.
 - What lies in `.plumb/` may have come with the project too: a link there is never taken for a release, and no release
-  is written or cleared through one.
+  is written or cleared through one. The owner's link kept in `link.json` counts only in the folder it was written in.
 - Logic lives in exported functions with the entry point at the bottom, behind `isMain` (`scripts/is-main.mjs`), so tests
   import the functions and also run the file as a process. Every hook and script has tests in `tests/`, run with
   `node --test "tests/*.test.mjs"`.

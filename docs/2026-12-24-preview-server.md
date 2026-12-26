@@ -106,7 +106,8 @@ the project, `serve` prints that one's link.
 The server writes `.plumb/preview.json` (process id, port, the owner's secret and link) so the other commands find it.
 Only the user may read that file on macOS and Linux; on Windows it inherits the project folder's permissions, so whoever
 can read the folder can read the owner's secret.
-The file is removed on a clean stop and replaced when its server is gone. A server that is there but does not answer is
+The file is removed on a clean stop and replaced when its server is gone. Since 0.6.0 the port and the owner's secret are
+also kept in `.plumb/link.json` for the next server (`2026-12-26-preview-ending.md`). A server that is there but does not answer is
 never replaced, because it may hold a live share. A server whose file is gone, or names another one, ends itself and its
 share within about 20 seconds, because no command could stop it any more.
 

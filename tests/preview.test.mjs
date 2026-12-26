@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer as createWebServer, request } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -10,7 +10,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { formatComments, howToEnd, isAlive, parseArgs, probe, readState } from "../scripts/preview.mjs";
+import { formatComments, howToEnd, isAlive, parseArgs, probe, readLink, readState } from "../scripts/preview.mjs";
 import { addComment, ensurePlumbDir, listComments } from "../scripts/preview-store.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -24,6 +24,7 @@ const OWNER = /^owner: (http:\/\/127\.0\.0\.1:\d+\/o\/[\w-]+\/)$/m;
 let project;
 let plumbDir;
 let stateFile;
+let linkFile;
 let children;
 let ledger;
 
@@ -32,6 +33,7 @@ beforeEach(() => {
   project = realpathSync.native(mkdtempSync(join(tmpdir(), "plumb-cli-")));
   plumbDir = join(project, ".plumb");
   stateFile = join(plumbDir, "preview.json");
+  linkFile = join(plumbDir, "link.json");
   mkdirSync(join(project, "design"));
   writeFileSync(join(project, "design", "landing.html"), "<p>first</p>");
   children = [];
@@ -151,9 +153,68 @@ test("serve prints the owner's link and writes the state file; stop removes it",
   assert.equal(await isAlive(state), false);
 });
 
+// With no port given, as the skills run it.
+const serveAgain = () => ready(start(["serve", "--foreground"]));
+
+test("the next server of a project has the link of the one before, stopped or killed", async () => {
+  const first = await serve();
+  assertRun(await run(["stop"]), 0, "stopped\n");
+  if (process.platform !== "win32") assert.equal(statSync(linkFile).mode & 0o777, 0o600);
+  const second = await serveAgain();
+  assert.equal(second.url, first.url);
+  second.child.kill("SIGKILL");
+  await second.done;
+  assert.equal((await serveAgain()).url, first.url);
+  assertRun(await run(["stop"]), 0, "stopped\n");
+  assertRun(serveDetached([], {}, []), 0, `owner: ${first.url}\n`);
+});
+
+test("a link whose port is taken, or that another port is asked for, is not used again, nor is its secret", async (t) => {
+  await serve();
+  assertRun(await run(["stop"]), 0, "stopped\n");
+  const { port, secret } = readLink(plumbDir);
+  const other = createServer();
+  other.listen(port, "127.0.0.1");
+  await once(other, "listening");
+  t.after(() => other.close());
+  for (const next of [serveAgain, serve]) {
+    const server = await next();
+    assert.equal(server.url.includes(secret), false);
+    assert.equal(readLink(plumbDir).secret, readState(plumbDir).secret);
+    assertRun(await run(["stop"]), 0, "stopped\n");
+  }
+});
+
+test("a link that came with a copied project, or is not one, is not used", async () => {
+  await serve();
+  assertRun(await run(["stop"]), 0, "stopped\n");
+  const link = JSON.parse(readFileSync(linkFile, "utf8"));
+  assert.deepEqual(readLink(plumbDir), { port: link.port, secret: link.secret });
+  const copy = join(project, "copy", ".plumb");
+  cpSync(plumbDir, copy, { recursive: true });
+  assert.equal(readLink(copy), null);
+  for (const text of ["", "null", "[]", ...[{ port: 0 }, { port: "4400" }, { secret: "short" }, { secret: 5 }, { folder: null }].map((wrong) => JSON.stringify({ ...link, ...wrong }))]) {
+    writeFileSync(linkFile, text);
+    assert.equal(readLink(plumbDir), null, text);
+  }
+  const server = await serveAgain();
+  assert.equal(server.url.includes(link.secret), false);
+});
+
+test("servers that start at once over a killed one with the same link end up as one", async () => {
+  const { child, done } = await serve();
+  child.kill("SIGKILL");
+  await done;
+  const dead = readFileSync(stateFile);
+  for (let round = 1; round <= 6; round += 1) {
+    writeFileSync(stateFile, dead);
+    await startTogether(4, `round ${round}`, serveAgain);
+  }
+});
+
 // Through pipes and blocking, as a coding agent runs a command: it hangs if the server holds on to either pipe.
-function serveDetached(args = [], options = {}) {
-  const result = spawnSync(process.execPath, [script, "serve", "--port", "0", ...args], { cwd: project, env: environment(), encoding: "utf8", timeout: 20_000, killSignal: "SIGKILL", ...options });
+function serveDetached(args = [], options = {}, port = ["--port", "0"]) {
+  const result = spawnSync(process.execPath, [script, "serve", ...port, ...args], { cwd: project, env: environment(), encoding: "utf8", timeout: 20_000, killSignal: "SIGKILL", ...options });
   assert.equal(result.error, undefined);
   return result;
 }
@@ -205,8 +266,8 @@ test("a server that cannot start says why in one line, exit 1", () => {
 });
 
 // Kept in the foreground, so that a server without a state file still counts: it is a child that has not ended.
-async function startTogether(count, what) {
-  const servers = await Promise.all(Array.from({ length: count }, () => serve()));
+async function startTogether(count, what, one = serve) {
+  const servers = await Promise.all(Array.from({ length: count }, () => one()));
   const { pid, url } = readState(plumbDir);
   assert.deepEqual(servers.map((server) => server.url), Array(count).fill(url), what);
   const ended = Promise.all(servers.filter(({ child }) => child.pid !== pid).map(({ done }) => done)).then((all) => all.length);
@@ -719,7 +780,7 @@ test("parseArgs reads each command's flags", () => {
   const share = parseArgs(["--project", "p", "share", "--allow", "a@b.co", "--allow", "*@c.de", "--for", "168"]);
   assert.deepEqual([share.command, share.project, share.allow, share.hours], ["share", "p", ["a@b.co", "*@c.de"], 168]);
   assert.deepEqual([parseArgs(["share"]).hours, parseArgs(["share"]).allow], [24, []]);
-  assert.deepEqual([parseArgs(["serve"]).port, parseArgs(["serve", "--port", "0"]).port], [4400, 0]);
+  assert.deepEqual([parseArgs(["serve"]).port, parseArgs(["serve", "--port", "0"]).port], [undefined, 0]);
   assert.deepEqual([parseArgs(["serve"]).foreground, parseArgs(["serve", "--foreground"]).foreground], [false, true]);
   assert.deepEqual(parseArgs(["reply", "c1", "--", "- done"]).args, ["c1", "- done"]);
 });

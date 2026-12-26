@@ -43,6 +43,14 @@ Owner decisions (2026-12-24):
 - Sharing goes through a tunnel from the user's machine (`cloudflared`, which the user installs). Hosting a design on
   the user's own server is a later release and is not built; a service hosted by Plumb is not planned.
 
+Owner decisions (2026-12-26):
+
+- A preview that has ended says on its page that it is completed. The owner's page shows the next preview at the same
+  link; a reviewer's page says that a new link will come (`docs/2026-12-26-preview-ending.md`).
+- A lasting public link is to come from the user's own Cloudflare account, so that hosting costs Plumb's owner nothing.
+  Plumb first asks whether the user needs to show the preview to customers publicly, and only then recommends it and
+  guides them through the setup. Not designed or built yet.
+
 Status: early. Three skills exist: `skills/design` (`/plumb:design`), designed in `docs/2026-12-08-design-skill.md`;
 `skills/remote-share` (`/plumb:remote-share`), designed with the preview in `docs/2026-12-24-preview-server.md`; and
 `skills/setup` (`/plumb:setup`). Around them are a reviewer agent, two hooks, the preview server and four smaller tools.

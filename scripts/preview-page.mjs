@@ -22,6 +22,9 @@ export function readPin(value) {
 function pageScript(readPin) {
   "use strict";
   const POLL_MS = 1500;
+  // A silence this long is taken for the end of the preview. It is still asked for, less often.
+  const ENDED_MS = 10_000;
+  const ENDED_POLL_MS = 5000;
   const WAIT_MS = 10_000;
   // How long a message already on its way may take, however busy the design is.
   const MESSAGE_MS = 1000;
@@ -48,7 +51,9 @@ function pageScript(readPin) {
   let screens = [];
   let screen = new URLSearchParams(location.hash.slice(1)).get("screen");
   let comments = [];
+  let run = null;
   let revision = null;
+  let silentSince = null;
   let shown = null;
   let scrollY = 0;
   let restoring = false;
@@ -112,10 +117,19 @@ function pageScript(readPin) {
       // Told to the user below, and asked again.
     }
     if (turn !== turns) return;
-    const words = state ? "" : "The preview is not answering. It may have been stopped. Trying again.";
-    if (byId("offline").textContent !== words) byId("offline").textContent = words;
-    timer = setTimeout(refresh, POLL_MS);
+    silentSince = state ? null : (silentSince ?? Date.now());
+    const ended = !state && Date.now() - silentSince >= ENDED_MS;
+    say("offline", state || ended ? "" : "The preview is not answering. It may have been stopped. Trying again.");
+    // Covered and not taken away: a half-written comment is still there when the preview comes back.
+    document.body.classList.toggle("ended", ended);
+    say("ended-words", ended ? byId("ended").dataset.words : "");
+    timer = setTimeout(refresh, ended ? ENDED_POLL_MS : POLL_MS);
     if (state) show(state);
+  }
+
+  // Set only when it changes, or a screen reader would say it at every look.
+  function say(id, words) {
+    if (byId(id).textContent !== words) byId(id).textContent = words;
   }
 
   // ---------- the design ----------
@@ -123,6 +137,11 @@ function pageScript(readPin) {
   function show(state) {
     screens = state.screens;
     revision = state.revision;
+    if (run !== state.run) {
+      run = state.run;
+      shown = null;
+      putBack = "";
+    }
     const shared = state.release > 0 ? `Reviewers see version ${state.release}.` : "Reviewers see nothing yet.";
     byId("version").textContent = state.role === "owner" ? `Working copy. ${shared}` : revision > 0 ? `Version ${revision}` : "Design preview";
     const next = screens.includes(screen) ? screen : screens.includes("index") ? "index" : (screens[0] ?? null);
@@ -537,6 +556,11 @@ input[type=radio] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--te
 .empty #waiting { display: block; }
 .empty #design, .empty #left, .empty .panel, .empty #skip, .empty #widths { display: none; }
 
+#ended { position: fixed; inset: 0; display: grid; place-content: center; padding: 1.5rem; font-size: 1.25rem; pointer-events: none; }
+#ended-words { max-width: 30rem; }
+.ended > * { visibility: hidden; }
+.ended #ended { visibility: visible; background: var(--stage); pointer-events: auto; }
+
 .panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--edge); }
 #title { padding: 0.75rem 1rem 0; font-size: 1.0625rem; font-weight: 600; }
 #composer { padding: 0.5rem 1rem 1rem; border-bottom: 1px solid var(--line); }
@@ -588,6 +612,12 @@ const WAITING = {
   reviewer: "No version has been released yet. It shows here as soon as there is one.",
 };
 
+// A reviewer's address is a new one for every share, so their page cannot show the next preview.
+const ENDED = {
+  owner: "For now, this preview is completed. If a new one is needed for review, it'll show up here.",
+  reviewer: "For now, this preview is completed. If a new one is needed for review, you'll get a new link.",
+};
+
 export function framePage({ role, nonce }) {
   return `<!doctype html>
 <html lang="en">
@@ -633,6 +663,7 @@ export function framePage({ role, nonce }) {
 <details id="resolved-part" hidden><summary id="resolved-count"></summary><ol id="resolved"></ol></details>
 </div>
 </aside>
+<div id="ended" role="status" data-words="${ENDED[role]}"><p id="ended-words"></p></div>
 <template id="comment-template"><li class="comment">
 ${entryMarkup}
 <p class="lost" hidden></p>

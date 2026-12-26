@@ -146,6 +146,11 @@ test("the page is dark whatever the system says, and hands no colour scheme to t
   assert.match(style, /#design \{[^}]*color-scheme: normal;/);
 });
 
+test("each side is told what comes after the preview: the same page, or a new link", () => {
+  assert.match(framePage({ role: "owner", nonce: "n" }), /data-words="For now, this preview is completed\. If a new one is needed for review, it'll show up here\."/);
+  assert.match(framePage({ role: "reviewer", nonce: "n" }), /data-words="For now, this preview is completed\. If a new one is needed for review, you'll get a new link\."/);
+});
+
 test("the policy allows nothing from elsewhere", () => {
   assert.equal(
     FRAME_CSP("n"),
@@ -281,6 +286,48 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
     await settle();
     tall("Rye");
     await page.untilInDesign("document.querySelector('h1').textContent === 'Rye' && scrollY === 1200");
+  });
+
+  // The next server at the same link, as preview.mjs starts one.
+  async function restart() {
+    const link = { port: preview.port, secret: preview.ownerSecret };
+    await preview.close();
+    return async () => (preview = await createPreview({ projectDir: project, root: "design", port: link.port, link }));
+  }
+  const ENDED = "document.getElementById('ended').innerText.trim()";
+
+  test("a preview that ended says so, and the next one shows in the same page with nothing lost", async () => {
+    await show();
+    await page.untilInDesign("document.querySelector('h1').textContent === 'Bread'");
+    await page.run("(() => { const text = document.getElementById('text'); text.value = 'Half a thought'; text.focus(); })()");
+    const next = await restart();
+    await page.until("document.getElementById('offline').textContent.startsWith('The preview is not answering')");
+    assert.equal(await page.run(ENDED), "", "a short silence is no end");
+    await page.until(`${ENDED} === "For now, this preview is completed. If a new one is needed for review, it'll show up here."`);
+    assert.equal(await page.run("document.getElementById('offline').textContent"), "");
+    const top = "document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('#ended') !== null";
+    assert.equal(await page.run(top), true, "it covers the page");
+    assert.equal(await page.run("getComputedStyle(document.getElementById('text')).visibility"), "hidden");
+
+    design("<h1>Rye</h1>");
+    await next();
+    await page.untilInDesign("document.querySelector('h1').textContent === 'Rye'");
+    assert.equal(await page.run(ENDED), "");
+    assert.equal(await page.run(top), false);
+    assert.equal(await page.run("document.getElementById('text').value"), "Half a thought");
+    assert.equal(await page.run("getComputedStyle(document.getElementById('text')).visibility"), "visible");
+  });
+
+  test("a server that starts again before the page missed it is still seen to be another", async () => {
+    await show();
+    await page.untilInDesign("document.querySelector('h1').textContent === 'Bread'");
+    const revision = preview.revision;
+    const next = await restart();
+    design("<h1>Rye</h1>");
+    await next();
+    // Its count starts over, and may well be where the old one's was.
+    assert.ok(preview.revision <= revision);
+    await page.untilInDesign("document.querySelector('h1').textContent === 'Rye'");
   });
 
   test("comments appear by themselves and are drawn again only when they changed", async () => {

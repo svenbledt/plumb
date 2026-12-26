@@ -2,6 +2,16 @@
 
 Releases follow semantic versioning; `.claude/rules/releases.md` says what counts as patch, minor and major.
 
+## 0.6.0 - 2026-12-26
+
+A preview that has ended says so, and the next one shows in the same page.
+
+- After 10 seconds without an answer the preview's page says that the preview is completed, in place of a design under
+  a line about a fault. Your page shows the next preview by itself, with a half-written comment still there. A reviewer's
+  page says that a new preview comes with a new link.
+- The next preview of a project has the same private link as the one before, unless another program has taken its port.
+  For that the link stays in `.plumb/link.json` when a preview ends. A copied or cloned project gets a link of its own.
+
 ## 0.5.0 - 2026-12-24
 
 Designs are shown in Plumb's own preview instead of a Claude Design artifact, and can be shared by link with people

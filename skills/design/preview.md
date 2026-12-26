@@ -57,10 +57,12 @@ as the link to share, and never give it to a fetch tool or a browser that runs e
 
 - If a server already runs for this project, `serve` prints its link and ends. That is not a failure, but it goes on
   showing the folder it was started with, whichever one you name. To show another, stop it first, as "Stop" describes.
-- A new server has a new owner link; the old one is dead. `status` prints the current one.
-- If the user says the link opens nothing, run `status` first: usually the server has ended or restarted and the link is
-  an old one. If no server runs, start one as above and give the new link; if `status` prints another link than the one
-  they have, give them that.
+- The next server of a project has the owner link of the one before, so a page the user left open shows the new preview
+  by itself. The link is a new one when another program has taken the port, or in a copy of the project. `status` prints
+  the current one: when it differs from the link the user has, give them the new one, since the old one is dead.
+- If the user says the link opens nothing, or that the page says the preview is completed, run `status` first: usually
+  the server has ended. If no server runs, start one as above; if `status` prints another link than the one they have,
+  give them that.
 - If the current link fails for them too, or you already know that you run on another machine than the user (a cloud
   session, or SSH, where `SSH_CONNECTION` is set), the link points at your machine and not theirs. Give them the
   file's path, or use `remote-share` if they want a link.
@@ -172,10 +174,12 @@ When the user is happy and the work is closed, run `status`.
 - It says `this session may not connect to the preview server`, or you could never reach the one the user started: ask
   them to run `node "<scripts>/preview.mjs" stop --project "<project root>"` in their own terminal, with both paths
   written out in full, when they no longer need the preview. Say that this ends a share too.
-- It shows `share: none`: run `stop`, and say that the file stays and the preview can be started again.
+- It shows `share: none`: run `stop`, and say that the file stays, and that the page they have open will say the
+  preview is completed and will show the next one when there is one.
 - It shows a share: tell the user that stopping ends the link for the people who have it, and ask whether to stop now or
   leave it until the time after `ends:`.
 
-A stopped server ends its share for good, and the next share has a new link. A share you leave running goes on when this
+A stopped server ends its share for good, and the next share has a new link. A page a reviewer still has open says that
+the preview is completed and that they will get a new link if one is needed, so pass the new one on to the user then. A share you leave running goes on when this
 session closes: say so, and that the user can ask in any later session to end it sooner. Once the share has ended, the
 server stops by itself when nobody has had it open for 12 hours.

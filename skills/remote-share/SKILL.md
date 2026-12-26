@@ -33,7 +33,8 @@ running` (exit code 3) and `share: none` both mean that no preview is sharing th
 
 Otherwise go on with step 2, or, if the user only wanted to stop sharing or to know, say so and stop here.
 
-If a link is shown and the user wants to stop sharing, run `unshare`. When it prints `share: none`, the link is dead.
+If a link is shown and the user wants to stop sharing, run `unshare`. When it prints `share: none`, the link is dead,
+and a page that somebody still has open says that the preview is completed and that a new one comes with a new link.
 If it says the tunnel program did not stop, the link may still be open: tell the user so, and run `stop`. After
 `unshare` the preview itself goes on; when the design is finished and only the share kept it running, run `stop`
 instead, which ends both.
@@ -119,7 +120,7 @@ type a name and need no account, or, with named addresses, that they get the cod
 `status` is the user's alone and is never the one to pass on.
 
 - `no tunnel program found` (exit code 2) although the doctor finds the program: the server was started before the
-  install. Run `stop`, start it again as `preview.md` says, give the user the new owner link, and run `share` again.
+  install. Run `stop`, start it again as `preview.md` says, give the user the owner link it prints, and run `share` again.
 - `share failed`: try once more. If it fails again, stop and say what may be behind it: the network may block the
   tunnel or, with `--allow`, the program may not know the flag, above all when the doctor said `version unknown`.
   Updating the program settles the second. Do not fall back to the plain link without asking.

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs as readArgs } from "node:util";
 
 import { isMain } from "./is-main.mjs";
-import { createPreview } from "./preview-server.mjs";
+import { createPreview, folderKey } from "./preview-server.mjs";
 import { addReply, ensurePlumbDir, listComments, removeComment, setResolved, StoreError } from "./preview-store.mjs";
 import { configWarning, findTunnel, startTunnel, tunnelConfig, validEmail } from "./preview-tunnel.mjs";
 
@@ -102,7 +102,7 @@ export function parseArgs(argv) {
     command,
     args,
     project: values.project,
-    port: wholeNumber(values.port, DEFAULT_PORT, 0, 65535, "--port"),
+    port: wholeNumber(values.port, undefined, 0, 65535, "--port"),
     foreground: values.foreground ?? false,
     hours: wholeNumber(values.for, DEFAULT_HOURS, 1, MAX_HOURS, "--for"),
     allow,
@@ -124,6 +124,38 @@ export function readState(plumbDir) {
   const { pid, port, secret, url } = state ?? {};
   const usable = Number.isInteger(pid) && pid > 0 && Number.isInteger(port) && port > 0 && port <= 65535;
   return usable && typeof secret === "string" && /^[\w-]+$/.test(secret) && typeof url === "string" ? { pid, port, secret, url } : null;
+}
+
+// Whether two state files are one server's. Not by the secret alone, which the next server may have too.
+const sameServer = (a, b) => a?.secret === b?.secret && a?.pid === b?.pid;
+
+const linkFile = (plumbDir) => join(plumbDir, "link.json");
+
+// The port and secret of the server before, or null. They count only in the folder they were written in: a copied
+// project would otherwise have a link that another copy uses, or that somebody else knows.
+export function readLink(plumbDir) {
+  let link;
+  try {
+    link = JSON.parse(readFileSync(linkFile(plumbDir), "utf8"));
+  } catch {
+    return null;
+  }
+  const { port, secret, folder } = link ?? {};
+  const usable = Number.isInteger(port) && port > 0 && port <= 65535 && typeof secret === "string" && /^[\w-]{22}$/.test(secret);
+  return usable && typeof folder === "string" && folder === folderKey(plumbDir) ? { port, secret } : null;
+}
+
+// Kept after the server has ended, so that a page left open shows the next one.
+function writeLink(plumbDir, { port, secret }) {
+  const temporary = `${linkFile(plumbDir)}.${process.pid}.tmp`;
+  try {
+    rmSync(temporary, { force: true });
+    writeFileSync(temporary, `${JSON.stringify({ port, secret, folder: folderKey(plumbDir) })}\n`, { mode: 0o600, flag: "wx" });
+    renameSync(temporary, linkFile(plumbDir));
+  } catch {
+    // The preview works without it; only the next one gets another link.
+    rmSync(temporary, { force: true });
+  }
 }
 
 // What a file that another process has answers with. Windows uses the last three, also for one being deleted.
@@ -219,7 +251,7 @@ async function writeState(plumbDir, state, replaced) {
     rmSync(temporary, { force: true });
     writeFileSync(temporary, `${JSON.stringify(state)}\n`, { mode: 0o600, flag: "wx" });
     const other = readState(plumbDir);
-    if (other && other.secret !== replaced?.secret) return other;
+    if (other && !sameServer(other, replaced)) return other;
     // Windows refuses while another command is reading the old file.
     for (let left = 20; ; left -= 1) {
       try {
@@ -399,7 +431,7 @@ function leaveFolder() {
 async function startServer(projectDir, { plumbDir, root, port }) {
   const child = spawn(
     process.execPath,
-    [fileURLToPath(import.meta.url), "serve", "--foreground", "--port", String(port), "--project", projectDir, "--", root],
+    [fileURLToPath(import.meta.url), "serve", "--foreground", ...(port === undefined ? [] : ["--port", String(port)]), "--project", projectDir, "--", root],
     // The channel is for the reason of a failure only; unlike a pipe, it does the server no harm when this end closes.
     { detached: true, stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true },
   );
@@ -437,12 +469,10 @@ async function startServer(projectDir, { plumbDir, root, port }) {
 
 export async function serveHere(projectDir, { plumbDir, root, port, replaced, checkMs = CHECK_MS }) {
   const tunnel = (options) => startTunnel({ ...options, command: findTunnel(process.env, projectDir) });
-  const preview = await createPreview({ projectDir, root, port, tunnel });
+  const link = readLink(plumbDir);
+  const preview = await createPreview({ projectDir, root, port: port ?? link?.port ?? DEFAULT_PORT, link, tunnel });
 
-  const own = () => {
-    const state = readState(plumbDir);
-    return state?.secret === preview.ownerSecret && state.pid === process.pid;
-  };
+  const own = () => sameServer(readState(plumbDir), { secret: preview.ownerSecret, pid: process.pid });
   let ending;
   const end = () =>
     (ending ??= (async () => {
@@ -470,6 +500,7 @@ export async function serveHere(projectDir, { plumbDir, root, port, replaced, ch
     await preview.close();
     throw error;
   }
+  writeLink(plumbDir, { port: preview.port, secret: preview.ownerSecret });
   print(`owner: ${preview.ownerUrl}`);
 
   // Without its file no command can reach the server, and a share would stay open unseen. Twice in a row, since a file
@@ -560,7 +591,7 @@ async function stop(projectDir) {
   // No answer proves nothing, since the server may have ended before it was read. A refusal does.
   const { status } = await ask(state, "stop", { body: {}, signal: AbortSignal.timeout(STOP_MS) }).catch(() => ({ status: 0 }));
   // The file goes once the server and its tunnel have ended.
-  while (readState(plumbDir)?.secret === state.secret) {
+  while (sameServer(readState(plumbDir), state)) {
     if (status >= 300 || Date.now() > end) {
       throw new CliError(
         `the preview server did not stop; to end it by its process id: ${howToEnd(state, process.platform)}.` +

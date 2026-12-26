@@ -249,7 +249,7 @@ function watchFolder(folder, onChange, onLost) {
 }
 
 // Tells a folder from another one made later at the same place, which an old watcher would not report on.
-function folderKey(folder) {
+export function folderKey(folder) {
   try {
     const { ino, birthtimeNs } = statSync(folder, { bigint: true });
     return `${ino}:${birthtimeNs}`;
@@ -312,14 +312,16 @@ function checkOptions({ projectDir, root, port, idleMs }) {
 // The Host names that mean this machine. A client leaves the port out when it is 80.
 export const localHosts = (port) => [HOST, "localhost", "[::1]"].flatMap((name) => (port === 80 ? [`${name}:80`, name] : [`${name}:${port}`]));
 
-export async function createPreview({ projectDir, root, port = 4400, idleMs = 12 * 3600e3, now = Date.now, tunnel = startTunnel }) {
+export async function createPreview({ projectDir, root, port = 4400, link = null, idleMs = 12 * 3600e3, now = Date.now, tunnel = startTunnel }) {
   checkOptions({ projectDir, root, port, idleMs });
   const designDir = resolve(projectDir, root);
   // Asked for at each use, since the user may delete the folder while the server runs.
   const plumbDir = () => ensurePlumbDir(projectDir);
   const releasedDir = join(plumbDir(), "released");
   const ownReleases = () => isOwnFolder(plumbDir()) && isOwnFolder(releasedDir);
-  const ownerSecret = newSecret();
+  let ownerSecret = newSecret();
+  // Revisions count from 1 again in the next server, which can have the same link.
+  const run = newSecret();
   const reviewerSecret = newSecret();
   const idleCallbacks = [];
   const stopCallbacks = [];
@@ -413,8 +415,8 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     const screens = screensIn(servedDir(role));
     const screen = new URLSearchParams(query).get("screen");
     const comments = screens.includes(screen) ? loadScreen(plumbDir(), screen).comments : [];
-    if (role === "reviewer") return { role, revision: releaseNumber, screens, comments };
-    return { role, revision, screens, comments, share: sharing.current(), release: releaseNumber };
+    if (role === "reviewer") return { role, run, revision: releaseNumber, screens, comments };
+    return { role, run, revision, screens, comments, share: sharing.current(), release: releaseNumber };
   }
 
   function comment(role, { screen, author, text, pin }) {
@@ -553,6 +555,8 @@ export async function createPreview({ projectDir, root, port = 4400, idleMs = 12
     await listen(server, 0);
   }
   const { address, port: actualPort } = server.address();
+  // On another port the old secret stays unused: a page left open has perhaps sent it to the program that has the port.
+  if (link?.port === actualPort) ownerSecret = link.secret;
   // A tunnel passes on the public host name, so an owner's link that leaks is of no use from outside.
   const ownerHosts = localHosts(actualPort);
   // The idle limit starts afresh when a share ends, as if a request had just come.
