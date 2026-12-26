@@ -74,7 +74,9 @@ While a preview is hosted, its comments live at Cloudflare. `comments` first fet
 Without a connection the commands say so and show the last copy *(call)*.
 
 Before the first upload the user is told how many comments there are and may have them removed, as before a share; the
-rest go up. A fetch merges by id: the hosted state of a comment wins, and one that exists only locally stays. The user's
+rest go up. A fetch merges by id: the hosted state of a comment wins, and one that exists only locally stays. The record in
+`.plumb/hosting.json` holds the ids that were online, so that a comment deleted on the hosted page is deleted locally too
+and does not count as a local one. The user's
 comment on a screen that is not released yet stays local and goes up with the release that brings the screen.
 
 ### The free plan
