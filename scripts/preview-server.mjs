@@ -5,59 +5,25 @@ import { once } from "node:events";
 import { copyFileSync, createReadStream, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, statSync, watch } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { finished, pipeline, Readable } from "node:stream";
 
 import { FRAME_CSP, framePage, injectPointer } from "./preview-page.mjs";
+import { BODY_LIMIT, COMMON_HEADERS, HTML, HttpError, PAGE_LIMIT, RAW_HEADERS, REVIEWER_POSTS, REVIEWER_WINDOW_MS, STORE_STATUS, typeOf, TYPES } from "./preview-serving.mjs";
 import { addComment, addReply, ensurePlumbDir, loadScreen, removeComment, screenName, setResolved, StoreError } from "./preview-store.mjs";
 import { createShare, startTunnel, TunnelError } from "./preview-tunnel.mjs";
 
 const HOST = "127.0.0.1";
-const BODY_LIMIT = 16 * 1024;
 // How long a sender that was refused may go on sending before the connection is closed on it.
 const LINGER_MS = 2000;
 // And how much it may still send: reading on without end would let a flood keep the server busy.
 const DRAIN_LIMIT = 1024 * 1024;
-// A page is held in memory while it is sent, since a script is added to it; other files are streamed.
-const PAGE_LIMIT = 5 * 1024 * 1024;
 const CONNECTIONS = 128;
 const WATCH_DEBOUNCE_MS = 150;
 const RELEASES_KEPT = 10;
 // A release is copied under this name first, which is none of a release.
 const UNFINISHED = "unfinished-";
-const REVIEWER_POSTS = 20;
-const REVIEWER_WINDOW_MS = 60_000;
 const IDLE_CHECK_MS = 60_000;
-const HTML = "text/html; charset=utf-8";
-const TYPES = {
-  ".html": HTML,
-  ".htm": HTML,
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".txt": "text/plain; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-  ".avif": "image/avif",
-  ".ico": "image/x-icon",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".ttf": "font/ttf",
-  ".otf": "font/otf",
-  ".mp4": "video/mp4",
-  ".webm": "video/webm",
-};
-// The address holds the secret and a design may load things from other sites, so no referrer is ever sent.
-const COMMON_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
-// Every raw file, as more than HTML can run scripts (SVG does). Without the server's origin they cannot call the API;
-// the design's frame has none either, so its fonts need the open Allow-Origin. Only the preview's own page frames them.
-const RAW_HEADERS = { "Content-Security-Policy": "sandbox allow-scripts allow-forms; frame-ancestors 'self'", "Access-Control-Allow-Origin": "*" };
-const STORE_STATUS = { invalid: 400, full: 409, "not-found": 404 };
 const TUNNEL_ANSWERS = {
   invalid: [400, "invalid"],
   shared: [409, "shared"],
@@ -65,14 +31,6 @@ const TUNNEL_ANSWERS = {
   timeout: [502, "tunnel-failed"],
   exited: [502, "tunnel-failed"],
 };
-
-class HttpError extends Error {
-  constructor(status, code) {
-    super(code);
-    this.status = status;
-    this.code = code;
-  }
-}
 
 const notFound = () => new HttpError(404, "not-found");
 const newSecret = () => randomBytes(16).toString("base64url");
@@ -464,7 +422,7 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
     const folder = servedDir(role);
     const file = folder && rawFile(folder, address);
     if (!file) throw notFound();
-    const type = TYPES[extname(file).toLowerCase()] ?? "application/octet-stream";
+    const type = typeOf(file);
     const body = await (type === HTML ? readPage(file) : openFile(file));
     return { status: 200, headers: { ...RAW_HEADERS, "Content-Type": type }, body };
   }

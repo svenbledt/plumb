@@ -21,10 +21,12 @@ export function readPin(value) {
 // Sent to the browser as its own source, like readPin, so neither uses anything else from this module.
 function pageScript(readPin) {
   "use strict";
-  const POLL_MS = 1500;
+  // Hosted, every look counts toward the account's free 100,000 requests a day.
+  const hosted = document.body.hasAttribute("data-hosted");
+  const POLL_MS = hosted ? 15_000 : 1500;
   // A silence this long is taken for the end of the preview. It is still asked for, less often.
   const ENDED_MS = 10_000;
-  const ENDED_POLL_MS = 5000;
+  const ENDED_POLL_MS = hosted ? 15_000 : 5000;
   const WAIT_MS = 10_000;
   // How long a message already on its way may take, however busy the design is.
   const MESSAGE_MS = 1000;
@@ -110,21 +112,25 @@ function pageScript(readPin) {
     clearTimeout(timer);
     const turn = (turns += 1);
     let state = null;
+    let gone = false;
     try {
       const answer = await fetch(`api/state?screen=${encodeURIComponent(screen ?? "")}`, { signal: AbortSignal.timeout(WAIT_MS) });
       if (answer.ok) state = await answer.json();
+      gone = answer.status === 404;
     } catch {
       // Told to the user below, and asked again.
     }
     if (turn !== turns) return;
     silentSince = state ? null : (silentSince ?? Date.now());
-    const ended = !state && Date.now() - silentSince >= ENDED_MS;
-    say("offline", state || ended ? "" : "The preview is not answering. It may have been stopped. Trying again.");
+    // A hosted preview outlives a silence: only its own word or a missing address is its end.
+    const removed = hosted ? gone : !state && Date.now() - silentSince >= ENDED_MS;
+    const ended = removed || state?.ended === true;
+    say("offline", state || ended ? "" : byId("offline").dataset.words);
     // Covered and not taken away: a half-written comment is still there when the preview comes back.
     document.body.classList.toggle("ended", ended);
-    say("ended-words", ended ? byId("ended").dataset.words : "");
-    timer = setTimeout(refresh, ended ? ENDED_POLL_MS : POLL_MS);
-    if (state) show(state);
+    say("ended-words", removed ? byId("ended").dataset.words : ended ? byId("ended").dataset.next : "");
+    if (!hosted || !document.hidden) timer = setTimeout(refresh, ended ? ENDED_POLL_MS : POLL_MS);
+    if (state && !ended) show(state);
   }
 
   // Set only when it changes, or a screen reader would say it at every look.
@@ -143,7 +149,7 @@ function pageScript(readPin) {
       putBack = "";
     }
     const shared = state.release > 0 ? `Reviewers see version ${state.release}.` : "Reviewers see nothing yet.";
-    byId("version").textContent = state.role === "owner" ? `Working copy. ${shared}` : revision > 0 ? `Version ${revision}` : "Design preview";
+    byId("version").textContent = state.role === "owner" && !hosted ? `Working copy. ${shared}` : revision > 0 ? `Version ${revision}` : "Design preview";
     const next = screens.includes(screen) ? screen : screens.includes("index") ? "index" : (screens[0] ?? null);
     document.body.classList.toggle("empty", next === null);
     if (next !== screen) return openScreen(next);
@@ -190,7 +196,7 @@ function pageScript(readPin) {
     loaded = false;
     stopChecking();
     showDesign(true);
-    frame.contentWindow.location.replace(new URL(`raw/${encodeURIComponent(screen)}.html`, location.href));
+    frame.contentWindow.location.replace(new URL(`${byId("design").dataset.files}${encodeURIComponent(screen)}.html`, location.href));
   }
 
   function stopChecking() {
@@ -492,6 +498,10 @@ function pageScript(readPin) {
     if (!pointing) notice.textContent = "";
   });
 
+  if (hosted) {
+    document.addEventListener("visibilitychange", () => (document.hidden ? clearTimeout(timer) : refresh()));
+  }
+
   byId("skip").addEventListener("click", () => byId("title").focus());
 
   try {
@@ -626,7 +636,16 @@ const ENDED = {
   reviewer: "For now, this preview is completed. If a new one is needed for review, you'll get a new link.",
 };
 
-export function framePage({ role, nonce }) {
+const OFFLINE = {
+  local: "The preview is not answering. It may have been stopped. Trying again.",
+  hosted: "The preview cannot be reached. Check your connection. Trying again.",
+};
+
+// `files` is where the design's own files are: beside the page, or at an address of their own when hosted, since a design
+// can read its address and must not learn the host's.
+export function framePage({ role, nonce, files = "raw/", hosted = false }) {
+  // The address of a hosted preview stays until the preview is removed, and then it is gone for the host as well.
+  const words = hosted ? ENDED.reviewer : ENDED[role];
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -636,7 +655,7 @@ export function framePage({ role, nonce }) {
 <title>Design preview</title>
 <style nonce="${nonce}">${STYLE}</style>
 </head>
-<body>
+<body${hosted ? " data-hosted" : ""}>
 <header class="bar">
 <button type="button" id="skip">Skip to the comments</button>
 <label id="screen-list" hidden>Screen <select id="screens" autocomplete="off"></select></label>
@@ -645,10 +664,10 @@ export function framePage({ role, nonce }) {
 <label><input type="radio" name="width" id="width-phone" autocomplete="off"> Phone, 390 px</label>
 </div>
 <p id="version"></p>
-<p id="offline" role="status"></p>
+<p id="offline" role="status" data-words="${hosted ? OFFLINE.hosted : OFFLINE.local}"></p>
 </header>
 <main id="stage">
-<iframe id="design" title="The design" sandbox="allow-scripts allow-forms"></iframe>
+<iframe id="design" title="The design" data-files="${files}" sandbox="allow-scripts allow-forms"></iframe>
 <p id="waiting">${WAITING[role]}</p>
 <div id="left" hidden>
 <p>The design went to a page that is not part of the preview again, so it was not put back. If nobody followed a link, the design does this by itself.</p>
@@ -671,7 +690,7 @@ export function framePage({ role, nonce }) {
 <details id="resolved-part" hidden><summary id="resolved-count"></summary><ol id="resolved"></ol></details>
 </div>
 </aside>
-<div id="ended" role="status" data-words="${ENDED[role]}"><p id="ended-words"></p></div>
+<div id="ended" role="status" data-words="${words}" data-next="${ENDED.owner}"><p id="ended-words"></p></div>
 <template id="comment-template"><li class="comment">
 ${entryMarkup}
 <p class="lost" hidden></p>
