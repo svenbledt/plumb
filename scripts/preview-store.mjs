@@ -73,6 +73,11 @@ function saveScreen(plumbDir, data) {
   }
 }
 
+// Puts another state of a screen's comments in place, as fetched from a hosted preview.
+export function replaceComments(plumbDir, screen, comments) {
+  saveScreen(plumbDir, { ...loadScreen(plumbDir, screen), comments });
+}
+
 export function addComment(plumbDir, screen, fields = {}) {
   const data = loadScreen(plumbDir, screen);
   const comment = makeComment(data.comments, fields);
@@ -81,7 +86,7 @@ export function addComment(plumbDir, screen, fields = {}) {
   return comment;
 }
 
-function screens(plumbDir) {
+export function screens(plumbDir) {
   return readdirSync(commentsDir(plumbDir))
     .filter((name) => name.endsWith(".json"))
     .map((name) => name.slice(0, -".json".length))
