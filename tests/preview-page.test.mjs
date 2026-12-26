@@ -84,6 +84,8 @@ function runInDesign({ standalone = false } = {}) {
     scrollTo: (options) => scrolls.push(options.top),
     scrollY: 0,
     document: { currentScript: { remove: () => (removed += 1) }, querySelector: () => null },
+    // A design with a scrollbar of its own, so that nothing is put into this stand-in.
+    getComputedStyle: () => ({ scrollbarColor: "red blue" }),
   };
   window.window = window;
   window.parent = standalone ? window : parent;
@@ -149,6 +151,13 @@ test("the page is dark whatever the system says, and hands no colour scheme to t
 test("each side is told what comes after the preview: the same page, or a new link", () => {
   assert.match(framePage({ role: "owner", nonce: "n" }), /data-words="For now, this preview is completed\. If a new one is needed for review, it'll show up here\."/);
   assert.match(framePage({ role: "reviewer", nonce: "n" }), /data-words="For now, this preview is completed\. If a new one is needed for review, you'll get a new link\."/);
+});
+
+test("the page's own scrollbars have its greys", () => {
+  const style = /<style[^>]*>([\s\S]*?)<\/style>/.exec(framePage({ role: "owner", nonce: "n" }))[1];
+  const rules = [...style.matchAll(/([^{}]+)\{[^{}]*scrollbar[^{}]*\}/g)];
+  assert.equal(rules.length, 1);
+  assert.match(rules[0][0], /\.panel, \.thread, textarea \{ scrollbar-color: var\(--edge\) var\(--panel\); scrollbar-width: thin; \}/);
 });
 
 test("the policy allows nothing from elsewhere", () => {
@@ -329,6 +338,34 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
     assert.ok(preview.revision <= revision);
     await page.untilInDesign("document.querySelector('h1').textContent === 'Rye'");
   });
+
+  const SCROLLBAR = "getComputedStyle(document.documentElement).scrollbarColor";
+  test("the design's window scrollbar has the page's greys, in the preview only, and nothing in the design changes", async () => {
+    design('<div id="list" style="height: 5000px; overflow: auto">Bread</div>');
+    await show();
+    await page.untilInDesign(`${SCROLLBAR} === "rgb(138, 138, 138) rgb(31, 31, 31)"`);
+    assert.equal(await page.inDesign("getComputedStyle(document.getElementById('list')).scrollbarColor"), "auto");
+    assert.equal(await page.inDesign("document.documentElement.hasAttribute('style')"), false);
+    await page.close();
+    page = await browser.open(`${preview.ownerUrl}raw/landing.html`);
+    await page.until("document.getElementById('list') !== null && document.readyState === 'complete'");
+    assert.equal(await page.run(SCROLLBAR), "auto");
+  });
+
+  for (const [rule, color] of [
+    ["html { scrollbar-color: red blue }", "rgb(255, 0, 0) rgb(0, 0, 255)"],
+    ["::-webkit-scrollbar { width: 8px }", "auto"],
+    ["::-webkit-scrollbar { display: none }", "auto"],
+    ["::-webkit-scrollbar-thumb { background: red }", "auto"],
+  ]) {
+    test(`a design with a scrollbar of its own keeps it: ${rule}`, async () => {
+      design(`<style>${rule}</style><h1>Bread</h1>`);
+      await show();
+      await page.untilInDesign("document.querySelector('h1') !== null && document.readyState === 'complete'");
+      await settle();
+      assert.equal(await page.inDesign(SCROLLBAR), color);
+    });
+  }
 
   test("comments appear by themselves and are drawn again only when they changed", async () => {
     const { id } = await comment();

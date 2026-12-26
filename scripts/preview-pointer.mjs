@@ -33,6 +33,9 @@ function designScript() {
   const SHIELD_STYLE = "position: absolute; inset: 0; pointer-events: auto; cursor: crosshair";
   const POINTER_EVENTS =
     ["pointermove", "pointerdown", "mousedown", "gotpointercapture", "pointerup", "mouseup", "lostpointercapture", "click"];
+  // The greys of the page around the design (STYLE in preview-page.mjs), for the window's scrollbar only: it stands
+  // between the two. No weight, so any rule of the design's wins, and no width, which would change its layout.
+  const SCROLLBAR_RULES = ":where(html) { scrollbar-color: #8a8a8a #1f1f1f } :where(html) > * { scrollbar-color: auto }";
   const POINTABLE = "img, svg, video, canvas, input, select, textarea, button, iframe";
 
   let host = null;
@@ -44,6 +47,24 @@ function designScript() {
   let frameAsked = false;
 
   const tell = (message) => window.parent.postMessage(message, location.origin);
+
+  // A design that styles its scrollbar in either way is shown with that; a scrollbar-color would switch off the older one.
+  function hasOwnScrollbar() {
+    const { scrollbarColor = "auto", scrollbarWidth = "auto" } = getComputedStyle(document.documentElement);
+    if (scrollbarColor !== "auto" || scrollbarWidth !== "auto") return true;
+    return ["", "-thumb", "-track"].some((part) => {
+      const { width, display, backgroundColor, backgroundImage } = getComputedStyle(document.documentElement, `::-webkit-scrollbar${part}`);
+      // All empty in a browser without these parts.
+      return width !== "" && (width !== "auto" || display === "none" || backgroundColor !== "rgba(0, 0, 0, 0)" || backgroundImage !== "none");
+    });
+  }
+
+  function greyScrollbar() {
+    if (hasOwnScrollbar()) return;
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(SCROLLBAR_RULES);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }
 
   function draw(style, text = "") {
     if (host === null) {
@@ -256,6 +277,7 @@ function designScript() {
   // Sent before the frame reports its load, which is how the page knows that the load was this design's. A load event
   // the design makes itself has no such report after it, and would hide the next time the design leaves.
   window.addEventListener("load", (event) => event.isTrusted && tell({ plumb: "loaded" }), true);
+  greyScrollbar();
   tell({ plumb: "screen", screen: /\/raw\/([^/]+)\.html$/.exec(location.pathname)?.[1] ?? null });
 }
 

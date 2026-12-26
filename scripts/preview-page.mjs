@@ -516,6 +516,8 @@ body {
   background: var(--stage); color: var(--text);
   font: 0.9375rem/1.45 system-ui, sans-serif; overflow-wrap: anywhere;
 }
+/* The design's window scrollbar gets the same greys from preview-pointer.mjs. */
+.panel, .thread, textarea { scrollbar-color: var(--edge) var(--panel); scrollbar-width: thin; }
 h1, p, ol { margin: 0; padding: 0; }
 ol { list-style: none; }
 button, input, select, textarea { font: inherit; color: inherit; }

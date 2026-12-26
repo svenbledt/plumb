@@ -37,6 +37,12 @@ true: until now every start made a new link, so an open page never found the nex
   project never starts with a link that somebody else knows or a second copy uses.
 - A server is told from another by its secret and its process id together, as two runs can now have the same secret.
 
+## Scrollbars
+
+Asked for by the owner while this was built. The preview's scrollbars are in its own greys. The one of the design's window
+belongs to the design's document but stands beside the dark panel, so the script put into a shown design colours it too:
+its colour and not its width, which would change the layout, in the preview only, and not when the design styles its own.
+
 ## Not in this
 
 A shared link that lasts, or that works while the user's machine is off. That needs hosting; see approach C in

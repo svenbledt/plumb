@@ -47,6 +47,8 @@ Owner decisions (2026-12-26):
 
 - A preview that has ended says on its page that it is completed. The owner's page shows the next preview at the same
   link; a reviewer's page says that a new link will come (`docs/2026-12-26-preview-ending.md`).
+- The preview's scrollbars follow its own dark design. That includes the scrollbar of the design's window, unless the
+  design styles it; everything else in the design is still shown as designed.
 - A lasting public link is to come from the user's own Cloudflare account, so that hosting costs Plumb's owner nothing.
   Plumb first asks whether the user needs to show the preview to customers publicly, and only then recommends it and
   guides them through the setup. Not designed or built yet.
