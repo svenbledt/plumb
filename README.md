@@ -83,7 +83,8 @@ tells you what it would remove before it builds anything.
 To show a design to a customer or a colleague, ask Plumb to share it, or run `/plumb:remote-share` in Claude Code.
 They need the link and a name to comment under, no account; if you limit the link to people you name, also a code they
 get by email. They see the last version Plumb released, not the work in progress, and can point at the part they mean.
-Plumb tells you what they said and what it would change; the design changes only when you say yes.
+They can write comments and nothing more: replying, resolving and deleting work only through your own link, which is for
+you alone. Plumb tells you what they said and what it would change; the design changes only when you say yes.
 
 Before every share Plumb tells you what it means, and asks:
 

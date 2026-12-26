@@ -47,11 +47,13 @@ Owner decisions (2026-12-26):
 
 - A preview that has ended says on its page that it is completed. The owner's page shows the next preview at the same
   link; a reviewer's page says that a new link will come (`docs/2026-12-26-preview-ending.md`).
+- A preview has two links: the host's and the reviewers'. Only the host's can reply to, resolve or delete a comment;
+  through the reviewers' one can write comments and nothing else.
 - The preview's scrollbars follow its own dark design. That includes the scrollbar of the design's window, unless the
   design styles it; everything else in the design is still shown as designed.
 - A lasting public link is to come from the user's own Cloudflare account, so that hosting costs Plumb's owner nothing.
   Plumb first asks whether the user needs to show the preview to customers publicly, and only then recommends it and
-  guides them through the setup. Not designed or built yet.
+  guides them through the setup. When the user is done, what was hosted is removed again. Not built yet.
 
 Status: early. Three skills exist: `skills/design` (`/plumb:design`), designed in `docs/2026-12-08-design-skill.md`;
 `skills/remote-share` (`/plumb:remote-share`), designed with the preview in `docs/2026-12-24-preview-server.md`; and

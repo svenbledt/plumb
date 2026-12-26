@@ -342,7 +342,10 @@ function pageScript(readPin) {
   // One element per comment for as long as it is there, so a half-written reply outlives every update.
   function makeItem(id) {
     const node = copyOf("comment-template");
+    items.set(id, node);
     const at = (selector) => node.querySelector(selector);
+    // A reviewer's page has no such controls.
+    if (at(".actions") === null) return node;
     const address = `api/comments/${encodeURIComponent(id)}`;
     const form = at("form");
     const replyButton = at("[data-action=reply]");
@@ -380,7 +383,7 @@ function pageScript(readPin) {
         if (document.activeElement === document.body) replyButton.focus();
       });
     });
-    at("[data-action=resolve]")?.addEventListener("click", (event) => {
+    at("[data-action=resolve]").addEventListener("click", (event) => {
       const { resolved } = comments.find((comment) => comment.id === id) ?? {};
       once(event.target, () => change("POST", `${address}/resolve`, { resolved: !resolved }));
     });
@@ -389,12 +392,11 @@ function pageScript(readPin) {
       remove.classList.toggle("asking", asking);
       remove.textContent = asking ? "Delete for good?" : "Delete";
     };
-    remove?.addEventListener("click", () => {
+    remove.addEventListener("click", () => {
       if (!remove.classList.contains("asking")) return askAgain(true);
       once(remove, () => change("DELETE", address));
     });
-    remove?.addEventListener("blur", () => askAgain(false));
-    items.set(id, node);
+    remove.addEventListener("blur", () => askAgain(false));
     return node;
   }
 
@@ -605,9 +607,13 @@ summary { padding: 0.5rem 0; cursor: pointer; }
 const entryMarkup = `<p><span class="mark" hidden></span><bdi class="author"></bdi> <span class="via"></span> <time></time></p>
 <p class="words" dir="auto"></p>`;
 
+// The owner's alone (owner decision, 2026-12-26): a reviewer writes comments and does nothing to those already there.
 const OWNER_ACTIONS = `
+<div class="actions"><button type="button" class="plain" data-action="reply" aria-expanded="false">Reply</button>
 <button type="button" class="plain" data-action="resolve">Resolve</button>
-<button type="button" class="plain" data-action="delete">Delete</button>`;
+<button type="button" class="plain" data-action="delete">Delete</button></div>
+<form novalidate hidden><label>Your reply<textarea name="reply" rows="2" maxlength="2000" dir="auto"></textarea></label><button type="submit">Send reply</button></form>
+<p class="notice" role="status"></p>`;
 
 const WAITING = {
   owner: "There is no screen in the design folder yet. It shows here as soon as there is one.",
@@ -669,10 +675,7 @@ export function framePage({ role, nonce }) {
 <template id="comment-template"><li class="comment">
 ${entryMarkup}
 <p class="lost" hidden></p>
-<ol class="replies"></ol>
-<div class="actions"><button type="button" class="plain" data-action="reply" aria-expanded="false">Reply</button>${role === "owner" ? OWNER_ACTIONS : ""}</div>
-<form novalidate hidden><label>Your reply<textarea name="reply" rows="2" maxlength="2000" dir="auto"></textarea></label><button type="submit">Send reply</button></form>
-<p class="notice" role="status"></p>
+<ol class="replies"></ol>${role === "owner" ? OWNER_ACTIONS : ""}
 </li></template>
 <template id="reply-template"><li>${entryMarkup}</li></template>
 <script nonce="${nonce}">(${pageScript})(${readPin})</script>

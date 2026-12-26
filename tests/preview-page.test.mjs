@@ -32,8 +32,11 @@ test("the frame page is one document with a nonce on every script and style", ()
   }
 });
 
-test("the reviewer's page has no resolve or delete control", () => {
-  assert.doesNotMatch(framePage({ role: "reviewer", nonce: "n" }), /data-action="(resolve|delete)"/);
+test("the reviewer's page has no reply, resolve or delete control", () => {
+  const theirs = framePage({ role: "reviewer", nonce: "n" });
+  assert.doesNotMatch(theirs, /data-action="|<textarea name="reply"/);
+  assert.match(theirs, /<form id="composer"/);
+  assert.match(framePage({ role: "owner", nonce: "n" }), /data-action="reply"/);
   assert.match(framePage({ role: "owner", nonce: "n" }), /data-action="resolve"/);
   assert.match(framePage({ role: "owner", nonce: "n" }), /data-action="delete"/);
 });
@@ -221,6 +224,18 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
     assert.deepEqual(await page.run("[...document.querySelectorAll('.words')].map((one) => one.textContent)"), [hostile, hostile, "too small"]);
     assert.deepEqual(await page.run("[...document.querySelectorAll('.author')].map((one) => one.textContent)"), ["<i>Ana</i>", "<u>Bo</u>", "Ana"]);
     assert.equal(await page.run("document.querySelectorAll('.panel img, .panel b, .panel i, .panel u').length"), 0);
+  });
+
+  test("a reviewer reads the replies and writes comments, and can do nothing to those there", async () => {
+    preview.release();
+    const { id } = await comment();
+    await post(`api/comments/${id}/replies`, { author: "Bo", text: "Larger now" });
+    page = await browser.open(`http://127.0.0.1:${preview.port}/r/${preview.reviewerSecret}/`);
+    await page.until("document.querySelector('.replies .words')?.textContent === 'Larger now'");
+    assert.equal(await page.run("document.querySelectorAll('.thread button, .thread form').length"), 0);
+    await page.run("(() => { document.getElementById('name').value = 'Cy'; document.getElementById('text').value = 'Better'; document.getElementById('composer').requestSubmit(); })()");
+    await page.until("[...document.querySelectorAll('#open > li > .words')].some((one) => one.textContent === 'Better')");
+    await page.until("document.getElementById('notice').textContent === 'Sent.'");
   });
 
   test("only the design's own window is listened to", async () => {

@@ -11,6 +11,8 @@ A preview that has ended says so, and the next one shows in the same page.
   page says that a new preview comes with a new link.
 - The next preview of a project has the same private link as the one before, unless another program has taken its port.
   For that the link stays in `.plumb/link.json` when a preview ends. A copied or cloned project gets a link of its own.
+- People with the shared link can write comments and nothing else. Replying, like resolving and deleting, now needs the
+  user's own link.
 - The scrollbars of the preview's page are in its own greys, the one of the design's window included. A design that styles
   its own scrollbar keeps it.
 

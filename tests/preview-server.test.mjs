@@ -152,8 +152,8 @@ test("a wrong secret, a bare path and an owner route under the reviewers' link a
   for (const path of ["/", "/raw/landing.html", "/api/state", "/x", o, `${o}/api`, `${o}/raw`, `${o}/raw/`, ...swapped, ...wrong]) {
     assertNotFound(await get(path), path);
   }
-  for (const path of [`comments/${id}/resolve`, "release", `agent/replies/${id}`]) {
-    assertNotFound(await post(`${r}/api/${path}`, { resolved: true, text: "x" }), path);
+  for (const path of [`comments/${id}/resolve`, `comments/${id}/replies`, "release", `agent/replies/${id}`]) {
+    assertNotFound(await post(`${r}/api/${path}`, { resolved: true, author: "Ana", text: "x" }), path);
   }
   assertNotFound(await send("DELETE", `${r}/api/comments/${id}`));
   assertNotFound(await send("OPTIONS", `${o}/api/comments`), "no cross-origin preflight is answered");
@@ -457,10 +457,10 @@ test("a comment posted by a reviewer is stored as via reviewer whatever the body
   assert.deepEqual(created.seen, { kind: "release", number: 1 });
   assert.notEqual(created.id, "mine");
   assert.equal(created.resolved, false);
-  const reply = await post(`${r}/api/comments/${created.id}/replies`, { author: "Ana", text: "still", via: "agent" });
+  const reply = await post(`${o}/api/comments/${created.id}/replies`, { author: "Ana", text: "still", via: "agent" });
   assert.equal(reply.status, 201);
   const stored = JSON.parse(readFileSync(join(project, ".plumb", "comments", "landing.json"), "utf8")).comments;
-  assert.deepEqual([stored.length, stored[0].via, stored[0].replies[0].via], [1, "reviewer", "reviewer"]);
+  assert.deepEqual([stored.length, stored[0].via, stored[0].replies[0].via], [1, "reviewer", "owner"]);
 });
 
 test("a reviewer's comment records the release, an owner's the revision", async () => {
@@ -605,15 +605,10 @@ test("a full comment is 409 and a screen the link does not serve is 404", async 
 
 test("the 21st reviewer post within a minute is 429; an owner post is not counted", async () => {
   preview.release();
-  const { id } = JSON.parse((await post(`${o}/api/comments`, comment())).body);
-  for (let n = 0; n < 10; n += 1) {
-    assert.equal((await post(`${r}/api/comments`, comment())).status, 201);
-    assert.equal((await post(`${r}/api/comments/${id}/replies`, { author: "Ana", text: "x" })).status, 201);
-  }
+  for (let n = 0; n < 20; n += 1) assert.equal((await post(`${r}/api/comments`, comment())).status, 201);
   const refused = await post(`${r}/api/comments`, comment());
   assert.equal(refused.status, 429);
   assert.deepEqual(JSON.parse(refused.body), { error: "too-fast" });
-  assert.equal((await post(`${r}/api/comments/${id}/replies`, { author: "Ana", text: "x" })).status, 429);
   assert.equal((await post(`${o}/api/comments`, comment())).status, 201);
   clock += 59_999;
   assert.equal((await post(`${r}/api/comments`, comment())).status, 429);

@@ -162,8 +162,9 @@ revision. The newest 10 releases are kept so a comment can be read against what 
 - A comment is a chat message, optionally pointed at a place: the reviewer clicks "point at something", then an
   element in the design, and the comment carries that element's position so a marker shows there. *(call: pointing
   is in the first release; without it "this button" is a guess)*
-- Everyone with either link sees all comments and the agent's replies. The owner can also resolve and delete.
-- A reply by the owner or a reviewer opens a resolved comment again, because `comments` leaves resolved ones out and the
+- Everyone with either link sees all comments and replies. Only the owner replies, resolves and deletes; a reviewer writes
+  comments and nothing else (owner decision, 2026-12-26; until 0.6.0 reviewers could reply too).
+- A reply by the owner opens a resolved comment again, because `comments` leaves resolved ones out and the
   reply would never be read. The agent's own reply does not.
 - Each comment records: an id, the screen, the author's name, whether they came by the owner's or the reviewers'
   link, the text, the time, the design's revision when it was written, the pointed-at place if any, its replies and

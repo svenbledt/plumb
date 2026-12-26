@@ -428,7 +428,7 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
 
   const posts = [
     { path: /^api\/comments$/, status: 201, run: comment },
-    { path: /^api\/comments\/([\w-]+)\/replies$/, status: 201, run: (role, { author, text }, id) => addReply(plumbDir(), id, { author, via: role, text }) },
+    { path: /^api\/comments\/([\w-]+)\/replies$/, status: 201, ownerOnly: true, run: (role, { author, text }, id) => addReply(plumbDir(), id, { author, via: role, text }) },
     { path: /^api\/comments\/([\w-]+)\/resolve$/, status: 200, ownerOnly: true, run: (_role, { resolved }, id) => setResolved(plumbDir(), id, resolved) },
     { path: /^api\/release$/, status: 200, ownerOnly: true, run: () => ({ release: release() }) },
     { path: /^api\/share$/, status: 200, ownerOnly: true, run: (_role, { allow, hours }) => share({ allow, hours }) },
