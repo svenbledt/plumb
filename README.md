@@ -57,7 +57,7 @@ Ask for a page, a screen or a redesign and Plumb takes over before any code is w
    the direction, typefaces, colour, and the techniques that would bring it to life on your stack (texture, depth
    on scroll, transitions, motion), looked up at the time when a documentation or search tool is there, and marked as from memory when not. In a new project it also guides you through
    choosing what to build it with.
-3. It builds the design as an HTML file with realistic content and shows it in a preview on your machine, which
+3. It builds the design as an HTML file with realistic content and shows it in [a preview](#the-preview) on your machine, which
    follows every change as it is made.
 4. It looks at the rendered page itself, at desktop and phone width, and fixes what it sees before asking you about it.
 5. It asks what you want changed, does that, looks again, and asks again. You answer in the conversation, or comment
@@ -70,6 +70,24 @@ that is installed, otherwise with its own plan, build and check steps.
 Plumb has no house style. Two projects that use it should look like themselves, not like each other.
 
 You can also start it yourself with `/plumb:design`.
+
+## The preview
+
+Plumb shows a design in a page of its own, with the comments beside it. You watch the design change while Plumb works, look
+at it at desktop or phone width, and point at the part you mean.
+
+![The preview as its host sees it: a pottery studio's design on the left with two numbered markers on it, and on the right the comments they belong to, an answer from Plumb, and Reply, Resolve and Delete under each comment](docs/images/preview-host.png)
+
+There are two links. The one above is yours alone. The people you [share the design](#sharing-a-design) with get the
+other: they see the last released version, read the comments and write their own, and cannot reply to, resolve or delete
+any.
+
+![The same design through the reviewers' link: the same comments, with no controls under them, and "Version 2" in place of "Working copy"](docs/images/preview-reviewer.png)
+
+Both pictures show the real preview with one of the pages in [`examples/`](examples); the comments were written for the
+pictures.
+
+When a preview ends, its page says so. Your next one appears in the page you left open.
 
 ## Reworking a product you already have
 
