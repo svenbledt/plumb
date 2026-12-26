@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const WAIT_MS = 15_000;
+// On a machine busy with other things the browser has been seen to stall for more than 15 seconds and then go on.
+const ANSWER_MS = 60_000;
 const KILL_MS = 3000;
 
 export async function startBrowser(path) {
@@ -38,7 +40,7 @@ export async function startBrowser(path) {
     lastId += 1;
     child.stdio[3].write(`${JSON.stringify({ id: lastId, method, params, sessionId })}\0`);
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`the browser did not answer ${method}`)), WAIT_MS);
+      const timer = setTimeout(() => reject(new Error(`the browser did not answer ${method}`)), ANSWER_MS);
       waiting.set(lastId, ({ result, error }) => {
         clearTimeout(timer);
         if (error) reject(new Error(`${method}: ${error.message}`));
