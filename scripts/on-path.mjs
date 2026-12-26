@@ -31,12 +31,18 @@ export function endings(name, env) {
   return whole ? [""] : known.map((one) => one.toLowerCase());
 }
 
-// The full path of a program in PATH's folders, or null. The working folder is left out, since a project can put a
-// program of its own there, and so is the project's folder for a process that works elsewhere.
+// PATH's folders. The working folder is left out, since a project can put a program of its own there, and so is the
+// project's folder for a process that works elsewhere.
+export function pathFolders(env = process.env, project = process.cwd()) {
+  return variable(env, "PATH")
+    .split(delimiter)
+    .map((entry) => (windows ? entry.replaceAll('"', "") : entry))
+    .filter((folder) => isAbsolute(folder) && ![process.cwd(), project].some((one) => sameFolder(folder, one)));
+}
+
+// The full path of a program in those folders, or null.
 export function onPath(name, env = process.env, project = process.cwd()) {
-  for (const entry of variable(env, "PATH").split(delimiter)) {
-    const folder = windows ? entry.replaceAll('"', "") : entry;
-    if (!isAbsolute(folder) || [process.cwd(), project].some((one) => sameFolder(folder, one))) continue;
+  for (const folder of pathFolders(env, project)) {
     const found = endings(name, env).map((ending) => join(folder, name + ending)).find(runnable);
     if (found) return found;
   }

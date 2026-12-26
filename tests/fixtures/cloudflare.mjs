@@ -52,7 +52,12 @@ export class FakeStorage {
 // The Worker with its one object, called as Cloudflare calls it.
 export function hostedPreview({ worker, HostedPreview, keys }) {
   const storage = new FakeStorage();
-  const env = { KEYS: JSON.stringify(keys) };
+  // Read each time, since a test may know them only once the Worker was "deployed".
+  const env = {
+    get KEYS() {
+      return JSON.stringify(typeof keys === "function" ? keys() : keys);
+    },
+  };
   let object = new HostedPreview({ storage }, env);
   let objectCalls = 0;
   const stub = { fetch: (...args) => ((objectCalls += 1), object.fetch(new Request(...args))) };

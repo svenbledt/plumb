@@ -9,8 +9,9 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { finished, pipeline, Readable } from "node:stream";
 
 import { FRAME_CSP, framePage, injectPointer } from "./preview-page.mjs";
+import { hostedComments, HostingError } from "./preview-hosting.mjs";
 import { BODY_LIMIT, COMMON_HEADERS, HTML, HttpError, PAGE_LIMIT, RAW_HEADERS, REVIEWER_POSTS, REVIEWER_WINDOW_MS, STORE_STATUS, typeOf, TYPES } from "./preview-serving.mjs";
-import { addComment, addReply, ensurePlumbDir, loadScreen, removeComment, screenName, setResolved, StoreError } from "./preview-store.mjs";
+import { addComment, addReply, ensurePlumbDir, folderKey, loadScreen, removeComment, screenName, setResolved, StoreError } from "./preview-store.mjs";
 import { createShare, startTunnel, TunnelError } from "./preview-tunnel.mjs";
 
 const HOST = "127.0.0.1";
@@ -110,6 +111,12 @@ function releaseNumbers(releasedDir) {
   }
 }
 
+// The number of the newest release, or 0.
+export function lastRelease(plumbDir) {
+  const releasedDir = join(plumbDir, "released");
+  return isOwnFolder(plumbDir) && isOwnFolder(releasedDir) ? (releaseNumbers(releasedDir)[0] ?? 0) : 0;
+}
+
 // Windows refuses to rename a folder while another program, such as a virus scanner, reads a file in it.
 function renameFolder(from, to) {
   for (let left = 20; ; left -= 1) {
@@ -206,16 +213,6 @@ function watchFolder(folder, onChange, onLost) {
   return null;
 }
 
-// Tells a folder from another one made later at the same place, which an old watcher would not report on.
-export function folderKey(folder) {
-  try {
-    const { ino, birthtimeNs } = statSync(folder, { bigint: true });
-    return `${ino}:${birthtimeNs}`;
-  } catch {
-    return null;
-  }
-}
-
 // The names, sizes and times of the files in a folder as one text, which differs after any change to them.
 function contentsKey(folder) {
   const parts = [];
@@ -283,7 +280,8 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
   const reviewerSecret = newSecret();
   const idleCallbacks = [];
   const stopCallbacks = [];
-  let releaseNumber = ownReleases() ? (releaseNumbers(releasedDir)[0] ?? 0) : 0;
+  const hosted = hostedComments(plumbDir);
+  let releaseNumber = lastRelease(plumbDir());
   let revision = 1;
   let reviewerPosts = [];
   let lastRequest = now();
@@ -370,6 +368,7 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
   }
 
   function state(role, query) {
+    hosted.refresh();
     const screens = screensIn(servedDir(role));
     const screen = new URLSearchParams(query).get("screen");
     const comments = screens.includes(screen) ? loadScreen(plumbDir(), screen).comments : [];
@@ -381,19 +380,20 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
     if (typeof screen !== "string") throw new HttpError(400, "invalid");
     if (!screensIn(servedDir(role)).includes(screen)) throw notFound();
     const seen = role === "owner" ? { kind: "revision", number: revision } : { kind: "release", number: releaseNumber };
-    return addComment(plumbDir(), screen, { author, via: role, text, seen, pin });
+    const here = () => addComment(plumbDir(), screen, { author, via: role, text, seen, pin });
+    return role === "owner" ? hosted.change("POST", "add", { screen, author, text, seen, pin }, here) : here();
   }
 
   const posts = [
     { path: /^api\/comments$/, status: 201, run: comment },
-    { path: /^api\/comments\/([\w-]+)\/replies$/, status: 201, ownerOnly: true, run: (role, { author, text }, id) => addReply(plumbDir(), id, { author, via: role, text }) },
-    { path: /^api\/comments\/([\w-]+)\/resolve$/, status: 200, ownerOnly: true, run: (_role, { resolved }, id) => setResolved(plumbDir(), id, resolved) },
+    { path: /^api\/comments\/([\w-]+)\/replies$/, status: 201, ownerOnly: true, run: (role, { author, text }, id) => hosted.change("POST", `${id}/replies`, { author, via: role, text }, () => addReply(plumbDir(), id, { author, via: role, text })) },
+    { path: /^api\/comments\/([\w-]+)\/resolve$/, status: 200, ownerOnly: true, run: (_role, { resolved }, id) => hosted.change("POST", `${id}/resolve`, { resolved }, () => setResolved(plumbDir(), id, resolved)) },
     { path: /^api\/release$/, status: 200, ownerOnly: true, run: () => ({ release: release() }) },
     { path: /^api\/share$/, status: 200, ownerOnly: true, run: (_role, { allow, hours }) => share({ allow, hours }) },
     { path: /^api\/unshare$/, status: 200, ownerOnly: true, run: () => (unshare(), { share: sharing.current() }) },
     // Only asks: whoever started the server closes it.
     { path: /^api\/stop$/, status: 200, ownerOnly: true, stops: true, run: () => ({}) },
-    { path: /^api\/agent\/replies\/([\w-]+)$/, status: 201, ownerOnly: true, run: (_role, { text }, id) => addReply(plumbDir(), id, { author: "Plumb", via: "agent", text }) },
+    { path: /^api\/agent\/replies\/([\w-]+)$/, status: 201, ownerOnly: true, run: (_role, { text }, id) => hosted.change("POST", `${id}/replies`, { text }, () => addReply(plumbDir(), id, { author: "Plumb", via: "agent", text })) },
   ];
 
   function countReviewerPost() {
@@ -447,7 +447,7 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
     if (req.method === "POST") return answerPost(req, role, path);
     if (req.method === "DELETE" && role === "owner") {
       const id = /^api\/comments\/([\w-]+)$/.exec(path)?.[1];
-      if (!id || !removeComment(plumbDir(), id)) throw notFound();
+      if (!id || !(await hosted.change("DELETE", id, undefined, () => removeComment(plumbDir(), id)))) throw notFound();
       return { status: 204 };
     }
     if (req.method !== "GET") throw notFound();
@@ -461,6 +461,10 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
     if (error instanceof TunnelError) {
       const [status, code] = TUNNEL_ANSWERS[error.code];
       return json(status, { error: code });
+    }
+    if (error instanceof HostingError) {
+      const refused = Object.hasOwn(STORE_STATUS, error.code);
+      return json(refused ? STORE_STATUS[error.code] : 502, { error: refused ? error.code : "hosted-offline" });
     }
     const status = error instanceof StoreError ? STORE_STATUS[error.code] : error instanceof HttpError ? error.status : undefined;
     if (status === undefined) throw error;

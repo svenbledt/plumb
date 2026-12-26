@@ -8,6 +8,7 @@ import { addressIsGone, callHosted, HostingError, hostLinks, newHosting, pullCom
 import { addComment, ensurePlumbDir, listComments, removeComment } from "../scripts/preview-store.mjs";
 import { hostedPreview } from "./fixtures/cloudflare.mjs";
 import { serveHosted } from "./fixtures/serve-hosted.mjs";
+import "./fixtures/reroute.mjs";
 
 const seen = { kind: "release", number: 1 };
 let project;
@@ -22,7 +23,8 @@ beforeEach(async () => {
   const made = newHosting(plumbDir, { days: 14 });
   site = hostedPreview({ worker, HostedPreview, keys: made.keys });
   served = await serveHosted(site);
-  record = { ...made, address: served.url, account: "0123456789abcdef0123456789abcdef" };
+  process.env.PLUMB_TEST_HOSTED = served.url;
+  record = { ...made, address: `https://${made.name}.example.workers.dev`, account: "0123456789abcdef0123456789abcdef" };
   writeHosting(plumbDir, record);
   await callHosted(record, "POST", "end", { ends: record.ends });
 });
@@ -48,7 +50,7 @@ test("a new record has a name that says nothing of the project, four different k
   assert.equal(new Set(Object.values(record.keys)).size, 4);
   for (const key of Object.values(record.keys)) assert.match(key, /^[\w-]{22}$/);
   assert.ok(Math.abs(record.ends - Date.now() - 14 * 24 * 3600e3) < 60_000);
-  assert.deepEqual(hostLinks(record), { host: `${served.url}/o/${record.keys.owner}/`, reviewers: `${served.url}/r/${record.keys.reviewer}/` });
+  assert.deepEqual(hostLinks(record), { host: `${record.address}/o/${record.keys.owner}/`, reviewers: `${record.address}/r/${record.keys.reviewer}/` });
 });
 
 test("the record is read back, for the user only, and one from another folder is told apart", () => {
@@ -65,7 +67,7 @@ test("the record is read back, for the user only, and one from another folder is
 
 test("a record that leads anywhere but to a Worker of Plumb's is not taken", () => {
   for (const change of [
-    { address: "https://plumb-abcdefgh.example.com" }, { address: "https://evil.example/?.workers.dev" }, { address: "http://plumb-abcdefgh.me.workers.dev" },
+    { address: "https://plumb-abcdefgh.example.com" }, { address: "https://evil.example/?.workers.dev" }, { address: "http://plumb-abcdefgh.me.workers.dev" }, { address: "http://127.0.0.1:80" },
     { name: "my-shop" }, { name: "--force" }, { account: "x; rm" }, { keys: { ...record.keys, agent: "" } }, { ends: "soon" }, { known: "all" },
   ]) {
     writeFileSync(join(plumbDir, "hosting.json"), JSON.stringify({ ...record, ...change }));

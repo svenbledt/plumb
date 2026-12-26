@@ -7,9 +7,10 @@ export async function serveHosted(site) {
   const served = { mode: "up", asked };
   const server = createServer(async (req, res) => {
     asked.push(`${req.method} ${req.url}`);
-    if (served.mode === "offline") return void req.socket.destroy();
+    const mode = served.isUp?.() === false ? "removed" : served.mode;
+    if (mode === "offline") return void req.socket.destroy();
     // What Cloudflare answers for a Worker that was deleted.
-    if (served.mode === "removed") return void res.writeHead(404, { "Content-Type": "text/plain" }).end("error code: 1042");
+    if (mode === "removed") return void res.writeHead(404, { "Content-Type": "text/plain" }).end("error code: 1042");
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const body = ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(chunks);

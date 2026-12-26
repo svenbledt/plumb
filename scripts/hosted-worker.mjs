@@ -151,6 +151,7 @@ export class HostedPreview {
     { method: "GET", path: /^(.+)$/s, roles: ["files"], run: (asked) => this.file(asked) },
     { method: "GET", path: /^state$/, roles: ["agent"], run: () => this.report() },
     { method: "POST", path: /^end$/, roles: ["agent"], run: (asked) => this.moveEnd(asked) },
+    { method: "POST", path: /^close$/, roles: ["agent"], run: () => this.close() },
     { method: "POST", path: /^upload$/, roles: ["agent"], run: (asked) => this.beginUpload(asked) },
     { method: "PUT", path: /^upload\/(\w+)\/(\d{1,4})\/(\d{1,3})$/, roles: ["agent"], run: (asked) => this.takePart(asked) },
     { method: "POST", path: /^upload\/(\w+)\/done$/, roles: ["agent"], run: (asked) => this.finishUpload(asked) },
@@ -205,6 +206,16 @@ export class HostedPreview {
     await this.storage.put("meta", { run: randomText(), release: null, ...meta, ends });
     await this.storage.setAlarm(ends);
     return json(200, { ends });
+  }
+
+  // Ends the preview now, so that no comment comes in between the last fetch and the deletion of the Worker.
+  async close() {
+    const { meta, live } = await this.life();
+    if (live) {
+      await this.storage.put("meta", { ...meta, ends: Date.now() });
+      await this.storage.setAlarm(Date.now());
+    }
+    return reply(204);
   }
 
   async report() {

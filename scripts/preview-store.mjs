@@ -16,6 +16,16 @@ function makeFolder(path) {
   }
 }
 
+// Tells a folder from another one made later at the same place, which an old watcher would not report on.
+export function folderKey(folder) {
+  try {
+    const { ino, birthtimeNs } = statSync(folder, { bigint: true });
+    return `${ino}:${birthtimeNs}`;
+  } catch {
+    return null;
+  }
+}
+
 export function ensurePlumbDir(projectDir) {
   if (typeof projectDir !== "string" || !statSync(projectDir, { throwIfNoEntry: false })?.isDirectory()) {
     throw invalid("the project folder does not exist");

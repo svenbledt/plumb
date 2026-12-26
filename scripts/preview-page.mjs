@@ -41,6 +41,7 @@ function pageScript(readPin) {
     gone: "Not done: this comment or screen is no longer there.",
     server: "Not done: the preview had a problem. Try again.",
     offline: "Not done: the preview is not answering. Try again in a moment.",
+    "hosted-offline": "Not done: the hosted preview cannot be reached. Check your connection, then try again.",
   };
 
   const byId = (id) => document.getElementById(id);

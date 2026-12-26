@@ -10,13 +10,16 @@ import { fileURLToPath } from "node:url";
 import { parseArgs as readArgs } from "node:util";
 
 import { isMain } from "./is-main.mjs";
-import { createPreview, folderKey } from "./preview-server.mjs";
-import { addReply, ensurePlumbDir, listComments, removeComment, setResolved, StoreError } from "./preview-store.mjs";
+import { ACCOUNT_ID, WORKER_NAME } from "./preview-cloud.mjs";
+import { deleteByName, findHosted, host, hostedLines, unhost } from "./preview-host.mjs";
+import { hostedComments, HostingError, hostLinks, uploadRelease } from "./preview-hosting.mjs";
+import { createPreview } from "./preview-server.mjs";
+import { addReply, ensurePlumbDir, folderKey, listComments, removeComment, setResolved, StoreError } from "./preview-store.mjs";
 import { configWarning, findTunnel, startTunnel, tunnelConfig, validEmail } from "./preview-tunnel.mjs";
 
 const USAGE =
   "usage: node preview.mjs serve [<file or folder>] [--port <n>] [--foreground] | release | share [--allow <email>]... [--for <hours>]" +
-  " | unshare | status | comments [--all] [--json] | reply <id> <text> | resolve <id> | remove <id> | stop   [--project <dir>]";
+  " | unshare | host [--for <days>] [--account <id>] [--moved] | unhost [--moved] [--find] [--name <name>] [--account <id>] | status | comments [--all] [--json] | reply <id> <text> | resolve <id> | remove <id> | stop   [--project <dir>]";
 const NO_TUNNEL = "no tunnel program found; run plumb:remote-share to set one up";
 const NO_SERVER = "no preview server is running; start one with: node preview.mjs serve";
 const NO_COMMENT = "no comment has that id";
@@ -25,6 +28,8 @@ const EXIT = { usage: 1, noTunnel: 2, noServer: 3 };
 const DEFAULT_PORT = 4400;
 const DEFAULT_HOURS = 24;
 const MAX_HOURS = 168;
+const DEFAULT_DAYS = 14;
+const MAX_DAYS = 60;
 const ALIVE_MS = 1000;
 // How long a server that does not answer is waited for: a release of a large design holds it up.
 const BUSY_MS = 5000;
@@ -44,6 +49,8 @@ const COMMANDS = {
   release: [0, 0],
   share: [0, 0, "allow", "for"],
   unshare: [0, 0],
+  host: [0, 0, "for", "account", "moved"],
+  unhost: [0, 0, "moved", "find", "name", "account"],
   status: [0, 0],
   comments: [0, 0, "all", "json"],
   reply: [2, 2],
@@ -57,6 +64,10 @@ const OPTIONS = {
   foreground: { type: "boolean" },
   allow: { type: "string", multiple: true },
   for: { type: "string" },
+  account: { type: "string" },
+  name: { type: "string" },
+  moved: { type: "boolean" },
+  find: { type: "boolean" },
   all: { type: "boolean" },
   json: { type: "boolean" },
 };
@@ -98,13 +109,19 @@ export function parseArgs(argv) {
   if (extra) throw new UsageError(`${command} takes no --${extra}`);
   const allow = values.allow ?? [];
   if (!allow.every(validEmail)) throw new UsageError("--allow takes an email address");
+  if (values.account !== undefined && !ACCOUNT_ID.test(values.account)) throw new UsageError("--account takes the id of a Cloudflare account");
+  if (values.name !== undefined && !WORKER_NAME.test(values.name)) throw new UsageError("--name takes a name that unhost --find lists");
   return {
     command,
     args,
     project: values.project,
     port: wholeNumber(values.port, undefined, 0, 65535, "--port"),
     foreground: values.foreground ?? false,
-    hours: wholeNumber(values.for, DEFAULT_HOURS, 1, MAX_HOURS, "--for"),
+    ...(command === "host" ? { days: wholeNumber(values.for, DEFAULT_DAYS, 1, MAX_DAYS, "--for") } : { hours: wholeNumber(values.for, DEFAULT_HOURS, 1, MAX_HOURS, "--for") }),
+    account: values.account,
+    name: values.name,
+    moved: values.moved ?? false,
+    find: values.find ?? false,
     allow,
     all: values.all ?? false,
     json: values.json ?? false,
@@ -535,7 +552,11 @@ async function expect(state, path, body, failures = {}, method = undefined) {
   throw new CliError(message, exit);
 }
 
+// The hosted preview of this very project, or null.
+const hosting = (projectDir) => hostedComments(() => join(projectDir, ".plumb")).active();
+
 async function share(projectDir, { allow, hours }) {
+  if (hosting(projectDir)) throw new CliError("the preview is hosted, and reviewers have that link; run unhost first to share it through the tunnel");
   if (!findTunnel(process.env, projectDir)) throw new CliError(NO_TUNNEL, EXIT.noTunnel);
   const state = await server(projectDir);
   const config = tunnelConfig();
@@ -556,16 +577,15 @@ async function change(projectDir, { command, args: [id, text] }) {
   if (!/^[\w-]+$/.test(id)) throw new CliError(NO_COMMENT);
   // Where the server cannot be asked, the file is written directly: it reads the comments afresh for each request.
   if (state && (await waitFor(state, plumbDir)) === "alive") {
-    const failures = { 404: NO_COMMENT, 400: "a reply must be 1 to 2000 characters", 413: "a reply must be 1 to 2000 characters", full: "the comment takes no more replies" };
+    const failures = { "hosted-offline": new HostingError("offline").message, 404: NO_COMMENT, 400: "a reply must be 1 to 2000 characters", 413: "a reply must be 1 to 2000 characters", full: "the comment takes no more replies" };
     if (command === "reply") await expect(state, `agent/replies/${id}`, { text }, failures);
     else if (command === "resolve") await expect(state, `comments/${id}/resolve`, { resolved: true }, failures);
     else await expect(state, `comments/${id}`, undefined, failures, "DELETE");
-  } else if (command === "reply") {
-    addReply(plumbDir, id, { author: "Plumb", via: "agent", text });
-  } else if (command === "resolve") {
-    setResolved(plumbDir, id, true);
-  } else if (!removeComment(plumbDir, id)) {
-    throw new CliError(NO_COMMENT);
+  } else {
+    const { change: apply } = hostedComments(() => plumbDir);
+    if (command === "reply") await apply("POST", `${id}/replies`, { text }, () => addReply(plumbDir, id, { author: "Plumb", via: "agent", text }));
+    else if (command === "resolve") await apply("POST", `${id}/resolve`, { resolved: true }, () => setResolved(plumbDir, id, true));
+    else if (!(await apply("DELETE", id, undefined, () => removeComment(plumbDir, id)))) throw new CliError(NO_COMMENT);
   }
   print(`${DONE[command]}: ${id}`);
 }
@@ -601,6 +621,8 @@ async function stop(projectDir) {
     await sleep(50);
   }
   print("stopped");
+  const online = hosting(projectDir);
+  if (online) print(`the hosted page stays online until ${new Date(online.ends).toISOString()}; unhost removes it`);
 }
 
 const RUN = {
@@ -616,20 +638,61 @@ const RUN = {
       linked: `release failed: a link leads to ${join(projectDir, ".plumb", "released")}, or it is no folder; remove that and release again`,
     });
     print(`released: ${value.release}`);
+    const online = hosting(projectDir);
+    if (!online) return;
+    try {
+      await uploadRelease(online, join(projectDir, ".plumb"), value.release);
+    } catch (error) {
+      throw new CliError(`the hosted preview still shows the version before: ${error.message}`);
+    }
+    print(`hosted: ${value.release}`);
   },
   async unshare(projectDir) {
     const value = await expect(await server(projectDir), "unshare", {});
     if (value.share) throw new CliError("the tunnel program did not stop; the preview may still be shared");
     print("share: none");
   },
+  async host(projectDir, options) {
+    const plumbDir = ensurePlumbDir(projectDir);
+    const state = readState(plumbDir);
+    if (state && (await probe(state)) === "alive" && (await expect(state, "state")).share) {
+      throw new CliError("the preview is shared through the tunnel; run unshare first, so that reviewers have one link");
+    }
+    const record = await host(projectDir, plumbDir, options);
+    const links = hostLinks(record);
+    print(`host: ${links.host}\nreviewers: ${links.reviewers}\nends: ${new Date(record.ends).toISOString()}`);
+  },
+  async unhost(projectDir, options) {
+    if (options.find) return print((await findHosted(projectDir, options)).join("\n") || "no hosted previews");
+    if (options.name) {
+      await deleteByName(projectDir, options);
+      return print(`deleted: ${options.name}`);
+    }
+    await unhost(projectDir, ensurePlumbDir(projectDir), options);
+    print("hosted: none");
+  },
   async status(projectDir) {
-    const state = await server(projectDir);
+    const online = await hostedLines(join(projectDir, ".plumb"));
+    let state;
+    try {
+      state = await server(projectDir);
+    } catch (error) {
+      // A hosted preview needs no server here.
+      if (online.length === 0 || error.exit !== EXIT.noServer) throw error;
+      return print(online.join("\n"));
+    }
     const value = await expect(state, "state");
     const share = value.share ? `${value.share.url}\nends: ${value.share.endsAt}` : "none";
-    print(`owner: ${state.url}\nshare: ${share}\nrelease: ${value.release}`);
+    print([`owner: ${state.url}`, `share: ${share}`, `release: ${value.release}`, ...online].join("\n"));
   },
-  comments(projectDir, { all, json }) {
-    const comments = listComments(ensurePlumbDir(projectDir), { all });
+  async comments(projectDir, { all, json }) {
+    const plumbDir = ensurePlumbDir(projectDir);
+    try {
+      await hostedComments(() => plumbDir).pull();
+    } catch (error) {
+      process.stderr.write(`${oneLine(error.message)}; these are the comments as last fetched\n`);
+    }
+    const comments = listComments(plumbDir, { all });
     if (json) print(JSON.stringify(comments.map(cleanComment), null, 2));
     else print(formatComments(comments) || "no comments");
   },

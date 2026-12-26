@@ -6,15 +6,14 @@ import { join } from "node:path";
 
 import { mergeComments, parseScreen, screenName } from "./comment-rules.mjs";
 import { HOSTED } from "./hosted-worker.mjs";
-import { folderKey } from "./preview-server.mjs";
-import { loadScreen, replaceComments, screens } from "./preview-store.mjs";
+import { ACCOUNT_ID, WORKER_NAME } from "./preview-cloud.mjs";
+import { folderKey, loadScreen, replaceComments, screens } from "./preview-store.mjs";
 
 const DAY_MS = 24 * 3600e3;
 const CALL_MS = 30_000;
 const BATCH_BYTES = 1024 * 1024;
-const NAME = /^plumb-[a-z0-9]{8}$/;
-// The loopback address is for the tests; nothing sent there leaves the machine.
-const ADDRESS = /^(https:\/\/plumb-[a-z0-9]{8}\.[a-z0-9-]{1,63}\.workers\.dev|http:\/\/127\.0\.0\.1:\d{1,5})$/;
+const REFRESH_MS = 15_000;
+const ADDRESS = /^https:\/\/plumb-[a-z0-9]{8}\.[a-z0-9-]{1,63}\.workers\.dev$/;
 const KEY = /^[\w-]{22}$/;
 const KEYS = ["owner", "reviewer", "files", "agent"];
 
@@ -47,7 +46,7 @@ export function newHosting(plumbDir, { days }) {
 
 function usable({ name, address, account, keys, ends, known, folder } = {}) {
   return (
-    NAME.test(name) && (address === null || ADDRESS.test(address)) && (account === null || /^[0-9a-f]{32}$/.test(account)) &&
+    WORKER_NAME.test(name) && (address === null || ADDRESS.test(address)) && (account === null || ACCOUNT_ID.test(account)) &&
     KEYS.every((key) => typeof keys?.[key] === "string" && KEY.test(keys[key])) && Number.isInteger(ends) &&
     Array.isArray(known) && known.every((id) => typeof id === "string") && typeof folder === "string"
   );
@@ -81,6 +80,14 @@ export function writeHosting(plumbDir, record) {
   } finally {
     rmSync(temporary, { force: true });
   }
+}
+
+// Adds to the ids that were online. The record is read again: a command may have moved the end or removed the preview
+// since, and an old copy written back would undo that.
+function noteKnown(plumbDir, name, ids) {
+  const now = readHosting(plumbDir)?.record;
+  if (now?.name !== name || ids.every((id) => now.known.includes(id))) return;
+  writeHosting(plumbDir, { ...now, known: [...new Set([...now.known, ...ids])] });
 }
 
 export const forgetHosting = (plumbDir) => rmSync(recordFile(plumbDir), { force: true });
@@ -153,12 +160,18 @@ async function sendFile(record, upload, index, file, size) {
   }
 }
 
+// A release's files, or an error when it is past what a hosted preview takes.
+export function releaseFiles(plumbDir, number) {
+  const files = filesIn(join(plumbDir, "released", String(number)));
+  if (files.length > HOSTED.files) throw new HostingError("too-many-files");
+  if (files.reduce((sum, { size }) => sum + size, 0) > HOSTED.release) throw new HostingError("too-large");
+  return files;
+}
+
 // Brings a release up, then the comments on its screens that were never online.
 export async function uploadRelease(record, plumbDir, number) {
   const folder = join(plumbDir, "released", String(number));
-  const files = filesIn(folder);
-  if (files.length > HOSTED.files) throw new HostingError("too-many-files");
-  if (files.reduce((sum, { size }) => sum + size, 0) > HOSTED.release) throw new HostingError("too-large");
+  const files = releaseFiles(plumbDir, number);
   const { upload } = await callHosted(record, "POST", "upload", { number, files });
   for (const [index, { path, size }] of files.entries()) await sendFile(record, upload, index, join(folder, path), size);
   await callHosted(record, "POST", `upload/${upload}/done`, {});
@@ -168,9 +181,8 @@ export async function uploadRelease(record, plumbDir, number) {
     const fresh = loadScreen(plumbDir, screen).comments.filter(({ id }) => !known.has(id));
     for (const batch of batches(fresh)) {
       await callHosted(record, "POST", "comments", { screen, comments: batch });
-      for (const { id } of batch) known.add(id);
       // After each batch, or an interruption would have a comment deleted online go up again.
-      writeHosting(plumbDir, { ...record, known: [...known] });
+      noteKnown(plumbDir, record.name, batch.map(({ id }) => id));
     }
   }
 }
@@ -211,6 +223,56 @@ export async function pullComments(record, plumbDir) {
     const merged = mergeComments(comments, hosted, record.known);
     if (JSON.stringify(merged) !== JSON.stringify(comments)) replaceComments(plumbDir, screen, merged);
   }
-  const known = [...new Set([...record.known, ...fetched.flatMap(([, comments]) => comments.map(({ id }) => id))])];
-  writeHosting(plumbDir, { ...record, known });
+  noteKnown(plumbDir, record.name, fetched.flatMap(([, comments]) => comments.map(({ id }) => id)));
+}
+
+// The comments of a project whose preview may be hosted. A change goes to the hosted page, where the others see it, and
+// comes back from there; `here` makes it in the project's files, for a comment or a screen that is not online.
+export function hostedComments(plumbDir) {
+  let looked = 0;
+  let pulling = Promise.resolve();
+
+  // The preview this project's comments live in, or null. A record from another folder is not acted on unasked.
+  function active() {
+    try {
+      const found = readHosting(plumbDir());
+      return found && !found.foreign && found.record.address ? found.record : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // One after the other, or an older answer could overwrite a newer one.
+  function pull() {
+    const next = pulling.then(async () => {
+      const record = active();
+      if (record) await pullComments(record, plumbDir());
+    });
+    pulling = next.catch(() => {});
+    return next;
+  }
+
+  async function change(method, path, body, here) {
+    const record = active();
+    if (!record) return here();
+    let value;
+    try {
+      value = await callHosted(record, method, `comments/${path}`, body);
+    } catch (error) {
+      if (error.code === "gone") return here();
+      throw error;
+    }
+    // Made already; the next look brings what this one could not.
+    await pull().catch(() => {});
+    return value ?? true;
+  }
+
+  // Asks for news in the background, for a page that is being looked at.
+  function refresh() {
+    if (Date.now() - looked < REFRESH_MS || !active()) return;
+    looked = Date.now();
+    pull().catch(() => {});
+  }
+
+  return { active, pull, change, refresh };
 }
