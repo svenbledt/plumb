@@ -1,10 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="no-world">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Plumb: follow the line down</title>
-  <meta name="description" content="A 3D world in one HTML file, written by a coding agent with Plumb. Scroll to fly from an endless city of identical cards to the one building somebody decided.">
+  <title>Plumb: a design plugin for Claude Code, Codex and Antigravity</title>
+  <script>document.documentElement.classList.remove("no-world");</script>
+  <meta name="description" content="Plumb is a plugin that settles the design with you before your coding agent builds it. This page is a 3D world an agent wrote with it: scroll to fly through.">
+  <noscript><style>[data-copy] { display: none; }</style></noscript>
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://svenbledt.github.io/plumb/">
+  <meta property="og:title" content="Plumb: a design plugin for Claude Code, Codex and Antigravity">
+  <meta property="og:description" content="It settles the design with you before your coding agent builds it. This page is a 3D world an agent wrote with it: scroll to fly through.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/svenbledt/plumb/main/docs/images/plumb-showcase-poster.png">
+  <meta property="og:image:alt" content="A gold plumb bob hanging in an endless street of identical cards, beside the words: Left open, an agent designs the average.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&family=Barlow:wght@500;700&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
@@ -128,9 +137,18 @@
     .thread b { font-weight: 600; }
     .thread q { quotes: "\201C" "\201D"; font-family: var(--font-display); font-size: 1.25rem; line-height: 1.35; display: block; margin-top: 0.1rem; }
 
-    .install { margin: 1.75rem 0 1.25rem; }
-    .install code { display: block; font-family: var(--font-mono); font-size: clamp(0.8125rem, 0.7rem + 0.4vw, 1rem); line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
-    .install button { font: inherit; font-weight: 600; margin-top: 0.9rem; padding: 0.75rem 1.4rem; border: 0; background: var(--brass-bright); color: var(--slate); cursor: pointer; }
+    /* All three ways lie in one place, so that the page stands still when another agent is chosen. */
+    .ways { display: grid; margin-top: 1.25rem; }
+    .way { grid-area: 1 / 1; visibility: hidden; }
+    .install:has([value="claude"]:checked) [data-agent="claude"], .install:has([value="codex"]:checked) [data-agent="codex"], .install:has([value="antigravity"]:checked) [data-agent="antigravity"] { visibility: visible; }
+    .way ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+    .way li { counter-increment: step; display: flex; align-items: center; gap: 0.75rem; min-height: 3.25rem; }
+    .way li::before { content: counter(step); color: var(--muted); font-variant-numeric: tabular-nums; }
+    .way li:only-child::before { content: none; }
+    .way p { margin: 0.75rem 0 0; }
+    .install code { font-family: var(--font-mono); font-size: 0.875rem; line-height: 1.5; }
+    .way li > code { flex: 1; overflow-wrap: anywhere; user-select: all; }
+    .install button { font: inherit; font-weight: 600; min-width: 6.5rem; min-height: 2.75rem; padding: 0.4rem 1rem; border: 0; background: var(--brass-bright); color: var(--slate); cursor: pointer; }
     .install button:hover { background: #f0cd88; }
     .install button:active { transform: translateY(1px); }
 
@@ -145,12 +163,16 @@
     .made .first dd { color: var(--slate-ink); font-size: var(--step-1); }
     .made footer { margin-top: 3.5rem; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; color: var(--slate-muted); }
 
-    .no-world #world, .no-world .line, .no-world .live--world { display: none; }
+    /* The page starts and ends in this state wherever the world cannot be drawn: no script, no WebGL, no Three.js. */
+    .no-world #world, .no-world .line, .no-world .live--world, .no-world .flown, .no-world .words--paper, .no-world .lip { display: none; }
+    html:not(.no-world) .wordy { display: none; }
     .no-world .beat { margin-bottom: 0 !important; height: auto !important; }
     .no-world .panel { position: static; min-height: 0; padding-block: 4rem; }
-    .no-world .thread li { opacity: 1; transform: none; }
+    .no-world #average .panel { padding-top: 7.5rem; }
+    .no-world .words { clip-path: none; }
+    .no-world .thread li { grid-area: auto; opacity: 1; transform: none; }
 
-    @media (max-width: 760px), (max-aspect-ratio: 7/5) {
+    @media (max-aspect-ratio: 7/5) {
       .panel { justify-content: flex-end; padding: 5rem var(--gutter) 2.25rem; }
       .beat--right .panel { align-items: stretch; }
       .beat--right .copy { margin-right: 0; }
@@ -171,7 +193,50 @@
       .made { padding-right: var(--gutter); }
     }
 
+    /* A phone has room for one message under the page it is about; the next one takes its place. */
+    @media (max-width: 760px) {
+      .thread { margin-top: 1rem; }
+      .install .choices { gap: 0.5rem; }
+      .install .choices span { padding-inline: 0.8rem; }
+      .thread li { grid-area: 1 / 1; }
+      .thread li.said:has(~ li.said) { opacity: 0; transform: translateY(-10px); }
+    }
+
+    /* A phone held sideways, or any window that low: the words take one half, small enough to stand in it whole. */
+    @media (max-height: 560px) and (min-aspect-ratio: 7/5) {
+      :root { --step-0: 0.9375rem; --step-1: 0.9375rem; --step-4: 1.75rem; --step-5: 2rem; }
+      .panel { padding: 3.75rem var(--gutter) 0.75rem; }
+      .copy { max-width: min(29rem, 47vw); }
+      .beat--right .copy { margin-right: 0; }
+      .panel::before, #letters .panel::after { width: 80vw; background: linear-gradient(var(--towards, 90deg), rgb(var(--ground) / 0.95) 0 60%, rgb(var(--ground) / 0.7) 72%, rgb(var(--ground) / 0.25) 88%, rgb(var(--ground) / 0) 100%); mask-image: linear-gradient(transparent, #000 20%, #000 90%, transparent); }
+      #comment .panel::before { width: 52vw; }
+      h1, h2 { margin-bottom: 0.75rem; }
+      .lead, .live { line-height: 1.45; margin-bottom: 0.75rem; }
+      #ratio { min-height: 4.4em; }
+      fieldset, .install { margin-top: 0.75rem; }
+      .install { margin-bottom: 0; }
+      .install legend { position: absolute; clip-path: inset(50%); }
+      #install .copy { max-width: min(29rem, 56vw); }
+      #comment .copy { max-width: min(29rem, 43vw); }
+      legend { margin-bottom: 0.4rem; }
+      .choices { gap: 0.5rem; }
+      .choices span { padding: 0.55rem 0.8rem; }
+      .ways { margin-top: 0.5rem; }
+      .way li { min-height: 2.9rem; }
+      .way p { margin-top: 0.4rem; }
+      .thread { margin-top: 0.75rem; }
+      .thread li { grid-area: 1 / 1; }
+      .thread li.said:has(~ li.said) { opacity: 0; transform: translateY(-10px); }
+      .thread q { font-size: 1.125rem; }
+      .line { display: none; }
+    }
+
+    /* Without the flight there is no way to cover between the stops, only the stops. */
     @media (prefers-reduced-motion: reduce) {
+      .beat { height: 110vh !important; margin-bottom: 0 !important; }
+      .beat:has(.thread) { height: 180vh !important; }
+      .beat .copy, .beat .copy::before, .beat .copy::after, .beat .panel::before, .beat .panel::after { opacity: 1 !important; }
+      .flown { display: none; }
       .thread li, .copy, .bar, .bar::before, .bar::after, .line { transition: none; }
     }
   </style>
@@ -210,16 +275,16 @@
     <section class="beat" id="average" data-name="The average" data-w="0 0.14" style="height:125vh;margin-bottom:85vh">
       <div class="panel"><div class="copy">
         <h1>Left open, an agent designs the <em>average.</em></h1>
-        <p class="lead">Status pills, icon cards, safe defaults nobody chose. Plumb drops a true vertical line before a single component is written.</p>
-        <p class="live"><span class="live--world">Scroll to follow it down. </span>This page was made with Plumb, Claude Opus 5.6 and Three.js: <a href="#made-with">every tool, and what it did</a>.</p>
+        <p class="lead">Status pills, icon cards, safe defaults nobody chose. Plumb is a plugin for Claude Code, Codex and Antigravity that settles the design with you before a single component is written.</p>
+        <p class="live"><span class="live--world">Scroll to follow the line down. </span><span class="wordy">This page is a 3D world to fly through, but it could not be drawn here. These are its words. </span>This page was made with Plumb, Claude Opus 5.6 and Three.js: <a href="#made-with">every tool, and what it did</a>.</p>
       </div></div>
     </section>
 
     <section class="beat" id="question" data-name="The question" data-w="1 1.12" style="height:135vh;margin-bottom:210vh">
       <div class="panel"><div class="copy">
         <h2>So it asks before it <em>draws.</em></h2>
-        <p class="lead">What is it for, and who uses it? Then one decision at a time, each with a few real choices and a recommendation. Answer here, and the rest of the way down follows from it.</p>
-        <fieldset>
+        <p class="lead">What is it for, and who uses it? Then one decision at a time, each with a few real choices and a recommendation.<span class="live--world"> Answer here, and the rest of the way down follows from it.</span></p>
+        <fieldset class="live--world">
           <legend>This one is for</legend>
           <div class="choices">
             <label><input type="radio" name="project" value="bakery" checked><span>a bakery</span></label>
@@ -233,7 +298,7 @@
     <section class="beat beat--right" id="letters" data-name="The letters" data-w="1.86 2.16" style="height:170vh;margin-bottom:105vh">
       <div class="panel"><div class="copy">
         <h2>Real typography. <em>Computed</em> contrast.</h2>
-        <p class="lead">You just flew through <span data-letter>the B of Barlow</span>. Plumb proposes typefaces by name, and works out every text colour on its background instead of guessing.</p>
+        <p class="lead"><span class="flown">You just flew through <span data-letter>the B of Barlow</span>. </span>Plumb proposes typefaces by name, and works out every text colour on its background instead of guessing.</p>
         <p class="live live--world" id="ratio"></p>
       </div></div>
     </section>
@@ -263,11 +328,37 @@
         <h2>Design before you <em>build.</em></h2>
         <p class="lead">Everything around it was left open. This one was decided.</p>
         <div class="install">
-          <code id="commands">/plugin marketplace add svenbledt/plumb
-/plugin install plumb@plumb</code>
-          <button type="button" id="copy">Copy both lines</button>
+          <fieldset>
+            <legend>Install it in</legend>
+            <div class="choices">
+              <label><input type="radio" name="agent" value="claude" checked><span>Claude Code</span></label>
+              <label><input type="radio" name="agent" value="codex"><span>Codex</span></label>
+              <label><input type="radio" name="agent" value="antigravity"><span>Antigravity</span></label>
+            </div>
+          </fieldset>
+          <div class="ways">
+            <div class="way" data-agent="claude">
+              <ol>
+                <li><code>/plugin marketplace add svenbledt/plumb</code><button type="button" data-copy>Copy</button></li>
+                <li><code>/plugin install plumb@plumb</code><button type="button" data-copy>Copy</button></li>
+              </ol>
+              <p>Then ask for a page, or run <code>/plumb:design</code>.</p>
+            </div>
+            <div class="way" data-agent="codex">
+              <ol>
+                <li><code>codex plugin marketplace add svenbledt/plumb</code><button type="button" data-copy>Copy</button></li>
+                <li><span>Install Plumb from <code>/plugins</code> and start a new session.</span></li>
+              </ol>
+              <p>Then ask for a page. Not tried in Codex yet: <a href="https://github.com/svenbledt/plumb/issues">tell us how it goes</a>.</p>
+            </div>
+            <div class="way" data-agent="antigravity">
+              <ol>
+                <li><code>agy plugin install https://github.com/<wbr>svenbledt/plumb</code><button type="button" data-copy>Copy</button></li>
+              </ol>
+              <p>Then ask for a page, and Plumb takes over.</p>
+            </div>
+          </div>
         </div>
-        <p class="live">For Claude Code. <a href="https://github.com/svenbledt/plumb#install">Codex and Antigravity</a> take one line each.</p>
       </div></div>
     </section>
   </main>
@@ -276,7 +367,7 @@
     <h2>What made this page</h2>
     <p>One HTML file, written by a coding agent in a design session with Plumb. These are all the tools it used, and what each one did.</p>
     <dl>
-      <div class="first"><dt>Plumb 0.8.0</dt><dd>Led the design: what to keep of the old page, the direction, the contrast of every text colour, the live preview, and the rule that nothing counts as done until it has been looked at.</dd></div>
+      <div class="first"><dt>Plumb 0.8.0 and 0.9.0</dt><dd>Led the design: what to keep of the old page, the direction, the contrast of every text colour, the live preview, and the rule that nothing counts as done until it has been looked at. 0.9.0 added comments that reopen the exact frame they were written at.</dd></div>
       <div><dt>Claude Opus 5.6 in Claude Code</dt><dd>Wrote all of it: the world, the flight, the shaders and the words.</dd></div>
       <div><dt>Three.js 0.188</dt><dd>Draws the world in your browser, through WebGL 2. The only library on the page.</dd></div>
       <div><dt>Six open typefaces</dt><dd>Fraunces, Plus Jakarta Sans and IBM Plex Mono for the page. Barlow, Bricolage Grotesque and Newsreader for the three projects. All under the SIL Open Font License, from Google Fonts.</dd></div>
@@ -289,7 +380,25 @@
     <footer><a href="https://github.com/svenbledt/plumb">Plumb on GitHub</a><a href="https://github.com/svenbledt/plumb/blob/main/examples/plumb-showcase.html">The source of this page</a><span>MIT licence</span></footer>
   </section>
 
-  <script type="module">
+  <script>
+    // Kept apart from the world, so that copying works before it is built and where it never is.
+    document.querySelectorAll("[data-copy]").forEach((button) => button.addEventListener("click", async () => {
+      const code = button.previousElementSibling;
+      try { await navigator.clipboard.writeText(code.textContent); button.textContent = "Copied"; } catch {
+        getSelection().selectAllChildren(code); button.textContent = "Selected";
+      }
+      clearTimeout(button.back); button.back = setTimeout(() => { button.textContent = "Copy"; }, 2600);
+    }));
+    // The words without the world, close together. Whoever is reading keeps their place.
+    function withoutWorld() {
+      const root = document.documentElement; if (root.classList.contains("no-world")) return;
+      const here = [...document.querySelectorAll(".beat, .made")].filter((n) => n.getBoundingClientRect().top < innerHeight / 2).at(-1), moved = scrollY > innerHeight / 2;
+      root.classList.add("no-world"); root.removeAttribute("style"); delete root.dataset.turn; document.body.className = "";
+      if (moved) here.scrollIntoView();
+    }
+    setTimeout(() => { if (!window.__ready) withoutWorld(); }, 12000);
+  </script>
+  <script type="module" onerror="withoutWorld()">
 import * as THREE from "three";
 
 /* ---------- small tools ---------- */
@@ -465,9 +574,9 @@ let renderer = null;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false });
 } catch {
-  document.body.classList.add("no-world");                                // the words carry the page on their own
+  withoutWorld();                                                         // the words carry the page on their own
 }
-if (renderer) await world();
+if (renderer) await world().catch((error) => { console.error(error); withoutWorld(); });
 
 async function world() {
   await Promise.all(["700 60px Barlow", "500 30px Barlow", '800 60px "Bricolage Grotesque"', '600 30px "Bricolage Grotesque"', "400 30px Newsreader", "italic 400 30px Newsreader", "500 40px Fraunces"]
@@ -493,7 +602,15 @@ async function world() {
   /* ---------- materials ---------- */
   const under = { uUnder: { value: 1 } };
   // Matte board: colours and light per vertex, so contact shade costs nothing at run time.
-  function board({ glow = null, extra = "", head = "", basic = false, ...rest } = {}) {
+  // Far away the raised parts of a card sink into its roof, until it looks like the flat card that takes its place there.
+  const sinking = { uEye: { value: V() }, uSink: { value: new THREE.Vector2(1, 2) } };
+  const SUNK = "uniform vec3 uEye; uniform vec2 uSink;\nfloat sunkAt(float y, mat4 at) { return y > 5.001 ? smoothstep(uSink.x, uSink.y, distance(uEye, at[3].xyz)) : 0.; }";
+  const sink = (vertexShader) => vertexShader.replace("void main() {", `${SUNK}\nvoid main() {`)
+    .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n#ifdef USE_INSTANCING\nobjectNormal = normalize(mix(objectNormal, vec3(0., 1., 0.), sunkAt(position.y, modelMatrix * instanceMatrix)));\n#endif")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\ntransformed.y = mix(transformed.y, 5.02, sunkAt(position.y, modelMatrix * instanceMatrix));\n#endif");
+  const sunkShadow = new THREE.MeshDepthMaterial();                          // their shadows sink with them
+  sunkShadow.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, sinking); shader.vertexShader = sink(shader.vertexShader); };
+  function board({ glow = null, extra = "", head = "", basic = false, sinks = false, ...rest } = {}) {
     const m = new (basic ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial)({ vertexColors: true, ...rest });
     m.shadowSide = THREE.DoubleSide;
     m.onBeforeCompile = (shader) => {
@@ -501,13 +618,14 @@ async function world() {
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nattribute float glow; varying float vGlow; varying vec3 vAt;")
         .replace("#include <project_vertex>", "#include <project_vertex>\nvGlow = glow;\nvec4 whereAt = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwhereAt = instanceMatrix * whereAt;\n#endif\nvAt = (modelMatrix * whereAt).xyz;");
+      if (sinks) { Object.assign(shader.uniforms, sinking); shader.vertexShader = sink(shader.vertexShader); }
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>\nvarying float vGlow; varying vec3 vAt; uniform float uGlow; uniform float uUnder; ${head}`)
         .replace("#include <fog_fragment>", "#ifdef USE_FOG\nfloat fogFactor = smoothstep(fogNear, fogFar, vFogDepth);\ngl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, vec3(.0055, .0072, .011), uUnder * smoothstep(-2., -34., vAt.y)), fogFactor);\n#endif")
         .replace("#include <color_fragment>", `#include <color_fragment>\n${extra}`)
         .replace("#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * vGlow * uGlow;\n#include <opaque_fragment>");
     };
-    m.customProgramCacheKey = () => `board${extra}${head}${basic}`;
+    m.customProgramCacheKey = () => `board${extra}${head}${basic}${sinks}`;
     return m;
   }
   const cityGlow = { uGlow: { value: 0 } }, towerGlow = { uGlow: { value: 1 } }, noGlow = { uGlow: { value: 0 } };
@@ -515,23 +633,24 @@ async function world() {
   /* ---------- the average: one card, many thousand times ---------- */
   const PX = 10.6, PZ = 8.6, H = 5;
   const white = lin(0xfaf7f0), tint = lin(0xbccaf6), bar = lin(0xcfc8ba), faintCobalt = lin(0x6f8df0);
+  // What lies on a card's roof: x, z, width, depth, height, corner, bevel, colour, glow.
+  const onRoof = [[-2.75, -1.7, 1.7, 1.7, 0.42, 0.4, 0.05, tint, 1], [2.75, -2.25, 1.9, 0.62, 0.26, 0.3, 0.04, tint, 1], [-1, 0.15, 5.2, 0.5, 0.2, 0.1, 0.03, bar, 0], [-1.8, 1, 3.6, 0.42, 0.2, 0.1, 0.03, bar, 0], [-2.5, 2.2, 2.2, 0.85, 0.3, 0.4, 0.05, faintCobalt, 0.4]];
+  const roofSlab = (w, d, h, r, bevel, steps) => {                          // nobody sees the side it lies on
+    const g = slab(w, d, h, r, bevel, steps), keep = []; for (let i = 0; i < g.attributes.normal.count; i += 3) if (g.attributes.normal.getZ(i) > -0.5) keep.push(i, i + 1, i + 2);
+    g.setIndex(keep); return g.toNonIndexed();
+  };
+  // Near, middle and far: with every bevel; with the raised parts alone; flat, for where they have sunk into the roof.
   const cardGeometry = (() => {
     const m = new Mesher();
     m.add(slab(8.4, 6.4, H, 0.75, 0.09), laid(0, 0, 0), (p) => scale3(white, lerp(0.6, 1, smooth(0, 3.2, p.z))));
-    const top = H - 0.02;
-    m.add(slab(1.7, 1.7, 0.42, 0.4, 0.05), laid(-2.75, top, -1.7), tint, 1);
-    m.add(slab(1.9, 0.62, 0.26, 0.3, 0.04), laid(2.75, top, -2.25), tint, 1);
-    m.add(slab(5.2, 0.5, 0.2, 0.1, 0.03, 1), laid(-1, top, 0.15), bar);
-    m.add(slab(3.6, 0.42, 0.2, 0.1, 0.03, 1), laid(-1.8, top, 1), bar);
-    m.add(slab(2.2, 0.85, 0.3, 0.4, 0.05), laid(-2.5, top, 2.2), faintCobalt, 0.4);
+    for (const [x, z, w, d, h, r, bevel, col, glow] of onRoof) m.add(roofSlab(w, d, h, r, bevel, col === bar ? 1 : 3), laid(x, H - 0.02, z), col, glow);
     return m.build();
   })();
-  const plainCard = (() => {
-    const m = new Mesher(), top = H + 0.02, patch = (x, z, w, d, col, glow = 0) => m.quad(V(x - w / 2, top, z - d / 2), V(x + w / 2, top, z - d / 2), V(x + w / 2, top, z + d / 2), V(x - w / 2, top, z + d / 2), V(0, 1, 0), col, glow);
-    m.add(slab(8.4, 6.4, H, 0.75, 0, 1), laid(0, 0, 0), (p) => scale3(white, p.z > 1 ? 1 : 0.62));
-    patch(-2.75, -1.7, 1.7, 1.7, tint, 1); patch(2.75, -2.25, 1.9, 0.62, tint, 1); patch(-1, 0.15, 5.2, 0.5, bar); patch(-1.8, 1, 3.6, 0.42, bar); patch(-2.5, 2.2, 2.2, 0.85, faintCobalt, 0.4);
+  const plainCard = (raised) => {
+    const m = new Mesher(); m.add(slab(8.4, 6.4, H, 0.75, 0, raised ? 2 : 1), laid(0, 0, 0), (p) => scale3(white, p.z > 1 ? 1 : 0.6));
+    for (const [x, z, w, d, h, r, , col, glow] of onRoof) m.add(!raised ? new THREE.PlaneGeometry(w, d) : col === bar ? new THREE.BoxGeometry(w, d, h).translate(0, 0, h / 2) : roofSlab(w, d, h, r, 0, 2), laid(x, raised ? H - 0.02 : H + 0.02, z), col, glow);
     return m.build();
-  })();
+  };
   // The same card upright, for the walls of the avenue. Drawn 15 high and pressed to 5, since the city stands three times as tall there.
   const TALL = 3, wallCard = (() => {
     const m = new Mesher(), put = (x, y) => new THREE.Matrix4().makeScale(1, 1 / TALL, 1).multiply(at(x, y, -0.02));
@@ -543,10 +662,10 @@ async function world() {
     return m.build();
   })();
   const onWall = (x) => new THREE.Matrix4().makeRotationY(x > 0 ? -PI / 2 : PI / 2).multiply(at(0, 0, 4.2));
-  const cardMaterial = board({ glow: cityGlow });
+  const cardMaterial = board({ glow: cityGlow, sinks: true });
   const inSite = (x, z) => Math.abs(x) < 26.5 && Math.abs(z) < 25.8;
   const inExit = (x, z) => Math.abs(x) < 15.9 && z < EXIT_Z + 17.2 && z > EXIT_Z - 17.2;
-  const blocks = [];
+  const blocks = [], tiers = [cardGeometry, plainCard(true), plainCard(false)];
   let burst = null;
   const city = new THREE.Group(), plug = new THREE.Group(), plugCards = new THREE.Group();
   {
@@ -562,31 +681,29 @@ async function world() {
       chunks.get(key).push([x, z]);
     }
     const fill = (list, group) => {
-      const pair = [cardGeometry, plainCard].map((g) => {
+      const looks = tiers.map((g) => {
         const mesh = new THREE.InstancedMesh(g, cardMaterial, list.length);
         list.forEach(([x, z], k) => mesh.setMatrixAt(k, at(x, 0, z)));
-        mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh); return mesh;
+        mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = sunkShadow; mesh.computeBoundingSphere(); group.add(mesh); return mesh;
       });
-      blocks.push({ pair, x: list.reduce((n, q) => n + q[0], 0) / list.length, z: list.reduce((n, q) => n + q[1], 0) / list.length });
+      const [xs, zs] = [0, 1].map((k) => list.map((q) => q[k])); blocks.push({ looks, x: [Math.min(...xs), Math.max(...xs)], z: [Math.min(...zs), Math.max(...zs)] });
     };
     for (const list of chunks.values()) fill(list, city);
     const walls = [...chunks.values()].flat().filter(([x, z]) => Math.abs(x) < PX * 1.1 && z > -190);
     const faces = new THREE.InstancedMesh(wallCard, cardMaterial, walls.length); faces.receiveShadow = true; city.add(faces);
     walls.forEach(([x, z], k) => faces.setMatrixAt(k, at(x, 0, z).multiply(onWall(x))));
-    burst = new THREE.InstancedMesh(cardGeometry, cardMaterial, home.length); burst.castShadow = burst.receiveShadow = true; burst.frustumCulled = false; plugCards.add(burst);
+    burst = new THREE.InstancedMesh(cardGeometry, cardMaterial, home.length); burst.castShadow = burst.receiveShadow = true; burst.customDepthMaterial = sunkShadow; burst.frustumCulled = false; plugCards.add(burst);
     const inner = home.map(([x], i) => [x, i]).filter(([x]) => Math.abs(x) < PX * 1.1).map(([x, i]) => ({ i, on: onWall(x) }));
     const homeFaces = new THREE.InstancedMesh(wallCard, cardMaterial, inner.length); homeFaces.receiveShadow = true; homeFaces.frustumCulled = false; plugCards.add(homeFaces);
     burst.userData.faces = { mesh: homeFaces, inner };
     const rnd = random(3); burst.userData.cards = home.map(([x, z]) => ({ x, z, a: Math.atan2(z, x) + (rnd() - 0.5) * 0.7, far: lerp(60, 120, rnd()), high: lerp(34, 84, rnd()), wait: Math.hypot(x, z) / 150 + rnd() * 0.04, axis: V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), turn: lerp(3, 7, rnd()) }));
   }
   // Soft contact shade round every block, worked out from its distance instead of drawn.
-  const groundShade = (everywhere) => board({
-    glow: noGlow, side: THREE.DoubleSide,
-    head: "float blockAt(vec2 p){ vec2 c = vec2(floor(p.x / 10.6 + 0.5) * 10.6, (floor(p.y / 8.6) + 0.5) * 8.6); if (abs(c.x) < 1.0) return 9.0;"
+  const blockAt = (everywhere) => "float blockAt(vec2 p){ vec2 c = vec2(floor(p.x / 10.6 + 0.5) * 10.6, (floor(p.y / 8.6) + 0.5) * 8.6); if (abs(c.x) < 1.0) return 9.0;"
       + (everywhere ? "" : " if (abs(c.x) < 26.5 && abs(c.y) < 25.8) return 9.0; if (abs(c.x) < 15.9 && abs(c.y + 163.4) < 17.2) return 9.0;")
-      + " vec2 d = abs(p - c) - vec2(3.6, 2.6); return length(max(d, 0.0)) - 0.6; }",
-    extra: "{ float d = 9.0; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 q = vAt.xz + vec2(float(i) * 1.6, float(j) * 1.6); d = min(d, blockAt(q) + length(vec2(float(i), float(j))) * 1.6); } diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(-0.2, 2.4, d)); }",
-  });
+      + " vec2 d = abs(p - c) - vec2(3.6, 2.6); return length(max(d, 0.0)) - 0.6; }";
+  const CONTACT = "{ float d = 9.0; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 q = vAt.xz + vec2(float(i) * 1.6, float(j) * 1.6); d = min(d, blockAt(q) + length(vec2(float(i), float(j))) * 1.6); } diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(-0.2, 2.4, d)); }";
+  const groundShade = (everywhere) => board({ glow: noGlow, side: THREE.DoubleSide, head: blockAt(everywhere), extra: CONTACT });
   const outlinePath = (f, cx, cz) => { const path = new THREE.Path(); for (let k = 0; k < SEG; k += 1) { const a = (k / SEG) * PI * 2, r = f(a); path[k ? "lineTo" : "moveTo"](cx + Math.cos(a) * r, -cz + Math.sin(a) * r); } path.closePath(); return path; };
   const exitHole = (s, a) => lerp(box(a, 15.8, 17.1, 18), lerp(13, 11.5, smooth(0, 60, s)) * (1 + 0.1 * Math.sin(2 * a + s * 0.03) + 0.08 * Math.sin(3 * a - 1 - s * 0.02) + 0.05 * Math.sin(5 * a + s * 0.04)), smooth(0, 16, s));
   const groundColour = lin(0xeee7da);
@@ -604,7 +721,7 @@ async function world() {
   scene.add(city, plug, plugCards);
 
   /* ---------- the pit, with each layer's contrast written on it ---------- */
-  const pit = new THREE.Group();
+  const pit = new THREE.Group(), walls = [];                               // what is painted on each wall, and where
   {
     const m = new Mesher();
     strata(m, (s, x, v) => V(x, -s, -v), V(0, -1, 0), 30, hole, (s) => toLin(ramp(rampAt(s))));
@@ -616,9 +733,11 @@ async function world() {
     const pos = [], uv = [], index = [];
     rows.forEach((i, row) => {
       const rgb = ramp(rampAt(i * 3)), y = 112 * row + 60;
-      c.fillStyle = `rgb(${INK})`; c.fillText(`${contrast(INK, rgb).toFixed(1)} : 1`, 354, y);
-      c.fillStyle = `rgb(${PAPER})`; c.fillText(`${contrast(PAPER, rgb).toFixed(1)} : 1`, 670, y);
+      const inInk = contrast(INK, rgb).toFixed(1), inPaper = contrast(PAPER, rgb).toFixed(1);
+      c.fillStyle = `rgb(${INK})`; c.fillText(`${inInk} : 1`, 354, y);
+      c.fillStyle = `rgb(${PAPER})`; c.fillText(`${inPaper} : 1`, 670, y);
       const z = -hole(i * 3, PI / 2) + 0.07, top = -i * 3 - 0.42, h = 2.2, w = (h * 1024) / 112 / 2, k = pos.length / 3;
+      walls.push({ inInk, inPaper, top: V(0, top, z) });
       pos.push(-w, top, z, w, top, z, w, top - h, z, -w, top - h, z);
       const v0 = 1 - row / rows.length, v1 = 1 - (row + 1) / rows.length;
       uv.push(0, v0, 1, v0, 1, v1, 0, v1); index.push(k, k + 2, k + 1, k, k + 3, k + 2);
@@ -777,7 +896,16 @@ async function world() {
   };
 
   let letter = null, page = null, tower = null, project = "bakery";
+  // The ground sinks away around the letter, which stands there in the ground's own colour until the ink has run over it
+  // from under the bob: its flat top comes free all at once, and in any other colour that would be a jump.
   const letterMaterial = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0 });
+  const ink = { uReach: { value: 0 }, uGround: { value: new THREE.Color(...groundColour) } };
+  letterMaterial.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, ink);
+    shader.vertexShader = shader.vertexShader.replace("void main() {", "varying vec3 vAt;\nvoid main() {").replace("#include <project_vertex>", "#include <project_vertex>\nvAt = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;");
+    shader.fragmentShader = shader.fragmentShader.replace("void main() {", `varying vec3 vAt; uniform float uReach; uniform vec3 uGround;\n${blockAt(true)}\nvoid main() {`)
+      .replace("#include <color_fragment>", `float dry = smoothstep(uReach - 2.5, uReach, length(vAt.xz)); vec3 wet = diffuseColor.rgb; diffuseColor.rgb = uGround;\n${CONTACT}\ndiffuseColor.rgb = mix(wet, diffuseColor.rgb, dry);\n#include <color_fragment>`);
+  };
   function buildLetter({ letter: char, letterColor, size }) {
     const lines = contours(char), area = (q) => Math.abs(THREE.ShapeUtils.area(q.getPoints(10)));
     const sorted = [...lines].sort((a, b) => area(b) - area(a));
@@ -790,6 +918,8 @@ async function world() {
     letterMaterial.color.set(letterColor);
     const mesh = new THREE.InstancedMesh(g, letterMaterial, slices); mesh.rotation.x = -PI / 2; mesh.position.y = -13 + 11.9 * k - 18 + 0.9 * k;
     for (let i = 0; i < slices; i += 1) { mesh.setMatrixAt(i, at(0, 0, i * thick)); mesh.setColorAt(i, new THREE.Color().setScalar(lerp(0.55, 1, i / (slices - 1)))); } mesh.castShadow = mesh.receiveShadow = true;
+    g.computeBoundingBox(); const { min, max } = g.boundingBox;
+    mesh.userData = { far: Math.hypot(Math.max(-min.x, max.x), Math.max(-min.y, max.y)), from: 0.52 + 0.5 * Math.cbrt(-(mesh.position.y + (slices - 1) * thick + max.z) / 120) };
     return mesh;
   }
 
@@ -809,9 +939,11 @@ async function world() {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry((w + 2 * margin(part)) * U, h * U, part.bg ? 0.7 : 0.24), [side, side, side, side, front, side]); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
       const centre = (px, py, k = 1) => V((px + (w * k) / 2 - 720) * U, (490 - py - (h * k) / 2) * U, part.bg ? 0.36 + part.z * 0.42 : 0.13 + part.z * 0.05);
       const a = rnd() * PI * 2;
+      let over = null;                                                       // the face it changes to, laid over the first
+      if (part.draw2) { over = new THREE.Mesh(new THREE.PlaneGeometry((w + 2 * margin(part)) * U, h * U), lambert({ map: face(part, part.draw2, part.bg2), transparent: true })); over.position.z = (part.bg ? 0.35 : 0.12) + 0.01; over.receiveShadow = true; over.visible = false; mesh.add(over); }
       return {
         part, mesh, front, side, home: centre(x, y), moved: part.to ? centre(part.to[0], part.to[1], part.scale ?? 1) : null, delay: i / parts.length,
-        plain: front.map, changed: part.draw2 ? face(part, part.draw2, part.bg2) : null,
+        over, bg2: new THREE.Color(part.bg2 ?? bg),
         from: V(Math.cos(a) * lerp(26, 60, rnd()), Math.sin(a) * lerp(14, 34, rnd()), lerp(10, 58, rnd())), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 3.4, (rnd() - 0.5) * 3.4, (rnd() - 0.5) * 2)),
       };
     });
@@ -970,7 +1102,8 @@ async function world() {
 
   /* ---------- one moment of the flight ---------- */
   const swing = { x: 0, z: 0, vx: 0, vz: 0 };
-  const F = V(), Up = V(), Right = V(), M = new THREE.Matrix4(), Q1 = new THREE.Quaternion();
+  const LAST_FOR_INK = Array.from({ length: 30 }, (_, i) => i).findLast((i) => contrast(INK, ramp(rampAt(i * 3))) >= 4.5);
+  const F = V(), Up = V(), Right = V(), E = V(), M = new THREE.Matrix4(), Q1 = new THREE.Quaternion();
   const bodyStyle = document.documentElement.style;
   const ratioText = document.getElementById("ratio"), depthText = document.getElementById("depth"), triText = document.getElementById("triangles");
   // The words of the letters twice over, in ink and in paper, one exactly on the other.
@@ -988,7 +1121,7 @@ async function world() {
   const say = (node, words) => { if (node.innerHTML !== words) node.innerHTML = words; };
 
   function pose(w, read = w) {                                                // `read`: how far the reader is, which the camera trails behind
-    const portrait = W / HGT < 1.4 || W <= 760;
+    const portrait = W / HGT < 1.4;
     glide(w, "p", camera.position); glide(w, "f", F); glide(w, "u", Up);
     F.normalize(); Right.crossVectors(F, Up).normalize(); Up.crossVectors(Right, F);
     camera.quaternion.setFromRotationMatrix(M.makeBasis(Right, Up, F.clone().negate()));
@@ -1012,7 +1145,7 @@ async function world() {
 
     /* what is there to see */
     city.scale.y = plugCards.scale.y = w < 1 ? T.tall(w) : 1;
-    city.visible = w < 1.95 || w > 4.58; pit.visible = w > 0.3 && w < 3.05; tunnel.visible = w > 1.7 && w < 4.1; letter.visible = w > 0.4 && w < 2.1;
+    city.visible = w < 1.95 || w > 4.58; pit.visible = w > 0.3 && w < 3.05; tunnel.visible = w > 0.985 && w < 4.1; letter.visible = w > 0.4 && w < 2.1;
     hall.visible = page.visible = w > 3.1 && w < 4.78; exit.visible = w > 4.25; tower.visible = w > 4.72; plug.visible = w < 0.985 || w > 4.6;
     const sunk = w > 4.6 ? 0 : inCubic((w - 0.52) / 0.5) * 120; plug.position.y = -sunk; plug.scale.set(lerp(1, 0.4, smooth(0, 26, sunk)), 1, lerp(1, 0.4, smooth(0, 26, sunk)));
     plug.userData.lidOn.material.color.setScalar(1 - 0.97 * smooth(12, 74, sunk));
@@ -1023,9 +1156,11 @@ async function world() {
       burst.instanceMatrix.needsUpdate = true;
       const { mesh, inner } = burst.userData.faces; inner.forEach(({ i, on }, k) => { burst.getMatrixAt(i, M); mesh.setMatrixAt(k, M.multiply(on)); }); mesh.instanceMatrix.needsUpdate = true;
     }
-    const sharp = (small ? 60 : 105) * lerp(0.45, 1, smooth(0.1, 0.3, w));     // from the street no roof is in sight
-    for (const { pair, x, z } of blocks) { const near = Math.hypot(x - camera.position.x, z - camera.position.z, camera.position.y) < sharp; pair[0].visible = near; pair[1].visible = !near; }
-    letter.rotation.z = 0;
+    const eye = camera.position, flat = (small ? 130 : 230) * lerp(0.25, 1, smooth(0.1, 0.3, w));     // from the street no roof is in sight
+    sinking.uEye.value.copy(eye); sinking.uSink.value.set(flat * 0.56, flat);
+    // Its nearest card decides, so that every card of a group is flat already when the group is changed for the simple one.
+    for (const { looks, x, z } of blocks) { const away = Math.hypot(clamp(eye.x, ...x) - eye.x, clamp(eye.z, ...z) - eye.z, eye.y) / flat, tier = away < 0.45 ? 0 : away < 1 ? 1 : 2; looks.forEach((mesh, i) => { mesh.visible = i === tier; }); }
+    ink.uReach.value = (letter.userData.far + 2.5) * smooth(letter.userData.from, letter.userData.from + 0.17, w);
 
     /* the page puts itself together, then changes once the owner has said yes */
     page.scale.setScalar(portrait ? clamp((W / HGT) * 1.32, 0.5, 0.62) : 0.91 * Math.min(1, W / HGT / 1.78));
@@ -1034,13 +1169,13 @@ async function world() {
       q.mesh.position.lerpVectors(q.from, q.home, t); q.mesh.quaternion.copy(q.turn).slerp(Q1.identity(), t);
       if (q.moved) { q.mesh.position.lerp(q.moved, m); q.mesh.position.z += Math.sin(m * PI) * (q.part.lift ?? 0.6); }
       q.mesh.scale.set(k, k, 1);
-      if (q.changed) { const now = m > 0.3 ? q.changed : q.plain; if (q.front.map !== now) { q.front.map = now; q.side.color.set(m > 0.3 ? q.part.bg2 : q.part.bg); } }
+      if (q.over) { const t = smooth(0.1, 0.8, m); q.over.visible = t > 0; q.over.material.opacity = t; q.side.color.set(q.part.bg).lerp(q.bg2, t); }
     }
 
-    if (page.visible) { const { pin, about } = page.userData, there = smooth(4.03, 4.07, w) * (1 - smooth(4.28, 4.33, w)); pin.visible = there > 0.01; pin.castShadow = there > 0.95; pin.position.copy(about.mesh.position); pin.position.x -= (about.part.r[2] * U * about.mesh.scale.x) / 2; pin.position.y += (about.part.r[3] * U * about.mesh.scale.y) / 2; pin.position.z += 0.9 + (1 - there) * 9; pin.scale.setScalar(Math.max(0.01, there)); }
+    if (page.visible) { const { pin, about } = page.userData, there = smooth(4.03, 4.07, w) * (1 - smooth(4.28, 4.33, w)); pin.visible = there > 0.01; pin.position.copy(about.mesh.position); pin.position.x -= (about.part.r[2] * U * about.mesh.scale.x) / 2; pin.position.y += (about.part.r[3] * U * about.mesh.scale.y) / 2; pin.position.z += 0.9 + (1 - there) * 9; pin.scale.setScalar(Math.max(0.01, there)); }
 
     /* the building comes down the line, floor by floor */
-    if (tower.visible) tower.userData.floors.forEach((mesh, i) => { const t = outCubic((w - 4.76 - (i / FLOORS) * 0.17) / 0.11), d = mesh.userData; mesh.position.set(d.x * (1 - t) ** 2, d.y + (1 - t) * (95 + i * 3), d.z * (1 - t) ** 2); mesh.rotation.y = d.turn * (1 - t); mesh.visible = t > 0.001; });
+    if (tower.visible) tower.userData.floors.forEach((mesh, i) => { const t = outCubic((w - 4.76 - (i / FLOORS) * 0.17) / 0.11), d = mesh.userData; mesh.position.set(d.x * (1 - t) ** 2, d.y + (1 - t) * (95 + i * 3), d.z * (1 - t) ** 2); mesh.rotation.y = d.turn * (1 - t); mesh.scale.setScalar(Math.max(0.001, smooth(0, 0.35, t))); mesh.visible = t > 0; });
 
     /* the bob */
     let bx = 0, by, bz = 0, top = 240, size = 1;
@@ -1058,16 +1193,20 @@ async function world() {
 
     /* the words follow the layer behind them */
     const s = -camera.position.y, k = w < 1.25 ? 0 : w > 2.4 ? 1 : rampAt(s + 2);
-    const ink = contrast(INK, ramp(k));
     const upTo = (colour, step) => { let j = k; while (contrast(colour, ramp(j)) < 6.3 && j > 0 && j < 1) j += step; return ramp(clamp(j)); };
     const forInk = upTo(INK, -0.01), forPaper = w > 4.7 ? [22, 27, 41] : upTo(PAPER, 0.01);
     const edge = edgeAt(still.matches && read > TURN[0] ? TURN[1] : read), dark = edge < 72;   // the bar turns last, when the edge reaches it
     for (const [name, value] of [["--ground", (dark ? forPaper : forInk).join(" ")], ["--ground-ink", forInk.join(" ")], ["--ground-paper", forPaper.join(" ")], ["--edge", `${edge.toFixed(1)}px`]]) if (told[name] !== value) bodyStyle.setProperty(name, told[name] = value);
     const turn = read <= TURN[0] ? "ink" : read >= TURN[1] || still.matches ? "paper" : "cut";
     if (told.turn !== turn) { told.turn = document.documentElement.dataset.turn = turn; lip.hidden = turn !== "cut"; } document.body.classList.toggle("on-dark", dark); document.body.classList.toggle("by-page", w > 3.6 && w < 4.5); document.body.classList.toggle("mid", w > 1.25 && w < 2.4);
-    const passes = `Ink on the layer you are passing is <strong>${Math.max(ink, 4.5).toFixed(1)}\u00a0:\u00a01</strong>. Text needs 4.5, so it passes.`;
-    const turned = `Ink on the layer you are passing is down to <strong>${Math.min(ink, 4.4).toFixed(1)}\u00a0:\u00a01</strong>. Text needs 4.5, so these words turned to paper: <strong>${contrast(PAPER, forPaper).toFixed(1)}\u00a0:\u00a01</strong>.`;
-    say(ratioText, dark ? turned : passes); say(ratioPaper, turned);
+    if (w > 1.4 && w < 2.5) {                                                // the first wall clear of the bar, in the numbers painted on it
+      camera.updateMatrixWorld();
+      const wall = walls.find(({ top }) => { E.copy(top).project(camera); return E.z < 1 && (1 - E.y) / 2 * HGT > 66; }) ?? walls.at(-1), bold = (n) => `<strong>${n}\u00a0:\u00a01</strong>`;
+      const layer = contrast(INK, ramp(rampAt(3 * Math.min(LAST_FOR_INK, Math.max(0, Math.floor(s / 3)))))).toFixed(1);
+      const passes = `Ink on the layer you are passing is ${bold(layer)}, and text needs 4.5. On the wall ahead it is down to ${bold(wall.inInk)}.`;
+      const turned = `On the wall ahead ink is down to ${bold(wall.inInk)} and paper reads ${bold(wall.inPaper)}. Text needs 4.5, so these words turned to paper.`;
+      say(ratioText, dark ? turned : passes); say(ratioPaper, turned);
+    }
     const y = Math.round(camera.position.y); depthText.textContent = y >= 0 ? `${y} m up` : `${-y} m down`;
     for (const li of document.querySelectorAll("#thread li")) li.classList.toggle("said", w >= Number(li.dataset.at));
   }
@@ -1138,25 +1277,28 @@ async function world() {
   }
 
   /* ---------- start ---------- */
+  const root = document.documentElement;
+  if (root.classList.contains("no-world")) { if (scrollY > innerHeight / 2) return; root.classList.remove("no-world"); }   // came late: never under somebody who is reading
   choose(document.querySelector("input[name=project]:checked")?.value ?? "bakery");
   resize(); measure();
   for (const w of [0.6, 2, 3, 4, 5]) { pose(w); render(); }                  // every shader is built now, not on the way down,
   const culled = [];                                                       // and every shape is on the graphics card
   scene.traverse((o) => { o.visible = true; if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } }); render(); culled.forEach((o) => { o.frustumCulled = true; });
   now = placeAt(scrollY);
-  addEventListener("resize", () => { resize(); measure(); });
+  addEventListener("resize", () => { resize(); measure(); }); still.addEventListener("change", measure);
   document.querySelectorAll("input[name=project]").forEach((input) => input.addEventListener("change", () => choose(input.value)));
   document.getElementById("stops").addEventListener("click", (event) => { const id = event.target.closest("a")?.hash; if (!id) return; event.preventDefault(); document.querySelector(id).scrollIntoView({ behavior: still.matches ? "auto" : "smooth" }); });
   canvas.style.opacity = "1";
   requestAnimationFrame(frame);
 
   // Plumb's preview keeps this with every comment, and brings the frame back from it.
-  addEventListener("plumb:save", ({ detail }) => { detail.state = { project, now, read, swing: [swing.x, swing.z], y: scrollY }; });
+  addEventListener("plumb:save", ({ detail }) => { detail.state = { project, agent: document.querySelector("input[name=agent]:checked").value, now, read, swing: [swing.x, swing.z], y: scrollY }; });
   addEventListener("plumb:show", ({ detail: { state } }) => {
     if (!state) return;
     showing = state;
     const input = document.querySelector(`input[name=project][value="${state.project}"]`);
     if (input && state.project !== project) { input.checked = true; choose(state.project); }
+    const agent = document.querySelector(`input[name=agent][value="${state.agent}"]`); if (agent) agent.checked = true;
   });
 
   // For pictures: hold the world at one place.
@@ -1165,14 +1307,6 @@ async function world() {
   window.__choose = choose;
   window.__ready = true;
 }
-
-document.getElementById("copy").addEventListener("click", async (event) => {
-  const button = event.currentTarget, code = document.getElementById("commands");
-  try { await navigator.clipboard.writeText(code.textContent); button.textContent = "Copied"; } catch {
-    const range = document.createRange(); range.selectNodeContents(code); getSelection().removeAllRanges(); getSelection().addRange(range); button.textContent = "Selected. Press Ctrl or Cmd C";
-  }
-  setTimeout(() => { button.textContent = "Copy both lines"; }, 2600);
-});
 </script>
 </body>
 </html>
