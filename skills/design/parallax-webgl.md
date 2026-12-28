@@ -55,6 +55,9 @@ architectural surfaces—where real self-occlusion and micro-shadows matter with
 
 ## Verification
 
+- Answer the preview's `plumb:save` and `plumb:show` events with the smoothed camera and pointer values, as `preview.md`
+  describes under "A design that draws its own frames". Without it, a comment on this scene reopens at the right scroll
+  position and with the wrong picture.
 - Preview in `design/<screen>.html` with realistic content layered over the scene and computed contrast on every text
   role. Check desktop and phone widths, verify the static fallback, and state plainly if GPU motion was not observed
   live.
