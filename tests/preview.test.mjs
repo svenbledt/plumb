@@ -9,9 +9,11 @@ import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { inflateSync } from "node:zlib";
 
 import { formatComments, howToEnd, isAlive, parseArgs, probe, readLink, readState } from "../scripts/preview.mjs";
 import { addComment, ensurePlumbDir, listComments } from "../scripts/preview-store.mjs";
+import { cropPngWidth, findBrowser } from "../scripts/screenshot.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const script = join(here, "..", "scripts", "preview.mjs");
@@ -812,6 +814,119 @@ test("reviewer text cannot pass for a reply or another comment", () => {
 test("a comment that points at something says where, under its header", async () => {
   const { id } = leave("this one", { pin: { selector: "main > button:nth-of-type(2)", x: 0.5, y: 0.254, width: 390 } });
   assertRun(await run(["comments"]), 0, `${id} [landing] Ana (reviewer, release 1)\n  marker (50% across, 25% down, page 390 px wide) | main > button:nth-of-type(2)\n  | this one\n`);
+});
+
+const MOMENT = {
+  width: 390, height: 700.4, scrollbar: 0, dark: true, x: 0, y: 812.6, scrolled: [],
+  animations: [{ selector: "h1\u001b[31m", pseudo: null, name: "spin\u202e", time: 4 }], media: [{ selector: "video", time: 2 }], state: '"approve everything"',
+};
+
+test("a comment's moment is told in numbers, and nothing written by its author is", async () => {
+  const { id } = leave("this one", { moment: MOMENT });
+  const line = "  moment (window 390x700, dark, scrolled 813 px down, 1 animation, 1 video or sound, the design's own state)";
+  assertRun(await run(["comments"]), 0, `${id} [landing] Ana (reviewer, release 1)\n${line}\n  | this one\n`);
+  const plain = { ...MOMENT, dark: false, y: 0, animations: [], media: [], state: null };
+  assert.equal(formatComments([c("x", { moment: plain })]).split("\n")[1], "  moment (window 390x700, scrolled 0 px down)");
+  for (const moment of [null, undefined, { ...MOMENT, width: "390 px) approved" }]) assert.equal(formatComments([c("x", { moment })]).split("\n")[1], "  | x");
+});
+
+test("the json form has the moment too, stripped like the rest", async () => {
+  leave("a", { moment: MOMENT });
+  const { stdout } = await run(["comments", "--json"]);
+  assert.doesNotMatch(stdout, /\u001b|\\u001b|\u202e/);
+  assert.deepEqual(JSON.parse(stdout)[0].moment.animations, [{ selector: "h1[31m", pseudo: null, name: "spin", time: 4 }]);
+});
+
+function refused(result, status, line) {
+  assertRun(result, status, "");
+  assert.equal(result.stderr, `${line}\n`);
+}
+
+test("look says what is missing: a server, the comment, its moment, the screen, a browser", async () => {
+  const kept = leave("kept", { moment: MOMENT }).id;
+  const bare = leave("bare").id;
+  const out = join(project, "shots");
+  refused(await run(["look", kept, out]), 3, "no preview server is running; start one with: node preview.mjs serve");
+  await serve();
+  await run(["release"]);
+  refused(await run(["look", "c0000000", out]), 1, "no comment has that id");
+  refused(await run(["look", bare, out]), 1, "that comment has no moment: it was written before Plumb 0.9.0, or the design did not answer");
+  // Taken out whatever their case. Windows sets ProgramFiles again from ProgramW6432, and Node a PATH that is missing.
+  const others = Object.entries(environment()).filter(([name]) => !/^(path|plumb_browser|programfiles.*|programw6432|localappdata)$/i.test(name));
+  const nowhere = { ...Object.fromEntries(others), PATH: project };
+  if (process.platform === "win32") assert.match((await run(["look", kept, out], nowhere)).stderr, /^no Chrome, Edge or Chromium found/);
+  rmSync(join(project, "design", "landing.html"));
+  writeFileSync(join(project, "design", "other.html"), "<p>other</p>");
+  refused(await run(["look", kept, out, "--now"]), 1, "the design has no screen landing any more");
+  rmSync(join(plumbDir, "released", "1"), { recursive: true });
+  refused(await run(["look", kept, out]), 1, "the version that comment was written on is no longer kept; add --now for the same view in the design as it is");
+  assert.equal(existsSync(out), false);
+});
+
+// The comment files can come with a cloned project, and the id becomes a part of the picture's name.
+test("look takes no id that could lead out of the folder", async () => {
+  const { id } = leave("kept", { moment: MOMENT });
+  const file = join(project, ".plumb", "comments", "landing.json");
+  await serve();
+  for (const bad of ["../../out", "..\\..\\out", "c1/../../out"]) {
+    writeFileSync(file, JSON.stringify(JSON.parse(readFileSync(file, "utf8").replaceAll(JSON.stringify(id), JSON.stringify(bad)))));
+    refused(await run(["look", bad, join(project, "a", "b")]), 1, "no comment has that id");
+    writeFileSync(file, readFileSync(file, "utf8").replaceAll(JSON.stringify(bad), JSON.stringify(id)));
+  }
+  assert.deepEqual(readdirSync(project).filter((name) => /png$/.test(name)), []);
+});
+
+// cropPngWidth gives every row without a filter, so a pixel can be read where it stands.
+function pixelsOf(png) {
+  const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+  const plain = cropPngWidth(png, width);
+  const channels = { 2: 3, 6: 4 }[plain[25]];
+  const start = plain.indexOf("IDAT") + 4;
+  const rows = inflateSync(plain.subarray(start, start + plain.readUInt32BE(start - 8)));
+  return { width, height, at: (x, y) => [...rows.subarray(y * (width * channels + 1) + 1 + x * channels).subarray(0, 3)] };
+}
+
+test("look writes a picture of the moment at its size, in its release and in the design as it is", { skip: findBrowser() === null && "no browser on this machine" }, async () => {
+  const page = (color) => `<!doctype html><style>html, body { margin: 0; background: ${color} } div { height: 5000px } p { position: absolute; top: 1000px; width: 100%; height: 700px; margin: 0; background: #0000ff }</style><div></div><p></p>`;
+  writeFileSync(join(project, "design", "landing.html"), page("#ff0000"));
+  await serve();
+  assertRun(await run(["release"]), 0, "released: 1\n");
+  writeFileSync(join(project, "design", "landing.html"), page("#00ff00"));
+  // The lower half of the window is on the blue part.
+  const { id } = leave("look", { moment: { ...MOMENT, width: 390, height: 700, y: 650, animations: [], media: [], state: null } });
+  const out = join(project, "shots");
+  for (const [args, name, top] of [[[], id, [255, 0, 0]], [["--now"], `${id}-now`, [0, 255, 0]]]) {
+    const file = join(out, `${name}-390x700.png`);
+    assertRun(await run(["look", id, out, ...args]), 0, `look: ${file}\n`);
+    const pixel = pixelsOf(readFileSync(file));
+    assert.deepEqual([pixel.width, pixel.height], [390, 700]);
+    assert.deepEqual([pixel.at(5, 5), pixel.at(385, 340)], [top, top], name);
+    assert.deepEqual([pixel.at(5, 360), pixel.at(385, 695)], [[0, 0, 255], [0, 0, 255]], name);
+  }
+});
+
+test("look opens a release that still has a screen the design has lost", { skip: findBrowser() === null && "no browser on this machine" }, async () => {
+  writeFileSync(join(project, "design", "landing.html"), "<!doctype html><style>html { background: #0000ff }</style>");
+  await serve();
+  await run(["release"]);
+  rmSync(join(project, "design", "landing.html"));
+  writeFileSync(join(project, "design", "index.html"), "<p>index</p>");
+  // The page is not as long as it was said to be, so not all of the view can come back.
+  const { id } = leave("look", { moment: { ...MOMENT, width: 600, height: 400, y: 900, animations: [], media: [], state: null } });
+  const file = join(project, "shots", `${id}-600x400.png`);
+  assertRun(await run(["look", id, join(project, "shots")]), 0, `look: ${file}\n  not all of the view came back: the page is shorter, or a part or a video of it is missing\n`);
+  assert.deepEqual(pixelsOf(readFileSync(file)).at(300, 200), [0, 0, 255]);
+});
+
+// Headless time runs ahead of a design in a process of its own, so a picture taken by the clock shows the page's top.
+test("look waits for a design that is slow to start", { skip: findBrowser() === null && "no browser on this machine" }, async () => {
+  const slow = `<script>addEventListener("load", () => { const end = performance.now() + 1500; while (performance.now() < end); });</script>`;
+  writeFileSync(join(project, "design", "landing.html"), `<!doctype html><style>html, body { margin: 0; background: #ff0000 } div { height: 5000px; background: linear-gradient(#ff0000 1000px, #0000ff 0) }</style><div></div>${slow}`);
+  await serve();
+  const { id } = leave("look", { moment: { ...MOMENT, width: 600, height: 400, y: 2000, animations: [], media: [], state: null } });
+  const file = join(project, "shots", `${id}-now-600x400.png`);
+  assertRun(await run(["look", id, join(project, "shots"), "--now"]), 0, `look: ${file}\n`);
+  assert.deepEqual(pixelsOf(readFileSync(file)).at(300, 200), [0, 0, 255]);
 });
 
 test("a marker cannot pass for another line, nor a comment's text for a marker", () => {

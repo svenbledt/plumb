@@ -491,7 +491,7 @@ test("the owner resolves, deletes and answers as the agent", async () => {
   assertNotFound(await post(`${o}/api/comments/${id}/replies`, { author: "Ana", text: "x" }));
 });
 
-test("a body that is not JSON is 400, not application/json is 415, over 16 KB is 413, and the server still answers", async () => {
+test("a body that is not JSON is 400, not application/json is 415, over 24 KB is 413, and the server still answers", async () => {
   const path = `${o}/api/comments`;
   const send4xx = async (body, type, status, error) => {
     const answer = await send("POST", path, { body, type });
@@ -502,9 +502,9 @@ test("a body that is not JSON is 400, not application/json is 415, over 16 KB is
   await send4xx(JSON.stringify(comment()), "text/plain", 415, "unsupported-type");
   await send4xx(JSON.stringify(comment()), undefined, 415, "unsupported-type");
   const padded = (size) => JSON.stringify(comment()).padEnd(size, " ");
-  await send4xx(padded(16 * 1024 + 1), JSON_TYPE, 413, "too-large");
+  await send4xx(padded(24 * 1024 + 1), JSON_TYPE, 413, "too-large");
   await send4xx(padded(1024 * 1024), JSON_TYPE, 413, "too-large");
-  assert.equal((await send("POST", path, { body: padded(16 * 1024), type: `${JSON_TYPE}; charset=utf-8` })).status, 201);
+  assert.equal((await send("POST", path, { body: padded(24 * 1024), type: `${JSON_TYPE}; charset=utf-8` })).status, 201);
   assert.equal((await state(o, "?screen=landing")).comments.length, 1);
 });
 
@@ -522,7 +522,7 @@ test("a refused sender that never finishes gets the answer and is then cut off",
   socket.setEncoding("latin1").on("data", (chunk) => (answer += chunk));
   const closed = once(socket, "close");
   socket.write(`POST ${o}/api/comments HTTP/1.1\r\nHost: 127.0.0.1:${preview.port}\r\nContent-Type: ${JSON_TYPE}\r\nContent-Length: 1000000\r\n\r\n`);
-  socket.write("x".repeat(20_000));
+  socket.write("x".repeat(30_000));
   await closed;
   assert.match(answer, /^HTTP\/1\.1 413 [\s\S]*\r\nConnection: close\r\n[\s\S]*\{"error":"too-large"\}$/);
 });
@@ -623,7 +623,7 @@ test("state lists the screens, the comments of the asked screen and the revision
   await post(`${o}/api/comments`, comment({ text: "on landing" }));
   await post(`${o}/api/comments`, comment({ screen: "about", text: "on about" }));
   const mine = await state(o, "?screen=landing");
-  assert.deepEqual(Object.keys(mine).sort(), ["comments", "release", "revision", "role", "run", "screens", "share"]);
+  assert.deepEqual(Object.keys(mine).sort(), ["comments", "release", "releases", "revision", "role", "run", "screens", "share"]);
   assert.deepEqual([mine.role, mine.release, mine.share], ["owner", 0, null]);
   assert.ok(Number.isInteger(mine.revision) && mine.revision <= preview.revision);
   assert.deepEqual(mine.screens, ["about", "landing"]);
@@ -851,7 +851,7 @@ test("every answer carries no-store, nosniff and no-referrer", async () => {
     await get("/"),
     await send("POST", path, { body: "{", type: JSON_TYPE }),
     await send("POST", path, { body: "{}", type: "text/plain" }),
-    await send("POST", path, { body: "x".repeat(20000), type: JSON_TYPE }),
+    await send("POST", path, { body: "x".repeat(30_000), type: JSON_TYPE }),
     await send("DELETE", `${path}/${id}`),
   ];
   assert.deepEqual(answers.map((answer) => answer.status), [201, 200, 200, 404, 200, 404, 400, 415, 413, 204]);
@@ -916,4 +916,75 @@ test("closing twice is fine and leaves nothing listening", async () => {
   await preview.close();
   await assert.rejects(get(`${o}/`), { code: "ECONNREFUSED" });
   assert.ok(existsSync(join(project, ".plumb", ".gitignore")));
+});
+
+const MOMENT = { width: 390, height: 700, scrollbar: 0, dark: true, x: 0, y: 812, scrolled: [], animations: [], media: [], state: null };
+
+test("a comment's moment is kept for both roles, and one that is not valid is refused", async () => {
+  preview.release();
+  for (const base of [o, r]) {
+    const written = await post(`${base}/api/comments`, comment({ moment: MOMENT }));
+    assert.equal(written.status, 201);
+    assert.deepEqual(JSON.parse(written.body).moment, MOMENT);
+    assert.equal((await post(`${base}/api/comments`, comment({ moment: { ...MOMENT, y: "812" } }))).status, 400);
+  }
+  assert.deepEqual((await state(o, "?screen=landing")).comments.map(({ moment }) => moment), [MOMENT, MOMENT]);
+});
+
+test("the owner can open an older release, and nobody else can", async () => {
+  preview.release();
+  writeFileSync(file, "<p>second</p>");
+  preview.release();
+  const first = await get(`${o}/released/1/raw/landing.html`);
+  assert.equal(first.status, 200);
+  assert.equal(first.body, injectPointer("<p>first</p>"));
+  assert.match(first.headers["content-security-policy"], /^sandbox allow-scripts allow-forms; frame-ancestors 'self'$/);
+  assert.equal(await text(`${o}/released/2/raw/landing.html`), injectPointer("<p>second</p>"));
+  assertNotFound(await get(`${r}/released/1/raw/landing.html`), "a reviewer sees the last release only");
+  mkdirSync(join(project, ".plumb", "released", "unfinished-x"));
+  writeFileSync(join(project, ".plumb", "released", "unfinished-x", "landing.html"), "half");
+  for (const path of ["3/raw/landing.html", "0/raw/landing.html", "01/raw/landing.html", "unfinished-x/raw/landing.html", "../raw/landing.html", "1/raw/../2/landing.html", "1/raw/..%2f2%2flanding.html", "1/landing.html", "1/raw/", "1/"]) {
+    assertNotFound(await get(`${o}/released/${path}`), path);
+  }
+});
+
+test("a link in the place of a release is not opened", async () => {
+  preview.release();
+  mkdirSync(join(project, "elsewhere"));
+  writeFileSync(join(project, "elsewhere", "landing.html"), "not a release");
+  symlinkSync(join(project, "elsewhere"), join(project, ".plumb", "released", "7"), "junction");
+  assertNotFound(await get(`${o}/released/7/raw/landing.html`));
+  assert.deepEqual((await state(o, "?screen=landing")).releases, [1]);
+});
+
+test("the owner's state names the releases that have the screen, the reviewers' does not", async () => {
+  assert.deepEqual((await state(o, "?screen=landing")).releases, []);
+  preview.release();
+  writeFileSync(join(design, "about.html"), "<p>about</p>");
+  preview.release();
+  assert.deepEqual((await state(o, "?screen=landing")).releases, [2, 1]);
+  assert.deepEqual((await state(o, "?screen=about")).releases, [2]);
+  assert.deepEqual((await state(o, "?screen=..%2fsecret")).releases, []);
+  assert.equal("releases" in (await state(r, "?screen=landing")), false);
+});
+
+test("a screen that only an older release has still gives the owner its comments", async () => {
+  await post(`${o}/api/comments`, comment());
+  preview.release();
+  rmSync(file);
+  writeFileSync(join(design, "about.html"), "<p>about</p>");
+  const { screens, comments, releases } = await state(o, "?screen=landing");
+  assert.deepEqual([screens, comments.length, releases], [["about"], 1, [1]]);
+  preview.release();
+  assert.deepEqual((await state(r, "?screen=landing")).comments, [], "a reviewer has the last release only");
+});
+
+test("a comment the owner writes on an older release says so, a reviewer's always names the last one", async () => {
+  preview.release();
+  preview.release();
+  const seen = async (base, over) => JSON.parse((await post(`${base}/api/comments`, comment(over))).body).seen;
+  assert.deepEqual(await seen(o, { release: 1 }), { kind: "release", number: 1 });
+  assert.equal((await seen(o, {})).kind, "revision");
+  assert.deepEqual(await seen(r, { release: 1 }), { kind: "release", number: 2 });
+  for (const release of [3, 0, "1", {}, { toString: null }]) assert.equal((await post(`${o}/api/comments`, comment({ release }))).status, 400, JSON.stringify(release));
 });

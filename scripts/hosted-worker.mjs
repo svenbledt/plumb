@@ -342,14 +342,14 @@ export class HostedPreview {
   }
 
   async comment({ role, request }) {
-    const { screen, author, text, pin, seen } = await readJson(request);
+    const { screen, author, text, pin, moment, seen } = await readJson(request);
     const { release } = await this.life();
     if (!release) throw notFound();
     if (role === "reviewer") await this.countReviewerPost();
     if (typeof screen !== "string") throw invalid("a comment needs its screen");
     if (!screensOf(release).includes(screen)) throw notFound();
     const looked = role === "agent" ? seen : { kind: "release", number: release.number };
-    const made = makeComment(await this.commentsOf(screen), { author, via: role === "reviewer" ? "reviewer" : "owner", text, pin, seen: looked });
+    const made = makeComment(await this.commentsOf(screen), { author, via: role === "reviewer" ? "reviewer" : "owner", text, pin, moment, seen: looked });
     await this.storage.put(`comment/${screen}/${made.id}`, made);
     return json(201, made);
   }

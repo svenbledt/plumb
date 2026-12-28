@@ -98,7 +98,8 @@ Before every share, give this notice in the user's language, in five lines at mo
 - It ends after 24 hours, or sooner when you ask me to stop it. Closing this session does not end it; shutting this
   machine down does, and while it sleeps the link cannot be reached.
 - They also see every comment already made on the design, your own and the resolved ones included.
-- Comments are kept in `.plumb/` in your project, which git ignores.
+- Comments are kept in `.plumb/` in your project, which git ignores, each with the view its writer had: window size,
+  scroll position and where the page's animations stood.
 
 Then run `comments --all`. If it prints any, say how many there are and ask whether to leave them, remove them all, or
 remove some, and recommend one by whether they hold anything these people should not read. On the user's word run

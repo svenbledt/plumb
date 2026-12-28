@@ -83,6 +83,10 @@ also answer, resolve and delete, from any device. Whoever has it can do the same
   `unshare`, then `host`.
 - Anything else: try once more, then say what it printed. `unhost` removes what was begun.
 
+The page at Cloudflare is as new as the Plumb that set it up: one hosted before 0.9.0 does not keep the view a comment was
+written in. Running `host` again brings it up to date and keeps the links and comments, and it also counts the end from
+that day (`--for <days>`). So offer it, and run it on the user's yes.
+
 From now on `release` puts each version online as well and prints `hosted: <number>`, so release only what customers may
 see. If it says that the hosted preview still shows the version before, run `release` again; if it says that this version is not online, do what the message says. The comments people write come
 with `comments`, as always.

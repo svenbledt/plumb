@@ -94,6 +94,9 @@ never autoplay sound.
 
 ## After choosing
 
+A technique that computes its own frames (a canvas, WebGL, motion smoothed by a script) also reports what the frame
+depends on, so that a comment can bring that frame back: `preview.md`, "A design that draws its own frames".
+
 Build the chosen technique into the design so the user sees it working, and look at it running if you have a
 browser tool; a still screenshot cannot show motion, so say that the motion itself is unseen when it is.
 

@@ -19,7 +19,8 @@
   - minor: a new skill or command, or a skill that does more
   - major: a breaking change, which here means a renamed or removed skill or command, or a change to the name, place
     or format of the files the plugin keeps in users' projects: the design file, and since 0.5.0 the comment files,
-    `.plumb/comments/<screen>.json` in format 1. The rest of `.plumb/` is working state and may change
+    `.plumb/comments/<screen>.json` in format 1 (a new optional field, such as `moment` in 0.9.0, is not a change of
+    format, since an earlier version ignores it). The rest of `.plumb/` is working state and may change
 - The skills are `design`, `setup` and `remote-share`; in Claude Code each is also a command (`/plumb:remote-share`).
 - A release is a commit on `main` that bumps the version, tagged `v<version>`, with a line in `CHANGELOG.md`.
 - The plugin bundles no dependencies and runs no install step of its own. What it uses from the user's machine

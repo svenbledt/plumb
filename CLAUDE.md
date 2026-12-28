@@ -56,6 +56,12 @@ Owner decisions (2026-12-26):
   guides them through the setup. When the user is done, what was hosted is removed again. Built in 0.7.0
   (`docs/2026-12-26-hosted-preview.md`).
 
+Owner decisions (2026-12-28):
+
+- Every comment keeps the view its writer had (scroll position, window, animations, a design's own state), so that the
+  exact frame can be opened again. It opens in the version the writer saw, with a switch to the current one. Built in
+  0.9.0 (`docs/2026-12-28-comment-moment.md`).
+
 Status: early. Three skills exist: `skills/design` (`/plumb:design`), designed in `docs/2026-12-08-design-skill.md`;
 `skills/remote-share` (`/plumb:remote-share`), designed with the preview in `docs/2026-12-24-preview-server.md`; and
 `skills/setup` (`/plumb:setup`). Around them are a reviewer agent, two hooks, the preview server and four smaller tools.
@@ -90,10 +96,11 @@ scripts/doctor.mjs                reports which programs Plumb uses are present
 scripts/tokens.mjs                prints a stylesheet's custom properties, to build a design from real values
 scripts/scroll-media.mjs          probes clips, extracts seam frames, checks SSIM seams and encodes scroll-world media
 scripts/scroll-world-engine.js    portable scroll-as-playhead runtime (storyboard and blob-preloaded video modes)
-scripts/preview.mjs               the preview's command line: serve, release, share, comments, reply, resolve, remove, stop
+scripts/preview.mjs               the preview's command line: serve, release, share, comments, look, reply, resolve,
+                                  remove, stop
 scripts/preview-server.mjs        its web server: the owner's live link and the reviewers' released one
 scripts/preview-page.mjs          the page around the design, with the comment panel
-scripts/preview-pointer.mjs       the script put into a shown design, to point at a place in it
+scripts/preview-pointer.mjs       the script put into a shown design: points at a place in it, saves and restores its view
 scripts/preview-store.mjs         the comment files in the user's project
 scripts/preview-tunnel.mjs        finds and runs the tunnel program, and ends a share on time
 scripts/preview-serving.mjs       limits, headers and file types the local server and the hosted page share

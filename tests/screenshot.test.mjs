@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import fs, { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { browserArguments, browserCandidates, cropPngWidth, findBrowser, framePage, parseName, parseSize, takeScreenshots, targetUrl } from "../scripts/screenshot.mjs";
+import { browserArguments, browserCandidates, cropPngWidth, endBrowser, findBrowser, framePage, parseName, parseSize, photograph, takeScreenshots, targetUrl } from "../scripts/screenshot.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "screenshot.mjs");
 const run = (args, env = process.env) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env });
@@ -99,6 +99,57 @@ test("a real browser writes a PNG of the asked size", { skip: findBrowser() === 
     assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
     assert.equal(png.readUInt32BE(16), 400, "width");
     assert.equal(png.readUInt32BE(20), 300, "height");
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test("a page that is not ready in time gives no picture, and an older one is not left in its place", { skip: findBrowser() === null && "no browser on this machine" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "plumb-photo-"));
+  const out = join(dir, "shots", "page.png");
+  try {
+    writeFileSync(join(dir, "page.html"), "<!doctype html><body><script>setTimeout(() => (document.body.dataset.done = 1), 700)</script>");
+    const url = targetUrl(join(dir, "page.html"));
+    assert.equal(await photograph(findBrowser(), url, out, [390, 300], "document.body?.dataset.done === '1'"), true);
+    const png = readFileSync(out);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [390, 300]);
+    assert.equal(await photograph(findBrowser(), url, out, [390, 300], "false", 500), false);
+    assert.equal(existsSync(out), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test("a browser that does not start gives no picture", async () => {
+  assert.equal(await photograph(join(tmpdir(), "no-such-browser"), "about:blank", join(tmpdir(), "plumb-none.png"), [390, 300], "true", 500), false);
+});
+
+test("a browser that ignores the request to close is ended by force, one that closes is waited for", async () => {
+  const standIn = (stops) => {
+    const signals = [];
+    let done;
+    const ended = new Promise((resolve) => (done = resolve));
+    const child = { stdio: [], unref() {}, kill(signal) { signals.push(signal); if (signal === stops) done(); } };
+    return { child, ended, signals, done };
+  };
+  const stubborn = standIn("SIGKILL");
+  await endBrowser(stubborn.child, stubborn.ended, 50);
+  assert.deepEqual(stubborn.signals, ["SIGKILL"]);
+  const polite = standIn();
+  setTimeout(polite.done, 20);
+  await endBrowser(polite.child, polite.ended, 5000);
+  assert.deepEqual(polite.signals, []);
+});
+
+test("a browser that ignores a polite end does not keep the command from ending", { skip: process.platform === "win32" && "a process cannot ignore its end on Windows" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "plumb-shot-"));
+  try {
+    const fake = join(dir, "browser");
+    writeFileSync(fake, `#!${process.execPath}\nprocess.on("SIGTERM", () => {}); setInterval(() => {}, 1000);\n`, { mode: 0o755 });
+    const code = `import { photograph } from ${JSON.stringify(new URL("../scripts/screenshot.mjs", import.meta.url).href)};
+      console.log(await photograph(${JSON.stringify(fake)}, "about:blank", ${JSON.stringify(join(dir, "x.png"))}, [390, 300], "true", 500));`;
+    const { status, stdout } = spawnSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8", timeout: 40_000, killSignal: "SIGKILL" });
+    assert.deepEqual([status, stdout], [0, "false\n"]);
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }

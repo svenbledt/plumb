@@ -9,6 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs as readArgs } from "node:util";
 
+import { isObject, readMoment } from "./comment-rules.mjs";
 import { isMain } from "./is-main.mjs";
 import { ACCOUNT_ID, WORKER_NAME } from "./preview-cloud.mjs";
 import { deleteByName, findHosted, host, hostedLines, unhost } from "./preview-host.mjs";
@@ -16,10 +17,11 @@ import { hostedComments, HostingError, hostLinks, uploadRelease } from "./previe
 import { createPreview } from "./preview-server.mjs";
 import { addReply, ensurePlumbDir, folderKey, listComments, removeComment, setResolved, StoreError } from "./preview-store.mjs";
 import { configWarning, findTunnel, startTunnel, tunnelConfig, validEmail } from "./preview-tunnel.mjs";
+import { findBrowser, parseName, photograph } from "./screenshot.mjs";
 
 const USAGE =
   "usage: node preview.mjs serve [<file or folder>] [--port <n>] [--foreground] | release | share [--allow <email>]... [--for <hours>]" +
-  " | unshare | host [--for <days>] [--account <id>] [--moved] | unhost [--moved] [--find] [--name <name>] [--account <id>] | status | comments [--all] [--json] | reply <id> <text> | resolve <id> | remove <id> | stop   [--project <dir>]";
+  " | unshare | host [--for <days>] [--account <id>] [--moved] | unhost [--moved] [--find] [--name <name>] [--account <id>] | status | comments [--all] [--json] | look <id> <folder> [--now] | reply <id> <text> | resolve <id> | remove <id> | stop   [--project <dir>]";
 const NO_TUNNEL = "no tunnel program found; run plumb:remote-share to set one up";
 const NONE_RUNS = "no preview server is running";
 const NO_SERVER = `${NONE_RUNS}; start one with: node preview.mjs serve`;
@@ -54,6 +56,7 @@ const COMMANDS = {
   unhost: [0, 0, "moved", "find", "name", "account"],
   status: [0, 0],
   comments: [0, 0, "all", "json"],
+  look: [2, 2, "now"],
   reply: [2, 2],
   resolve: [1, 1],
   remove: [1, 1],
@@ -71,6 +74,7 @@ const OPTIONS = {
   find: { type: "boolean" },
   all: { type: "boolean" },
   json: { type: "boolean" },
+  now: { type: "boolean" },
 };
 
 class CliError extends Error {
@@ -126,6 +130,7 @@ export function parseArgs(argv) {
     allow,
     all: values.all ?? false,
     json: values.json ?? false,
+    now: values.now ?? false,
   };
 }
 
@@ -381,6 +386,25 @@ const markerLine = ({ selector, x, y, width }) => {
   return `  marker (${across} across, ${down} down, page ${Math.round(Number(width))} px wide) | ${oneLine(selector)}`;
 };
 
+// What a comment's moment holds, in numbers alone: its selectors, names and state are its author's.
+function momentLine(value) {
+  const moment = readMoment(value);
+  if (moment === null) return [];
+  const { width, height, dark, y, animations, media, state } = moment;
+  const count = ({ length }, one, more) => (length === 0 ? [] : [`${length} ${length === 1 ? one : more}`]);
+  const parts = [
+    `window ${Math.round(width)}x${Math.round(height)}`, ...(dark ? ["dark"] : []), `scrolled ${Math.round(y)} px down`,
+    ...count(animations, "animation", "animations"), ...count(media, "video or sound", "videos or sounds"), ...(state === null ? [] : ["the design's own state"]),
+  ];
+  return [`  moment (${parts.join(", ")})`];
+}
+
+function cleanDeep(value) {
+  if (typeof value === "string") return oneLine(value);
+  if (Array.isArray(value)) return value.map(cleanDeep);
+  return isObject(value) ? Object.fromEntries(Object.entries(value).map(([key, one]) => [key, cleanDeep(one)])) : value;
+}
+
 const cleanEntry = (entry) => ({ ...entry, author: oneLine(entry.author), text: clean(entry.text), at: oneLine(entry.at) });
 
 // The same for --json, which would otherwise pass some control characters through as they are.
@@ -389,6 +413,7 @@ const cleanComment = (comment) => ({
   id: oneLine(comment.id),
   seen: { kind: oneLine(comment.seen.kind), number: Number(comment.seen.number) },
   pin: comment.pin && { ...comment.pin, selector: oneLine(comment.pin.selector) },
+  moment: cleanDeep(readMoment(comment.moment)),
   replies: comment.replies.map(cleanEntry),
 });
 
@@ -399,7 +424,7 @@ export function formatComments(comments) {
       const head = `${oneLine(comment.id)} [${oneLine(comment.screen)}] ${oneLine(comment.author)} (${oneLine(comment.via)}, ${seen})`;
       const replies = comment.replies.flatMap((reply) => [`  reply from ${oneLine(reply.author)} (${oneLine(reply.via)}):`, ...quoted(reply.text, "    ")]);
       const marker = comment.pin ? [markerLine(comment.pin)] : [];
-      return [`${head}${comment.resolved ? " resolved" : ""}`, ...marker, ...quoted(comment.text, "  "), ...replies].join("\n");
+      return [`${head}${comment.resolved ? " resolved" : ""}`, ...marker, ...momentLine(comment.moment), ...quoted(comment.text, "  "), ...replies].join("\n");
     })
     .join("\n\n");
 }
@@ -697,6 +722,30 @@ const RUN = {
     const comments = listComments(plumbDir, { all });
     if (json) print(JSON.stringify(comments.map(cleanComment), null, 2));
     else print(formatComments(comments) || "no comments");
+  },
+  // A picture of what a comment's author saw, or of the same moment in the design as it is now.
+  async look(projectDir, { args: [id, folder], now }) {
+    const state = await server(projectDir);
+    // The id becomes a part of a file name, and the comment files can come with a cloned project.
+    const comment = parseName(id) && listComments(ensurePlumbDir(projectDir), { all: true }).find((one) => one.id === id);
+    if (!comment) throw new CliError(NO_COMMENT);
+    const moment = readMoment(comment.moment);
+    if (moment === null) throw new CliError("that comment has no moment: it was written before Plumb 0.9.0, or the design did not answer");
+    const { screen, seen } = comment;
+    const { screens, releases } = await expect(state, `state?${new URLSearchParams({ screen })}`);
+    const older = !now && seen.kind === "release";
+    if (older && !releases.includes(seen.number)) throw new CliError("the version that comment was written on is no longer kept; add --now for the same view in the design as it is");
+    if (!older && !screens.includes(screen)) throw new CliError(`the design has no screen ${screen} any more`);
+    const browser = findBrowser();
+    if (browser === null) throw new CliError("no Chrome, Edge or Chromium found; set PLUMB_BROWSER to a browser's path");
+    const address = `${state.url}#${new URLSearchParams({ screen, look: id, ...(now && { now: "1" }) })}`;
+    const size = [Math.round(moment.width), Math.round(moment.height)];
+    const file = join(resolve(folder), `${now ? `${id}-now` : id}-${size.join("x")}.png`);
+    // The page says so itself, once the design stands at the moment.
+    const shown = await photograph(browser, address, file, size, "document.body?.dataset.shown");
+    if (!shown) throw new CliError("the design did not come to that view in time; try again");
+    print(`look: ${file}`);
+    if (shown !== "whole") print("  not all of the view came back: the page is shorter, or a part or a video of it is missing");
   },
 };
 
