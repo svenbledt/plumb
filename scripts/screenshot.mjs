@@ -215,7 +215,14 @@ export function takeScreenshots(browser, url, outputDir, sizes, name = "screen")
 
 // Waits for a browser that was asked to close, and ends one that does not, or it would keep the command from ending.
 export async function endBrowser(child, ended, graceMs = CLOSE_MS) {
-  const isOver = () => Promise.race([ended.then(() => true), sleep(graceMs, false, { ref: false })]);
+  const isOver = async () => {
+    const wait = new AbortController();
+    try {
+      return await Promise.race([ended.then(() => true), sleep(graceMs, false, { signal: wait.signal })]);
+    } finally {
+      wait.abort();
+    }
+  };
   if (await isOver()) return;
   child.kill("SIGKILL");
   await isOver();
