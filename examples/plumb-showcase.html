@@ -76,6 +76,9 @@
       align-items: center;
       gap: 10px;
       font-weight: 500;
+      color: inherit;
+      text-decoration: none;
+      pointer-events: auto;
     }
 
     .brand-mark {
@@ -243,13 +246,13 @@
 
     <div class="hud">
       <header class="topbar">
-        <div class="brand">
+        <a class="brand" href="https://github.com/svenbledt/plumb" target="_blank" rel="noopener noreferrer">
           <svg class="brand-mark" viewBox="0 0 10 18" fill="none" aria-hidden="true">
             <line x1="5" y1="0" x2="5" y2="9" stroke="currentColor" stroke-width="1.2"/>
             <polygon points="5,18 1,9 9,9" fill="#c99a49"/>
           </svg>
           <span>Plumb</span>
-        </div>
+        </a>
         <div class="telemetry">
           <span id="chapter-code">01 / 04</span>
           <span id="depth-readout">Z 0.00m</span>

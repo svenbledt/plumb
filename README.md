@@ -54,9 +54,10 @@ for itself; with you answering its questions, the result is yours and not its be
 
 When a direction calls for kinetic depth, Plumb offers five distinct tiers—from CSS scroll-driven parallax and
 scrollytelling data narratives to layered 2.5D WebGL scenes, WebGPU/TSL parallax occlusion mapping, and frame-locked
-3D scrolling worlds—and builds them natively. Watch the 1280×720 capture in
-[`docs/images/plumb-showcase.mp4`](docs/images/plumb-showcase.mp4) or open the live interactive page in
-[`examples/plumb-showcase.html`](examples/plumb-showcase.html).
+3D scrolling worlds—and builds them natively. Try the
+[live interactive showcase](https://svenbledt.github.io/plumb/), watch the 1280×720 capture in
+[`docs/images/plumb-showcase.mp4`](docs/images/plumb-showcase.mp4), or open
+[`examples/plumb-showcase.html`](examples/plumb-showcase.html) locally.
 
 ## What it does
 
