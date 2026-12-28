@@ -34,6 +34,13 @@ const MOVING = `<style>
     new IntersectionObserver(([{ isIntersecting }]) => isIntersecting && late.classList.add("there")).observe(late);
   </script>`;
 
+// Notes that the page has dealt with the load of a design (the empty frame's own load comes before there is a title),
+// and in the design that a word of the test has arrived, before a design that lets no message through can stop it.
+const SEE_LOAD = `addEventListener("message", ({ data }) => { if (data === "last") window.heardLast = true; });
+document.addEventListener("load", ({ target }) => {
+  if (target.id === "design" && document.title.startsWith("landing")) setTimeout(() => (window.designLoaded = true));
+}, true);`;
+
 describe("the moment of a comment", { skip: browserPath === null && "no browser on this machine" }, () => {
   let browser;
   let project;
@@ -43,11 +50,14 @@ describe("the moment of a comment", { skip: browserPath === null && "no browser 
   const design = (html, name = "landing") => writeFileSync(join(project, "design", `${name}.html`), `<!doctype html><body>${html}</body>`);
   async function show(hash = "", url = preview.ownerUrl) {
     for (let quiet = null; quiet !== preview.revision; await sleep(500)) quiet = preview.revision;
-    page = await browser.open(url + hash);
+    page = await browser.open(url + hash, SEE_LOAD);
     await page.untilInDesign("performance.getEntriesByType('navigation')[0]?.loadEventEnd > 0 && document.body !== null");
     await page.until("document.title.startsWith('landing')");
-    // The page puts the design's scroll position back at its load, which would undo what a test does before that.
-    await sleep(300);
+    // The page puts the design's scroll position back at its load, which would undo what a test does before that. On a
+    // busy machine it hears of the load late, and the design of the position later still, but before a word sent after it.
+    await page.until("window.designLoaded === true");
+    await tell("last");
+    await page.untilInDesign("window.heardLast === true");
   }
   const reviewer = () => `http://127.0.0.1:${preview.port}/r/${preview.reviewerSecret}/`;
   const commentsNow = async () => (await (await fetch(`${preview.ownerUrl}api/state?screen=landing`)).json()).comments;

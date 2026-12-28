@@ -49,7 +49,8 @@ export async function startBrowser(path) {
     });
   }
 
-  async function open(url) {
+  // `early` runs in the page before anything of its own does.
+  async function open(url, early = "") {
     const { targetId } = await send("Target.createTarget", { url: "about:blank" });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     let contexts = [];
@@ -67,6 +68,7 @@ export async function startBrowser(path) {
     await call("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     // Nor does it matter whether this machine asks for less motion, as a server without a screen does.
     await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+    if (early) await call("Page.addScriptToEvaluateOnNewDocument", { source: early });
     await call("Page.navigate", { url });
 
     async function run(expression, contextId) {
