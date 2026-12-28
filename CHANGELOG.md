@@ -2,6 +2,21 @@
 
 Releases follow semantic versioning; `.claude/rules/releases.md` says what counts as patch, minor and major.
 
+## 0.9.0 - 2026-12-28
+
+A comment in the preview keeps the view it was written in, so that you and Plumb can open the exact frame its writer saw.
+
+- Every comment saves how far the page and its scrolled parts were scrolled, the window's size, and where animations and
+  videos stood. It is taken when the place is pressed, or when the first letter is typed. A line above the button says so.
+- **Show view** under a comment, on the owner's page, puts the design back to that view: in the version its writer saw,
+  with a switch to the design as it is now. The last ten released versions are kept for it.
+- A design that draws its own frames (a canvas, WebGL, smoothed motion) can add its own state through two events,
+  `plumb:save` and `plumb:show`; `skills/design/preview.md` says how.
+- `preview.mjs look <id> <folder>` takes a picture of that view, and with `--now` of the same view in the current design,
+  so Plumb looks before it judges a comment and compares after a change. `preview.mjs comments` prints a `moment` line.
+- Comments written before this version work as before, without a view. A page hosted before it saves none until `host` has
+  been run again.
+
 ## 0.8.0 - 2026-12-28
 
 Plumb now supports the full spectrum of depth, parallax, and 3D scrolling worlds natively, plus an interactive showcase deployed to GitHub Pages.
