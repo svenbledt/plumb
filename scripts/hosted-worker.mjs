@@ -1,7 +1,7 @@
 // The preview at Cloudflare: a Worker that checks the links, and one Durable Object with the released files and the
 // comments. It runs there as it is, with no build step, so it and all it imports use nothing of Node's.
 import { invalid, LIMITS, makeComment, markResolved, parseScreen, pushReply, screenName, StoreError } from "./comment-rules.mjs";
-import { FRAME_CSP, framePage, injectPointer } from "./preview-page.mjs";
+import { FRAME_CSP, framePage, injectPointer, pageStamp } from "./preview-page.mjs";
 import { BODY_LIMIT, COMMON_HEADERS, HTML, HttpError, PAGE_LIMIT, RAW_HEADERS, REVIEWER_POSTS, REVIEWER_WINDOW_MS, STORE_STATUS, typeOf, TYPES } from "./preview-serving.mjs";
 
 const MB = 1024 * 1024;
@@ -329,7 +329,7 @@ export class HostedPreview {
     const screens = screensOf(release);
     const screen = query.get("screen");
     const number = release?.number ?? 0;
-    const state = { role, run: meta.run, revision: number, screens, comments: screens.includes(screen) ? await this.commentsOf(screen) : [] };
+    const state = { role, page: pageStamp({ role, hosted: true }), run: meta.run, revision: number, screens, comments: screens.includes(screen) ? await this.commentsOf(screen) : [] };
     return json(200, role === "owner" ? { ...state, release: number } : state);
   }
 

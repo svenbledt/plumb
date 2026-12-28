@@ -30,6 +30,8 @@ true: until now every start made a new link, so an open page never found the nex
   when the preview returns.
 - Every server names its run in `api/state`. A page that meets another run loads the design again, since revision numbers
   start over.
+- Since 0.9.1 it also names its page, by a stamp made from the page itself. A tab that was open while Plumb was updated
+  meets another stamp and reloads, once for each page, and never while something is being written in it.
 - `.plumb/link.json` keeps the port and the owner's secret when a server ends. The next one takes both, unless `--port`
   names another port or the port is taken; then the link is a new one, secret included, because an open page may have
   sent the old secret to whatever holds the port now.

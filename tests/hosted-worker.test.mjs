@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import worker, { HOSTED, HostedPreview } from "../scripts/hosted-worker.mjs";
+import { pageStamp } from "../scripts/preview-page.mjs";
 import { hostedPreview } from "./fixtures/cloudflare.mjs";
 
 const DAY = 24 * 3600e3;
@@ -79,6 +80,7 @@ test("a release is shown once it is whole, and the next one replaces it", async 
   await live({ "home.html": home, "img/logo.svg": "<svg/>" });
   const state = (await call("GET", reviewer("api/state?screen=home"))).value;
   assert.deepEqual([state.role, state.revision, state.screens, state.comments], ["reviewer", 1, ["home"], []]);
+  assert.equal(state.page, pageStamp({ role: "reviewer", hosted: true }));
   assert.equal("release" in state, false);
   assert.equal((await call("GET", owner("api/state"))).value.release, 1);
 

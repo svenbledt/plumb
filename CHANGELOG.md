@@ -2,6 +2,16 @@
 
 Releases follow semantic versioning; `.claude/rules/releases.md` says what counts as patch, minor and major.
 
+## 0.9.1 - 2026-12-28
+
+A preview tab that was open while Plumb was updated went on with the old page: a comment written in it was saved without
+its view, and nobody was told.
+
+- An open page notices that its preview is now a newer one and reloads by itself. While a comment or a reply is being
+  written it waits, says so in the bar, and reloads once the text is sent.
+- This holds from 0.9.1 on. Reload a tab opened with an earlier version once yourself.
+- `preview.mjs look` names such a tab among the reasons when a comment has no view.
+
 ## 0.9.0 - 2026-12-28
 
 A comment in the preview keeps the view it was written in, so that you and Plumb can open the exact frame its writer saw.
