@@ -3,12 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Plumb — Precision Interface Design for Coding Agents</title>
+  <title>Plumb: follow the line down</title>
+  <meta name="description" content="A 3D world in one HTML file, written by a coding agent with Plumb. Scroll to fly from an endless city of identical cards to the one building somebody decided.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&family=Barlow:wght@500;700&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
   <style>
     :root {
+      /* From the page this one replaces, unchanged. */
       --paper: #f4efe6;
       --paper-ink: #12151c;
       --paper-muted: #4b5260;
@@ -19,601 +21,1158 @@
       --brass: #c99a49;
       --brass-bright: #e3bb6f;
       --cobalt: #1f4fe0;
-      --rule: rgba(18, 21, 28, 0.14);
-      --rule-dark: rgba(244, 239, 230, 0.14);
       --font-display: "Fraunces", Georgia, serif;
-      --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
       --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+      /* New here. The script sets --ground to the colour of the layer the camera is in. */
+      --ground: 244 239 230;
+      --ground-ink: 244 239 230;
+      --ground-paper: 18 21 28;
+      --edge: 300vh;
+      --words-top: 0px;
+      --cobalt-light: #9db4ff;
+      --step-0: 1rem;
+      --step-1: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
+      --step-4: clamp(2.5rem, 1.5rem + 3.9vw, 4.75rem);
+      --step-5: clamp(2.75rem, 1.5rem + 4.9vw, 5.75rem);
+      --gutter: clamp(1.25rem, 4.2vw, 4rem);
     }
 
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; background: var(--slate); color: var(--slate-ink); font-family: var(--font-sans); }
-    body { height: 520vh; overflow-x: hidden; }
-    body.capture { overflow: hidden; }
-    body.capture #stage { width: 1280px; height: 720px; }
+    html { background: var(--slate); scroll-padding-top: 0; }
+    body { margin: 0; font-family: var(--font-sans); font-size: var(--step-0); line-height: 1.55; color: var(--fg); background: var(--paper); }
+    body { --fg: var(--paper-ink); --muted: var(--paper-muted); --accent: var(--cobalt); --hair: rgb(18 21 28 / 0.28); }
+    body.on-dark { --fg: var(--slate-ink); --muted: var(--slate-muted); --accent: var(--brass-bright); --hair: rgb(244 239 230 / 0.32); }
 
-    #stage {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      background: var(--paper);
+    body.mid { --muted: var(--fg); }
+    body.mid:not(.on-dark) { --accent: var(--fg); }
+    body.mid.on-dark { --accent: #f6d79c; }
+
+    #world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 260ms ease; }
+    a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+
+    .bar { position: fixed; inset: 0 0 auto 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; padding: 1.25rem var(--gutter); pointer-events: none; transition: color 200ms ease; }
+    .bar::before, .bar::after { content: ""; position: absolute; z-index: -1; inset: 0 0 -1.25rem; background: linear-gradient(rgb(var(--ground) / 0.94) 0, rgb(var(--ground) / 0.86) 56%, rgb(var(--ground) / 0)); }
+    /* The bar is not cut like the words: when the edge reaches it, one background fades into the other. */
+    .bar::before { --ground: var(--ground-ink); }
+    .bar::after { --ground: var(--ground-paper); opacity: 0; transition: opacity 240ms ease; }
+    .on-dark .bar::before { opacity: 0; transition: opacity 240ms ease; }
+    .on-dark .bar::after { opacity: 1; }
+    .bar a { pointer-events: auto; text-decoration: none; padding: 0.4rem 0; }
+    .bar a:hover { text-decoration: underline; }
+    .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 600; font-size: 1.0625rem; }
+    .brand svg { width: 11px; height: 22px; }
+    .bar-links { display: flex; gap: clamp(1rem, 2.4vw, 2rem); font-size: 0.9375rem; font-weight: 500; }
+
+    /* Where you are: the line itself, with the bob at the depth you have reached. */
+    .line { position: fixed; z-index: 5; right: calc(var(--gutter) * 0.55); top: 16vh; height: 68vh; width: 1px; background: var(--hair); transition: background 200ms ease; }
+    .line ol { list-style: none; margin: 0; padding: 0; }
+    .line li { position: absolute; right: -11px; transform: translateY(-50%); }
+    .line li a { display: flex; align-items: center; justify-content: flex-end; height: 28px; min-width: 24px; text-decoration: none; font-size: 0.875rem; white-space: nowrap; }
+    .line li a::after { content: ""; width: 9px; height: 1px; margin: 0 7px 0 9px; background: var(--fg); }
+    .line li span { opacity: 0; transition: opacity 160ms ease; background: rgb(var(--ground) / 0.9); padding: 0.1rem 0.5rem; }
+    .line li a:hover span, .line li a:focus-visible span { opacity: 1; }
+    .line .bob { position: absolute; left: -6px; top: 0; width: 13px; height: 26px; margin-top: -13px; color: var(--fg); }
+    .by-page .depth { visibility: hidden; }
+    .depth { position: absolute; right: 16px; top: -0.75em; margin: 0; white-space: nowrap; font-size: 0.875rem; font-variant-numeric: tabular-nums; background: rgb(var(--ground) / 0.82); padding: 0 0.35rem; }
+
+    main { overflow-x: clip; }
+    .beat { position: relative; z-index: 2; pointer-events: none; }
+    .panel { position: sticky; top: 0; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 6rem calc(var(--gutter) * 2) 5rem var(--gutter); }
+    .copy { position: relative; opacity: var(--show, 1); max-width: 35rem; pointer-events: auto; transition: color 200ms ease; }
+    .panel::before, #letters .panel::after { content: ""; position: absolute; z-index: -1; inset: -12vh auto -12vh 0; width: min(74rem, 68vw); opacity: var(--show, 1); pointer-events: none;
+      background: linear-gradient(var(--towards, 90deg), rgb(var(--ground) / 0.96) 0, rgb(var(--ground) / 0.93) 42%, rgb(var(--ground) / 0.74) 60%, rgb(var(--ground) / 0.36) 79%, rgb(var(--ground) / 0.1) 92%, rgb(var(--ground) / 0) 100%);
+      mask-image: linear-gradient(transparent, #000 26%, #000 74%, transparent); }
+    .beat--right .panel::before, #letters .panel::after { inset: -12vh 0 -12vh auto; width: 94vw; --towards: 270deg; }
+    #average .panel::before { top: -50vh; }
+    #comment .panel::before { width: 44vw; }
+    /* The layer that is too dark for ink rises through these words, and they turn to paper where it has passed.
+       --edge is its upper edge, measured from the top of the window; the script moves it with the scrolling. */
+    .words { color: var(--fg); --fg: var(--paper-ink); --muted: var(--fg); --accent: var(--fg); clip-path: inset(-100vh -100vw calc(100% - var(--edge) + var(--words-top)) -100vw); }
+    .words--paper { position: absolute; inset: 0; --fg: var(--slate-ink); --accent: #f6d79c; clip-path: inset(calc(var(--edge) - var(--words-top)) -100vw -100vh -100vw); }
+    #letters .panel::before { --ground: var(--ground-ink); clip-path: inset(0 0 calc(100% - var(--edge) - 12vh) 0); }
+    #letters .panel::after { --ground: var(--ground-paper); clip-path: inset(calc(var(--edge) + 12vh) 0 0 0); }
+    #letters .lip { position: absolute; z-index: -1; right: 0; width: 94vw; height: 2px; top: calc(var(--edge) - 2px); background: linear-gradient(270deg, rgb(244 239 230 / 0.8) 40%, rgb(244 239 230 / 0)); opacity: var(--show, 1); }
+    /* Two of everything only while the edge is passing; before it one set in ink, after it the same set in paper. */
+    [data-turn="ink"] .words--paper, [data-turn="paper"] .words--paper, [data-turn="ink"] #letters .panel::after, [data-turn="paper"] #letters .panel::after { display: none; }
+    [data-turn="ink"] .words, [data-turn="paper"] .words, [data-turn="ink"] #letters .panel::before, [data-turn="paper"] #letters .panel::before { clip-path: none; }
+    [data-turn="paper"] .words { --fg: var(--slate-ink); --accent: #f6d79c; }
+    [data-turn="paper"] #letters .panel::before { --ground: var(--ground-paper); }
+    #ratio { min-height: 3.1em; }
+    .beat--right .panel { align-items: flex-end; }
+    .beat--right .copy { margin-right: 2.5rem; }
+
+    h1, h2 { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.022em; line-height: 1.02; margin: 0 0 1.5rem; text-wrap: balance; }
+    h1 { font-size: var(--step-5); }
+    h2 { font-size: var(--step-4); }
+    h1 em, h2 em { color: var(--accent); font-style: italic; }
+    .lead { font-size: var(--step-1); margin: 0 0 1.25rem; max-width: 33rem; }
+    .copy p:last-child { margin-bottom: 0; }
+    .live { font-variant-numeric: tabular-nums; color: var(--muted); max-width: 33rem; margin: 0 0 1rem; }
+    .live strong { color: var(--fg); font-weight: 600; }
+
+    fieldset { border: 0; margin: 1.75rem 0 0; padding: 0; }
+    legend { padding: 0; margin-bottom: 0.75rem; font-weight: 600; }
+    .choices { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+    .choices label { position: relative; display: block; cursor: pointer; }
+    .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .choices span { display: block; padding: 0.7rem 1.15rem; border: 1px solid var(--fg); font-weight: 500; background: rgb(var(--ground)); transition: background 140ms ease, color 140ms ease; }
+    .choices label:hover span { background: color-mix(in srgb, rgb(var(--ground)) 86%, var(--fg)); }
+    .choices input:checked + span { background: var(--fg); color: rgb(var(--ground)); }
+    .choices input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .thread { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1rem; max-width: 31rem; }
+    .thread li { opacity: 0; transform: translateY(10px); transition: opacity 260ms ease, transform 260ms ease; }
+    .thread li.said { opacity: 1; transform: none; }
+    .thread b { font-weight: 600; }
+    .thread q { quotes: "\201C" "\201D"; font-family: var(--font-display); font-size: 1.25rem; line-height: 1.35; display: block; margin-top: 0.1rem; }
+
+    .install { margin: 1.75rem 0 1.25rem; }
+    .install code { display: block; font-family: var(--font-mono); font-size: clamp(0.8125rem, 0.7rem + 0.4vw, 1rem); line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+    .install button { font: inherit; font-weight: 600; margin-top: 0.9rem; padding: 0.75rem 1.4rem; border: 0; background: var(--brass-bright); color: var(--slate); cursor: pointer; }
+    .install button:hover { background: #f0cd88; }
+    .install button:active { transform: translateY(1px); }
+
+    .made { position: relative; z-index: 4; background: var(--slate); color: var(--slate-ink); --fg: var(--slate-ink); --muted: var(--slate-muted); --accent: var(--brass-bright); padding: clamp(4rem, 11vh, 8rem) calc(var(--gutter) * 2) 5rem var(--gutter); }
+    .made h2 { max-width: 16ch; }
+    .made > p { max-width: 40rem; font-size: var(--step-1); margin: 0 0 3rem; color: var(--slate-ink); }
+    .made dl { margin: 0; max-width: 68rem; }
+    .made dl > div { display: grid; grid-template-columns: minmax(13rem, 21rem) 1fr; gap: 0.35rem 2.5rem; padding: 1.1rem 0; border-top: 1px solid rgb(244 239 230 / 0.2); }
+    .made dt { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.2; }
+    .made dd { margin: 0; color: var(--slate-muted); max-width: 42rem; }
+    .made .first dt { font-size: clamp(2.25rem, 1.6rem + 2vw, 3.25rem); color: var(--brass-bright); }
+    .made .first dd { color: var(--slate-ink); font-size: var(--step-1); }
+    .made footer { margin-top: 3.5rem; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; color: var(--slate-muted); }
+
+    .no-world #world, .no-world .line, .no-world .live--world { display: none; }
+    .no-world .beat { margin-bottom: 0 !important; height: auto !important; }
+    .no-world .panel { position: static; min-height: 0; padding-block: 4rem; }
+    .no-world .thread li { opacity: 1; transform: none; }
+
+    @media (max-width: 760px), (max-aspect-ratio: 7/5) {
+      .panel { justify-content: flex-end; padding: 5rem var(--gutter) 2.25rem; }
+      .beat--right .panel { align-items: stretch; }
+      .beat--right .copy { margin-right: 0; }
+      .copy { max-width: 40rem; }
+      .panel::before, #letters .panel::after { display: none; }
+      .copy::before, #letters .copy::after { content: ""; position: absolute; z-index: -1; inset: -5rem calc(var(--gutter) * -1) -3rem; background: linear-gradient(rgb(var(--ground) / 0), rgb(var(--ground) / 0.93) 4.5rem); }
+      h1, h2 { margin-bottom: 1rem; }
+      .line { display: none; }
+      .copy::before, #letters .copy::after { right: -100vw; left: -100vw; }
+      #letters .copy::before { --ground: var(--ground-ink); clip-path: inset(0 0 calc(100% - var(--edge) + var(--words-top) - 5rem) 0); }
+      #letters .copy::after { --ground: var(--ground-paper); clip-path: inset(calc(var(--edge) - var(--words-top) + 5rem) 0 0 0); }
+      [data-turn="ink"] #letters .copy::after, [data-turn="paper"] #letters .copy::after { display: none; }
+      [data-turn="ink"] #letters .copy::before, [data-turn="paper"] #letters .copy::before { clip-path: none; }
+      [data-turn="paper"] #letters .copy::before { --ground: var(--ground-paper); }
+      #letters .lip { width: 100%; background: rgb(244 239 230 / 0.6); }
+      #ratio { min-height: 4.65em; }
+      .made dl > div { grid-template-columns: 1fr; }
+      .made { padding-right: var(--gutter); }
     }
-
-    canvas#world {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    .hud {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: clamp(20px, 3.2vw, 44px);
-      z-index: 4;
-    }
-
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      transition: color 240ms ease;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 500;
-      color: inherit;
-      text-decoration: none;
-      pointer-events: auto;
-    }
-
-    .brand-mark {
-      width: 10px;
-      height: 18px;
-      display: inline-block;
-    }
-
-    .telemetry {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-      opacity: 0.82;
-    }
-
-    .beats {
-      position: relative;
-      flex: 1;
-      display: grid;
-      place-items: center;
-    }
-
-    .beat {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 0 clamp(8px, 2vw, 32px);
-      opacity: 0;
-      transform: translateY(28px);
-      transition: opacity 280ms ease, transform 280ms ease;
-      pointer-events: none;
-    }
-
-    .beat[data-active="true"] {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .beat--left { align-items: flex-start; text-align: left; }
-    .beat--right { align-items: flex-end; text-align: right; }
-    .beat--center { align-items: center; text-align: center; }
-
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      margin: 0 0 14px;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .eyebrow::before {
-      content: "";
-      width: 24px;
-      height: 1px;
-      background: currentColor;
-      opacity: 0.65;
-    }
-
-    h1, h2 {
-      font-family: var(--font-display);
-      font-weight: 400;
-      letter-spacing: -0.025em;
-      line-height: 1.03;
-      margin: 0 0 18px;
-      max-width: 14ch;
-    }
-
-    h1 { font-size: clamp(46px, 6.2vw, 84px); }
-    h2 { font-size: clamp(38px, 5vw, 68px); }
-
-    .accent { font-style: italic; color: var(--cobalt); }
-    .accent-brass { font-style: italic; color: var(--brass-bright); }
-
-    .lead {
-      font-size: clamp(16px, 1.5vw, 20px);
-      line-height: 1.55;
-      max-width: 44ch;
-      margin: 0 0 24px;
-    }
-
-    .spec-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 24px;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      letter-spacing: 0.06em;
-      padding-top: 16px;
-      border-top: 1px solid currentColor;
-      opacity: 0.86;
-    }
-
-    .spec-strip span strong {
-      display: block;
-      font-size: 15px;
-      letter-spacing: 0.01em;
-      margin-bottom: 2px;
-    }
-
-    .install-bar {
-      display: inline-flex;
-      align-items: center;
-      gap: 14px;
-      padding: 14px 22px;
-      background: rgba(21, 26, 36, 0.88);
-      border: 1px solid rgba(227, 187, 111, 0.45);
-      color: var(--slate-ink);
-      font-family: var(--font-mono);
-      font-size: 14px;
-      letter-spacing: 0.02em;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
-    }
-
-    .install-bar .prompt { color: var(--brass-bright); }
-
-    .bottombar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-    }
-
-    .rail {
-      flex: 1;
-      max-width: 340px;
-      height: 2px;
-      background: currentColor;
-      opacity: 0.22;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .rail-fill {
-      position: absolute;
-      inset: 0 auto 0 0;
-      width: 0%;
-      background: var(--brass);
-      opacity: 1;
-    }
-
-    .theme-light { color: var(--paper-ink); }
-    .theme-light .lead { color: var(--paper-muted); }
-    .theme-dark { color: var(--slate-ink); }
-    .theme-dark .lead { color: var(--slate-muted); }
 
     @media (prefers-reduced-motion: reduce) {
-      .beat { transition: none; transform: none; }
+      .thread li, .copy, .bar, .bar::before, .bar::after, .line { transition: none; }
     }
   </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+      "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js"
+    }
+  }
+  </script>
 </head>
 <body>
-  <main id="stage" class="theme-light" aria-label="Plumb interactive scroll showcase">
-    <canvas id="world"></canvas>
+  <canvas id="world" aria-hidden="true"></canvas>
 
-    <div class="hud">
-      <header class="topbar">
-        <a class="brand" href="https://github.com/svenbledt/plumb" target="_blank" rel="noopener noreferrer">
-          <svg class="brand-mark" viewBox="0 0 10 18" fill="none" aria-hidden="true">
-            <line x1="5" y1="0" x2="5" y2="9" stroke="currentColor" stroke-width="1.2"/>
-            <polygon points="5,18 1,9 9,9" fill="#c99a49"/>
-          </svg>
-          <span>Plumb</span>
-        </a>
-        <div class="telemetry">
-          <span id="chapter-code">01 / 04</span>
-          <span id="depth-readout">Z 0.00m</span>
-          <span>Claude Code · Codex · Antigravity</span>
-        </div>
-      </header>
-
-      <section class="beats">
-        <article class="beat beat--left" data-chapter="default" data-active="true">
-          <p class="eyebrow">01 — The problem</p>
-          <h1>Left open, an agent designs the <span class="accent">average.</span></h1>
-          <p class="lead">Status pills, icon-card grids, safe defaults nobody chose. Plumb drops a true vertical line before a single component is written.</p>
-          <div class="spec-strip">
-            <span><strong>0 defaults</strong>Every token decided</span>
-            <span><strong>1 direction</strong>Grounded in a reference</span>
-            <span><strong>Live preview</strong>Seen and verified</span>
-          </div>
-        </article>
-
-        <article class="beat beat--right" data-chapter="direction">
-          <p class="eyebrow">02 — Chosen craft</p>
-          <h2>Real typography. <span class="accent">Computed</span> contrast.</h2>
-          <p class="lead">Plumb guides the conversation one decision at a time, writes exact tokens to DESIGN.md, and checks every colour role with math—not guesswork.</p>
-          <div class="spec-strip">
-            <span><strong>14.8 : 1 AAA</strong>Paper ink contrast</span>
-            <span><strong>DESIGN.md</strong>Persistent memory</span>
-            <span><strong>Hooks + Rules</strong>Zero silent drift</span>
-          </div>
-        </article>
-
-        <article class="beat beat--left" data-chapter="depth">
-          <p class="eyebrow">03 — Native depth &amp; motion</p>
-          <h2>From CSS scroll to <span class="accent-brass">3D worlds.</span></h2>
-          <p class="lead">Rate-differential parallax, scrollytelling narratives, layered 2.5D WebGL scenes, WebGPU shader relief, and frame-locked 3D scrolling worlds—built natively.</p>
-          <div class="spec-strip">
-            <span><strong>5 tiers</strong>Matched to direction</span>
-            <span><strong>SSIM seams</strong>Frame-locked clips</span>
-            <span><strong>Reduced motion</strong>Always first-class</span>
-          </div>
-        </article>
-
-        <article class="beat beat--center" data-chapter="ship">
-          <p class="eyebrow">04 — See it · Share it · Ship it</p>
-          <h2>Design before you <span class="accent-brass">build.</span></h2>
-          <p class="lead">Watch changes live in Plumb's preview, collect pinpointed reviewer comments, and hand off an approved specification straight into your codebase.</p>
-          <div class="install-bar">
-            <span class="prompt">$</span>
-            <span>/plugin install plumb@plumb</span>
-          </div>
-        </article>
-      </section>
-
-      <footer class="bottombar">
-        <span id="chapter-label">01 · THE DEFAULT</span>
-        <div class="rail" aria-hidden="true"><div class="rail-fill" id="rail-fill"></div></div>
-        <span id="scroll-pct">00%</span>
-      </footer>
+  <header class="bar">
+    <a class="brand" href="https://github.com/svenbledt/plumb">
+      <svg viewBox="0 0 10 20" aria-hidden="true"><path d="M5 0V8" stroke="currentColor" stroke-width="1.2"/><path d="M1.4 8h7.2L7.6 13 5 20 2.4 13Z" fill="#c99a49"/></svg>
+      Plumb
+    </a>
+    <div class="bar-links">
+      <a href="#made-with">Made with</a>
+      <a href="#install">Install</a>
     </div>
+  </header>
+
+  <nav class="line" aria-label="Places along the line">
+    <ol id="stops"></ol>
+    <div class="bob" id="nav-bob" aria-hidden="true">
+      <svg viewBox="0 0 13 26" width="13" height="26"><path d="M2 6h9l-1.4 8L6.500 25 3.400 14Z" fill="#c99a49" stroke="currentColor" stroke-width="0.8"/></svg>
+      <p class="depth" id="depth"></p>
+    </div>
+  </nav>
+
+  <main>
+    <section class="beat" id="average" data-name="The average" data-w="0 0.14" style="height:125vh;margin-bottom:85vh">
+      <div class="panel"><div class="copy">
+        <h1>Left open, an agent designs the <em>average.</em></h1>
+        <p class="lead">Status pills, icon cards, safe defaults nobody chose. Plumb drops a true vertical line before a single component is written.</p>
+        <p class="live"><span class="live--world">Scroll to follow it down. </span>This page was made with Plumb, Claude Opus 5.6 and Three.js: <a href="#made-with">every tool, and what it did</a>.</p>
+      </div></div>
+    </section>
+
+    <section class="beat" id="question" data-name="The question" data-w="1 1.12" style="height:135vh;margin-bottom:210vh">
+      <div class="panel"><div class="copy">
+        <h2>So it asks before it <em>draws.</em></h2>
+        <p class="lead">What is it for, and who uses it? Then one decision at a time, each with a few real choices and a recommendation. Answer here, and the rest of the way down follows from it.</p>
+        <fieldset>
+          <legend>This one is for</legend>
+          <div class="choices">
+            <label><input type="radio" name="project" value="bakery" checked><span>a bakery</span></label>
+            <label><input type="radio" name="project" value="records"><span>a record shop</span></label>
+            <label><input type="radio" name="project" value="pottery"><span>a pottery studio</span></label>
+          </div>
+        </fieldset>
+      </div></div>
+    </section>
+
+    <section class="beat beat--right" id="letters" data-name="The letters" data-w="1.86 2.16" style="height:170vh;margin-bottom:105vh">
+      <div class="panel"><div class="copy">
+        <h2>Real typography. <em>Computed</em> contrast.</h2>
+        <p class="lead">You just flew through <span data-letter>the B of Barlow</span>. Plumb proposes typefaces by name, and works out every text colour on its background instead of guessing.</p>
+        <p class="live live--world" id="ratio"></p>
+      </div></div>
+    </section>
+
+    <section class="beat" id="paper" data-name="The paper" data-w="2.92 3.2" style="height:155vh;margin-bottom:110vh">
+      <div class="panel"><div class="copy">
+        <h2>From CSS scroll to <em>3D worlds.</em></h2>
+        <p class="lead">Parallax is as old as the paper peep show: cut sheets, one behind the other. Plumb guides an agent through five kinds of it, from plain CSS to a world like this one.</p>
+        <p class="live">No model files, no images, no video. Every shape is code an agent wrote<span class="live--world">, and your browser is drawing <strong id="triangles">0</strong> triangles of it right now</span>.</p>
+      </div></div>
+    </section>
+
+    <section class="beat" id="comment" data-name="The comment" data-w="3.98 4.36" style="height:220vh;margin-bottom:120vh">
+      <div class="panel"><div class="copy">
+        <h2>Say what is wrong. It <em>changes.</em></h2>
+        <p class="lead">The preview follows the work live and takes comments from anyone you send the link to. A reviewer's comment changes nothing until you say yes.</p>
+        <ol class="thread" id="thread">
+          <li data-at="4.06"><b data-who>Ines, reviewer</b><q data-says>I only come in for the rye. When is it out?</q></li>
+          <li data-at="4.15"><b>You</b><q>Yes, do it.</q></li>
+          <li data-at="4.27"><b>Plumb</b><q data-did>The rye is first now, in yellow. Released as version 4.</q></li>
+        </ol>
+      </div></div>
+    </section>
+
+    <section class="beat" id="install" data-name="The building" data-w="5 5.2" style="height:150vh">
+      <div class="panel"><div class="copy">
+        <h2>Design before you <em>build.</em></h2>
+        <p class="lead">Everything around it was left open. This one was decided.</p>
+        <div class="install">
+          <code id="commands">/plugin marketplace add svenbledt/plumb
+/plugin install plumb@plumb</code>
+          <button type="button" id="copy">Copy both lines</button>
+        </div>
+        <p class="live">For Claude Code. <a href="https://github.com/svenbledt/plumb#install">Codex and Antigravity</a> take one line each.</p>
+      </div></div>
+    </section>
   </main>
 
+  <section class="made" id="made-with" data-name="Made with">
+    <h2>What made this page</h2>
+    <p>One HTML file, written by a coding agent in a design session with Plumb. These are all the tools it used, and what each one did.</p>
+    <dl>
+      <div class="first"><dt>Plumb 0.8.0</dt><dd>Led the design: what to keep of the old page, the direction, the contrast of every text colour, the live preview, and the rule that nothing counts as done until it has been looked at.</dd></div>
+      <div><dt>Claude Opus 5.6 in Claude Code</dt><dd>Wrote all of it: the world, the flight, the shaders and the words.</dd></div>
+      <div><dt>Three.js 0.188</dt><dd>Draws the world in your browser, through WebGL 2. The only library on the page.</dd></div>
+      <div><dt>Six open typefaces</dt><dd>Fraunces, Plus Jakarta Sans and IBM Plex Mono for the page. Barlow, Bricolage Grotesque and Newsreader for the three projects. All under the SIL Open Font License, from Google Fonts.</dd></div>
+      <div><dt>opentype.js 2.0</dt><dd>Read the outlines of the letters you fly through and the ones cut into the paper.</dd></div>
+      <div><dt>Context7 and web search</dt><dd>Looked up what Three.js and browsers can do today, so nothing was built from an old memory.</dd></div>
+      <div><dt>Microsoft Edge, headless</dt><dd>Took the pictures the agent judged its own work by, at desktop and phone size.</dd></div>
+      <div><dt>Node.js 24 and ffmpeg</dt><dd>Ran the checks: the contrast of every word against the pixels really behind it, and the time each frame of the flight takes.</dd></div>
+      <div><dt>jsDelivr and GitHub Pages</dt><dd>Deliver Three.js and this page to you.</dd></div>
+    </dl>
+    <footer><a href="https://github.com/svenbledt/plumb">Plumb on GitHub</a><a href="https://github.com/svenbledt/plumb/blob/main/examples/plumb-showcase.html">The source of this page</a><span>MIT licence</span></footer>
+  </section>
+
   <script type="module">
-    const clamp01 = (n) => Math.min(1, Math.max(0, n));
-    const lerp = (a, b, t) => a + (b - a) * t;
-    const smoothstep = (a, b, x) => {
-      const t = clamp01((x - a) / (b - a));
-      return t * t * (3 - 2 * t);
+import * as THREE from "three";
+
+/* ---------- small tools ---------- */
+const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const outCubic = (t) => 1 - (1 - clamp(t)) ** 3;
+const inCubic = (t) => clamp(t) ** 3;
+const PI = Math.PI;
+function random(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const scale3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+
+/* ---------- colour maths: the same sums Plumb's contrast tool does ---------- */
+const PAPER = [244, 239, 230], INK = [18, 21, 28], SLATE = [13, 16, 22];
+const luminance = (rgb) => { const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const ramp = (k) => mix3(PAPER, SLATE, clamp(k)).map(Math.round);      // paper at the surface, slate at the bottom
+const rampAt = (s) => clamp((s - 2) / 82);
+const toLin = (rgb) => lin(new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace));
+
+const PAPER_L = toLin(PAPER), SLATE_L = toLin(SLATE), COBALT_L = lin(0x1f4fe0), BRASS_L = lin(0xc99a49), BRIGHT_L = lin(0xe3bb6f);
+
+/* ---------- letter outlines (SIL Open Font License faces, 100 units to the em) ---------- */
+const GLYPHS = {
+  "3": "M49.9 68.3L19.9 37.2L19.6 37.8Q20 37.8 20.6 37.8Q21.3 37.8 22 37.8Q22.6 37.8 22.8 37.8L22.8 37.8Q30.9 37.8 36.7 35.8Q42.5 33.9 45.7 30Q48.9 26 48.9 19.8L48.9 19.8Q48.9 13.5 45.8 8.8Q42.7 4.1 37.3 1.6Q31.8 -1 24.5 -1L24.5 -1Q17.5 -1 12.5 1Q7.6 3 5 6.4Q2.4 9.9 2.4 14.1L2.4 14.1Q2.4 17.7 4.3 20Q6.2 22.3 8.9 22.3L8.9 22.3Q11.2 22.3 12.8 20.5Q14.5 18.8 14.5 16L14.5 16L14.5 9.8Q14.5 5.4 17.1 2.5Q19.8 -0.4 24.8 -0.4L24.8 -0.4Q28.2 -0.4 30.7 1.5Q33.3 3.3 34.6 7.2Q36 11.1 36 17.4L36 17.4Q36 27.1 32.3 31.9Q28.6 36.7 22.5 36.7L22.5 36.7L19.6 36.7Q19.3 36.7 19.1 36.8Q18.9 37 18.9 37.2L18.9 37.2Q18.9 37.4 19.1 37.6Q19.3 37.8 19.6 38.1L19.6 38.1L39.6 59.6L39.6 59.2L10.5 59.2Q9.8 59.2 9.2 58.8Q8.7 58.4 8.4 57.5L8.4 57.5L6.2 50Q6.2 49.8 6 49.6Q5.9 49.5 5.7 49.5L5.7 49.5Q5.5 49.5 5.4 49.7Q5.3 49.9 5.4 50.1L5.4 50.1L7.6 68.5Q7.7 69.2 8 69.6Q8.4 70 9 70L9 70L49.8 70Q50.1 70 50.3 69.9Q50.5 69.7 50.5 69.4L50.5 69.4Q50.5 69.2 50.4 68.9Q50.2 68.7 49.9 68.3L49.9 68.3",
+  "5": "M4 14.6L4 14.6Q4 17.7 5.9 19.7Q7.9 21.8 10.7 21.8L10.7 21.8Q13 21.8 14.6 19.9Q16.2 18 16.2 14.9L16.2 14.9L16.2 7.3Q16.2 4 18.6 1.8Q21 -0.4 25.4 -0.4L25.4 -0.4Q29.9 -0.4 32.9 4.8Q35.9 10 35.9 19.8L35.9 19.8Q35.9 30 32.9 35.2Q29.9 40.4 24.4 40.4L24.4 40.4Q21.5 40.4 18.8 39.2Q16.1 38 13.7 35.8Q11.4 33.7 9.6 30.7L9.6 30.7Q9.3 30.4 9 30.2Q8.8 30 8.5 30L8.5 30Q8.2 30 8 30.2Q7.8 30.5 7.8 30.8L7.8 30.8L7.8 70.2Q7.8 70.6 8 70.9Q8.3 71.1 8.7 71.1L8.7 71.1Q9 71.1 9.4 71Q9.7 70.9 10.1 70.7L10.1 70.7Q13.4 69.2 16.9 68.3Q20.5 67.3 24.3 66.9Q28.2 66.4 32.2 66.4L32.2 66.4Q38.3 66.4 43 68Q47.7 69.7 48.6 72.6L48.6 72.6Q48.7 72.8 48.9 72.9Q49 73 49.2 73L49.2 73Q49.3 73 49.4 72.9Q49.5 72.8 49.5 72.6L49.5 72.6Q48.9 65.7 46.5 61.6Q44.2 57.6 39.8 55.8Q35.4 54 28.7 54L28.7 54Q25 54 21.3 54.5Q17.6 55 14.3 56Q11 57.1 8.4 58.5L8.4 58.5L8.9 58.8L8.9 30.7L8.5 30.8Q10.8 34.3 13.5 36.7Q16.3 39.2 19.8 40.4Q23.3 41.6 27.9 41.6L27.9 41.6Q34.5 41.6 39.4 39.1Q44.3 36.5 47.1 31.9Q49.8 27.3 49.8 21.1L49.8 21.1Q49.8 14.4 46.7 9.4Q43.7 4.5 38 1.7Q32.4 -1 24.9 -1L24.9 -1Q18.6 -1 13.8 1.1Q9.1 3.2 6.5 6.7Q4 10.3 4 14.6",
+  "7": "M21.7 30.5L41.1 59.7L41.2 59.1L7.7 59.1Q7.1 59.1 6.7 58.8Q6.2 58.5 6 57.7L6 57.7L3.7 50.5Q3.7 50.2 3.5 50.1Q3.3 49.9 3.1 49.9L3.1 49.9Q2.9 49.9 2.8 50.1Q2.7 50.3 2.8 50.6L2.8 50.6L5.3 68.9Q5.3 69.4 5.6 69.7Q5.8 70 6.3 70L6.3 70L48.2 70Q48.5 70 48.7 69.8Q48.9 69.7 48.9 69.4L48.9 69.4Q48.9 69.1 48.7 68.7Q48.6 68.3 48.2 67.8L48.2 67.8L31.6 41.1Q29.9 38.6 28.5 36.2Q27.2 33.8 26.2 31.6Q25.3 29.4 24.8 27.3Q24.4 25.3 24.4 23.3L24.4 23.3Q24.4 20.6 25.2 18.5Q26 16.4 27.1 14.5Q28.2 12.6 29 10.7Q29.8 8.8 29.8 6.5L29.8 6.5Q29.8 3.4 27.7 1.2Q25.6 -1.1 21.8 -1.1L21.8 -1.1Q18.1 -1.1 16.1 1.5Q14 4.1 14 8.9L14 8.9Q14 12.1 14.8 15.5Q15.7 19 17.4 22.8Q19.1 26.5 21.7 30.5L21.7 30.5",
+  "B": "M47.6 36.5Q47 36.2 47.6 35.9L47.6 35.9Q57.1 31 57.1 19.6L57.1 19.6Q57.1 9.9 50.5 5Q43.9 0 33.2 0L33.2 0L7.3 0Q6.8 0 6.5 0.4Q6.1 0.7 6.1 1.2L6.1 1.2L6.1 68.8Q6.1 69.3 6.5 69.7Q6.8 70 7.3 70L7.3 70L32.4 70Q56.1 70 56.1 50.8L56.1 50.8Q56.1 40.8 47.6 36.5L47.6 36.5M20.7 57.9Q20.2 57.9 20.2 57.4L20.2 57.4L20.2 41.8Q20.2 41.3 20.7 41.3L20.7 41.3L32.4 41.3Q37.1 41.3 39.7 43.5Q42.3 45.7 42.3 49.5L42.3 49.5Q42.3 53.4 39.7 55.7Q37.1 57.9 32.4 57.9L32.4 57.9L20.7 57.9M33.2 12.2Q37.8 12.2 40.4 14.6Q43 16.9 43 21L43 21Q43 25.1 40.4 27.5Q37.8 29.8 33.1 29.8L33.1 29.8L20.7 29.8Q20.2 29.8 20.2 29.3L20.2 29.3L20.2 12.7Q20.2 12.2 20.7 12.2L20.7 12.2L33.2 12.2",
+  "R": "M20.2 0L4 0L4 66L31.4 66Q35.8 66 39.8 65.3Q43.7 64.5 47 63Q50.2 61.5 52.6 59.2Q55 56.9 56.3 53.8Q57.6 50.6 57.6 46.6L57.6 46.6Q57.6 43.5 56.6 40.8Q55.5 38 53.3 35.8Q51 33.6 47.5 32.2Q43.9 30.7 39 30.1L39 30.1L39 29.3Q45.4 29 48.9 26.8Q52.4 24.6 54.2 21.3Q55.9 17.9 56.8 14L56.8 14L60.3 0L42.4 0L39.9 13.1Q39.3 16.5 38.1 18.6Q36.8 20.7 34.5 21.7Q32.2 22.7 28.4 22.7L28.4 22.7L20.2 22.7L20.2 0M20.2 53L20.2 35.2L29.6 35.2Q35.1 35.2 38 37.3Q40.9 39.4 40.9 43.7L40.9 43.7Q40.9 48.4 38.2 50.7Q35.5 53 30 53L30 53L20.2 53",
+  "P": "M3 71.5L40.5 71.5Q50 71.5 55.8 68.9Q61.6 66.2 64.3 61.8Q67 57.3 67 51.8Q67 46.3 64.2 41.6Q61.5 36.9 55.6 34.1Q49.7 31.4 40.5 31.4L27.9 31.4L27.9 3.9L36.1 1.7L36.1 0L3 0L3 1.7L11.2 3.9L11.2 67.7L3 69.9L3 71.5ZM27.9 67.7L30.1 67.7Q37.6 67.7 42.1 65.8Q46.6 63.9 48.6 60.2Q50.6 56.6 50.6 51.4Q50.6 46.1 48.5 42.5Q46.4 38.9 42.7 37.1Q39 35.2 34.2 35.2L27.9 35.2L27.9 67.7Z",
+  "S": "M30.4 -1L30.4 -1Q25.8 -1 22.8 0.3Q19.8 1.7 18.2 3Q16.5 4.3 15.9 4.3L15.9 4.3Q15.6 4.3 14.8 3.5Q14 2.7 13.1 1.6Q12.2 0.5 11.4 -0.4Q10.7 -1.2 10.2 -1.2L10.2 -1.2Q9.9 -1.2 9.6 -1Q9.3 -0.7 9.2 -0.4L9.2 -0.4L5.4 21.2Q5.4 21.5 5.4 21.6Q5.4 21.8 5.5 21.9L5.5 21.9Q5.7 22 5.8 21.9Q6 21.8 6.1 21.6L6.1 21.6Q10.3 13 14.2 8.3Q18.2 3.6 21.9 1.8Q25.7 -0.1 29.3 -0.1L29.3 -0.1Q34.8 -0.1 38 2.9Q41.2 5.9 41.2 11.6L41.2 11.6Q41.2 15.1 39.8 18.1Q38.3 21 34.8 23.5Q31.4 26.1 25.4 28.2L25.4 28.2Q17.5 31 12.8 34.4Q8.1 37.8 6 41.8Q3.9 45.9 3.9 51L3.9 51Q3.9 57 6.9 61.5Q9.9 66 15.2 68.5Q20.4 71 27.2 71L27.2 71Q31.4 71 34.1 70Q36.9 69 38.5 67.9Q40.1 66.9 40.8 66.9L40.8 66.9Q41.5 66.9 42.8 68Q44.1 69.1 45.4 70.1Q46.6 71.2 47.1 71.2L47.1 71.2Q47.4 71.2 47.6 71.1Q47.8 70.9 47.9 70.6L47.9 70.6L53.2 49.1Q53.2 48.8 53.2 48.7Q53.2 48.5 53.1 48.4L53.1 48.4Q53 48.4 52.8 48.4Q52.6 48.5 52.5 48.7L52.5 48.7Q48 57.1 43.9 61.7Q39.9 66.4 36 68.2Q32.1 70.1 28 70.1L28 70.1Q22.8 70.1 19.4 66.7Q16.1 63.3 16.1 57.4L16.1 57.4Q16.1 53.8 17.4 50.7Q18.8 47.7 22.1 45.1Q25.5 42.6 31.2 40.5L31.2 40.5Q39.5 37.5 44.2 34.2Q48.9 30.8 50.9 26.9Q52.9 23 52.9 18.3L52.9 18.3Q52.9 12.9 50.2 8.5Q47.6 4.2 42.5 1.6Q37.5 -1 30.4 -1",
+  "f": "M19.3 42.9L19.3 2.8Q19.3 2.3 19.6 2Q19.9 1.6 20.5 1.5L20.5 1.5L26.1 0.8Q26.4 0.7 26.5 0.6Q26.7 0.6 26.7 0.3L26.7 0.3Q26.7 0 26.2 0L26.2 0L2.6 0Q2.5 0 2.4 0.1Q2.3 0.2 2.3 0.3L2.3 0.3Q2.3 0.4 2.4 0.5Q2.5 0.6 2.8 0.6L2.8 0.6L6.6 1.4Q7.1 1.5 7.4 1.8Q7.6 2.1 7.6 2.5L7.6 2.5L7.6 41.1Q7.6 41.4 7.5 41.7Q7.3 42 7 42L7 42L1.3 43.2Q1.1 43.3 1 43.3Q0.9 43.4 0.9 43.6L0.9 43.6Q0.9 43.7 1 43.8Q1.2 43.9 1.3 43.9L1.3 43.9L8.3 43.9L7.7 43.5L7.7 44.1Q7.7 45.6 7 47.1Q6.4 48.7 5.5 50.3Q4.6 52 3.9 54Q3.3 56 3.3 58.4L3.3 58.4Q3.3 64.6 6.9 68Q10.6 71.5 16.7 71.5L16.7 71.5Q20.7 71.5 23.3 70.2Q25.9 68.9 27.1 66.7Q28.4 64.5 28.4 61.9L28.4 61.9Q28.4 59 26.9 57.5Q25.5 56.1 23.2 56.1L23.2 56.1Q20.9 56.1 19.3 57.7Q17.8 59.3 17.8 62L17.8 62L17.8 66.9Q17.8 68.8 17 69.7Q16.2 70.6 14.4 70.6L14.4 70.6Q11.8 70.6 10.2 68.8Q8.6 67 8.6 63.6L8.6 63.6Q8.6 60.9 9.7 58.5Q10.8 56.2 12.3 54.1Q13.9 52 15.5 50.2Q17.1 48.4 18.1 46.7Q19.2 45 19.2 43.4L19.2 43.4L19.2 42.8L18.6 43.9L27 43.9Q27.3 43.9 27.4 43.8Q27.5 43.8 27.5 43.6L27.5 43.6Q27.5 43.3 27.2 43.1Q26.9 42.9 26.3 42.9L26.3 42.9L19.3 42.9",
+  "s": "M20.5 0.1L20.5 0.1Q24 0.1 26 1.9Q28 3.7 28 6.6L28 6.6Q28 8.6 27.1 10.3Q26.1 11.9 23.8 13.3Q21.6 14.7 17.6 16L17.6 16Q11.7 17.9 8.4 20.2Q5 22.6 3.6 25.4Q2.2 28.3 2.2 32L2.2 32Q2.2 38.2 6.4 41.6Q10.7 45 17.8 45L17.8 45Q20.8 45 22.8 44.4Q24.7 43.9 25.8 43.3Q26.8 42.7 27.1 42.7L27.1 42.7Q27.6 42.7 28.9 43.3Q30.1 43.9 31.3 44.4Q32.6 45 33 45L33 45Q33.2 45 33.3 44.9Q33.5 44.9 33.6 44.5L33.6 44.5L36.2 30.1Q36.3 29.7 36.3 29.4Q36.2 29.2 36.1 29.1L36.1 29.1Q35.9 29.1 35.8 29.1Q35.6 29.2 35.5 29.4L35.5 29.4Q32.6 34.9 29.9 38.1Q27.2 41.4 24.4 42.7Q21.6 44.1 18.2 44.1L18.2 44.1Q14.5 44.1 12.4 42.2Q10.3 40.4 10.3 37.2L10.3 37.2Q10.3 35.1 11.3 33.4Q12.3 31.7 14.8 30.3Q17.3 28.8 21.9 27.5L21.9 27.5Q27.1 26 30.3 23.8Q33.5 21.6 34.9 18.7Q36.3 15.9 36.3 12.4L36.3 12.4Q36.3 8.3 34.3 5.3Q32.4 2.3 29 0.7Q25.7 -0.9 21.4 -0.9L21.4 -0.9Q18.7 -0.9 16.7 -0.2Q14.7 0.6 13.4 1.4Q12.2 2.2 11.9 2.2L11.9 2.2Q11.7 2.2 10.6 1.5Q9.5 0.8 8.4 0Q7.3 -0.7 6.9 -0.7L6.9 -0.7Q6.6 -0.7 6.4 -0.5Q6.1 -0.2 6 0.3L6 0.3L3.9 12.6Q3.8 13.2 3.9 13.4Q3.9 13.6 4.1 13.7L4.1 13.7Q4.2 13.8 4.3 13.7Q4.4 13.7 4.6 13.5L4.6 13.5Q8.6 6.2 12.6 3.1Q16.6 0.1 20.5 0.1",
+  "?": "M21.6 30.4L21.6 30.4L22 20.6Q22 20.3 22.1 20Q22.3 19.8 22.5 19.8L22.5 19.8Q22.7 19.8 22.9 20Q23 20.2 23.1 20.5L23.1 20.5L23.3 29.1Q23.4 30.6 24 31.4Q24.7 32.3 26.1 32.7L26.1 32.7L29.5 33.3Q39 35.8 43.8 41.3Q48.5 46.7 48.5 54.1L48.5 54.1Q48.5 62.6 42.5 67.3Q36.6 72 25.6 72L25.6 72Q19.2 72 14.2 69.8Q9.1 67.6 6.2 64Q3.4 60.5 3.4 56.1L3.4 56.1Q3.4 52.6 5.1 50.6Q6.8 48.6 9.6 48.6L9.6 48.6Q12.9 48.6 14.7 50.8Q16.5 53.1 16.5 57.2L16.5 57.2L16.5 62.2Q16.4 66.2 18.6 68.7Q20.9 71.2 25.3 71.2L25.3 71.2Q29.4 71.2 31.6 67.6Q33.8 64 33.8 56.6L33.8 56.6Q33.8 47.6 31.7 42.6Q29.7 37.6 25.1 34.9L25.1 34.9L23.4 33.9Q22.4 33.3 22 32.4Q21.6 31.6 21.6 30.4M22.1 -0.9L22.1 -0.9Q20.2 -0.9 18.6 0.1Q17 1.2 16 2.9Q15.1 4.6 15.1 6.6L15.1 6.6Q15.1 8.7 16 10.3Q17 12 18.6 13Q20.2 14 22.1 14L22.1 14Q24.2 14 25.8 13Q27.5 12 28.4 10.3Q29.3 8.7 29.3 6.6L29.3 6.6Q29.3 4.6 28.4 2.9Q27.4 1.2 25.8 0.1Q24.2 -0.9 22.1 -0.9",
+  "!": "M12.4 72.9L12.4 72.9Q16.3 72.9 18 71.1Q19.8 69.4 19.8 66.8L19.8 66.8Q19.8 65.7 19.6 64.2Q19.4 62.7 19.1 61.3L19.1 61.3L12.3 20.5Q12.3 20.4 12.2 20.2Q12.2 20.1 12 20.1L12 20.1Q11.8 20.1 11.8 20.2Q11.7 20.4 11.7 20.5L11.7 20.5L5.2 61.5Q4.7 63.3 4.6 64.4Q4.4 65.6 4.4 66.9L4.4 66.9Q4.4 69.5 6.4 71.2Q8.5 72.9 12.4 72.9M11.7 -0.6L11.7 -0.6Q9.7 -0.6 8.1 0.4Q6.5 1.4 5.6 3.1Q4.6 4.8 4.6 6.9L4.6 6.9Q4.6 8.9 5.6 10.6Q6.6 12.3 8.1 13.3Q9.7 14.3 11.7 14.3L11.7 14.3Q13.8 14.3 15.4 13.2Q17 12.2 18 10.5Q18.9 8.9 18.9 6.9L18.9 6.9Q18.9 4.8 17.9 3.1Q17 1.4 15.4 0.4Q13.8 -0.6 11.7 -0.6",
+  "G": "M62.3 27.7L62.3 0.1Q62.3 -0.6 62.2 -0.9Q62.1 -1.1 61.8 -1.1L61.8 -1.1Q61.3 -1.1 59.8 -0.3Q58.3 0.5 56.5 1.5Q54.6 2.6 52.9 3.3Q51.2 4.1 50.2 4.1L50.2 4.1Q49.7 4.1 48.5 3.3Q47.4 2.6 45.6 1.6Q43.7 0.6 41.1 -0.2Q38.5 -1 35.1 -1L35.1 -1Q27.9 -1 22 1.5Q16.1 4 11.8 8.6Q7.5 13.3 5.1 19.6Q2.8 25.9 2.8 33.4L2.8 33.4Q2.8 41.8 5.3 48.7Q7.9 55.7 12.5 60.6Q17.2 65.6 23.6 68.3Q30 71 37.8 71L37.8 71Q42 71 44.8 69.9Q47.7 68.8 49.3 67.7Q50.9 66.6 51.4 66.6L51.4 66.6Q52.2 66.6 53.7 67.7Q55.2 68.8 56.7 69.9Q58.1 71 58.8 71L58.8 71Q58.9 71 59 70.8Q59.1 70.7 59.2 70.1L59.2 70.1L62.9 48.6Q62.9 48.3 62.9 48.1Q62.9 48 62.7 47.9L62.7 47.9Q62.6 47.8 62.5 47.9Q62.3 48 62.2 48.2L62.2 48.2Q59.1 56.1 55.2 60.9Q51.4 65.8 47.1 68Q42.8 70.2 38.1 70.2L38.1 70.2Q31.9 70.2 27.2 66.3Q22.6 62.5 19.9 54.9Q17.3 47.4 17.3 36L17.3 36Q17.3 25 20.2 17.1Q23.1 9.3 28 5.2Q32.9 1 38.8 1L38.8 1Q40.4 1 42.3 1.5Q44.1 2 45.8 3Q47.4 3.9 48.5 5.3Q49.5 6.6 49.5 8.3L49.5 8.3L49.5 27.7Q49.5 28.3 49 28.6Q48.6 29 47.6 29.1L47.6 29.1L41.7 29.7Q41.4 29.8 41.3 29.9Q41.1 30 41.1 30.1L41.1 30.1Q41.1 30.2 41.2 30.3Q41.4 30.4 41.6 30.4L41.6 30.4L66.8 30.4Q67.1 30.4 67.2 30.3Q67.3 30.2 67.3 30.1L67.3 30.1Q67.3 30 67.1 29.9Q67 29.8 66.7 29.7L66.7 29.7L63.7 29.1Q63 28.9 62.6 28.6Q62.3 28.3 62.3 27.7L62.3 27.7",
+  "J": "M33.5 12L33.5 12Q33.5 6 28.9 2.4Q24.2 -1.2 16.3 -1.2L16.3 -1.2Q9.2 -1.2 5.3 1.7Q1.5 4.6 1.5 9.1L1.5 9.1Q1.5 11.9 3 13.7Q4.5 15.4 7.4 15.4L7.4 15.4Q9.6 15.4 11.1 13.7Q12.6 12 12.6 9L12.6 9L12.6 5Q12.6 2.5 13.7 1Q14.7 -0.5 17.2 -0.5L17.2 -0.5Q19.8 -0.5 21.4 1.5Q23 3.5 23 7.2L23 7.2Q23 9.8 21.7 12.3Q20.5 14.8 18.9 17.6Q17.3 20.4 16 23.9Q14.8 27.4 14.8 32L14.8 32L14.8 66.7Q14.8 67.6 14.5 68Q14.2 68.5 13.3 68.6L13.3 68.6L9 69.2Q8.6 69.3 8.4 69.4Q8.3 69.5 8.3 69.6L8.3 69.6Q8.3 69.8 8.5 69.9Q8.7 70 8.8 70L8.8 70L34.6 70Q34.9 70 35 69.9Q35.2 69.9 35.2 69.7L35.2 69.7Q35.2 69.5 34.1 69.3L34.1 69.3L30.5 68.7Q29.6 68.5 29.1 68.1Q28.7 67.8 28.7 67.2L28.7 67.2L28.7 32.1Q28.7 28.8 29.4 26.2Q30.2 23.7 31.1 21.4Q32.1 19.2 32.8 16.9Q33.5 14.7 33.5 12",
+  "C": "M61.8 20.6L61.8 20.6Q61.3 15.9 59.2 11.9Q57 7.9 53.5 4.9Q50 1.9 45.3 0.2Q40.6 -1.5 35.1 -1.5L35.1 -1.5Q25.1 -1.5 17.8 3Q10.6 7.4 6.6 15.4Q2.7 23.4 2.7 34L2.7 34Q2.7 42.3 5.1 49.1Q7.5 55.9 11.9 60.9Q16.4 65.9 22.5 68.6Q28.6 71.3 36 71.3L36 71.3Q40.8 71.3 44.1 70.3Q47.3 69.2 49.1 68.1Q50.9 67.1 51.3 67.1L51.3 67.1Q51.8 67.1 53 68.1Q54.1 69.2 55.2 70.2Q56.2 71.3 56.5 71.3L56.5 71.3Q56.7 71.3 56.9 71.1Q57 71 57.1 70.6L57.1 70.6L62 50.8Q62.1 50.5 62.1 50.2Q62 50 61.7 49.9L61.7 49.9Q61.4 49.8 61.1 50Q60.9 50.2 60.8 50.6L60.8 50.6Q58.1 57.7 54.6 61.9Q51.2 66.1 47.3 68Q43.4 69.9 39 69.9L39 69.9Q34.5 69.9 30.7 67.9Q26.8 65.9 23.9 61.9Q21 57.9 19.4 52.2Q17.8 46.4 17.8 39L17.8 39Q17.8 27.4 20.9 19.7Q24 11.9 29.4 8Q34.9 4.2 42 4.2L42 4.2Q49.5 4.2 54.5 8.5Q59.6 12.9 61.2 20.7L61.2 20.7Q61.3 21 61.3 21.1Q61.4 21.2 61.6 21.2L61.6 21.2Q61.7 21.2 61.8 21Q61.8 20.9 61.8 20.6",
+  "z": "M38.5 42.5L38.5 42.5L14.6 0.5L12.6 0.9L25.4 0.9Q27.6 0.9 29.4 1.7Q31.2 2.6 33.1 4.8Q35 7.1 37.3 11.4L37.3 11.4L39.5 15.4Q39.6 15.7 39.8 15.7Q39.9 15.8 40.1 15.8L40.1 15.8Q40.2 15.7 40.2 15.5Q40.3 15.4 40.2 15L40.2 15L37.3 -0.2Q37.2 -0.7 37.1 -0.9Q37 -1 36.9 -1L36.9 -1Q36.5 -1 35.6 -0.5Q34.8 0 33.3 0L33.3 0L2.4 0Q2.2 0 2.1 0.1Q2 0.2 2 0.3L2 0.3Q2 0.5 2.1 0.7Q2.2 1 2.4 1.4L2.4 1.4L26.5 43.4L28.7 43.1L15.2 43.1Q13.5 43.1 12 42.3Q10.5 41.5 9 39.5Q7.5 37.6 5.6 34.1L5.6 34.1L3.2 29.4Q3 29.2 2.9 29.1Q2.7 29 2.5 29L2.5 29Q2.3 29 2.3 29.2Q2.2 29.4 2.3 29.8L2.3 29.8L5 43.9Q5.1 44.4 5.2 44.6Q5.3 44.8 5.5 44.8L5.5 44.8Q5.9 44.8 6.7 44.3Q7.6 43.9 9 43.9L9 43.9L38.6 43.9Q38.7 43.9 38.8 43.8Q39 43.8 39 43.6L39 43.6Q39 43.4 38.9 43.2Q38.8 43 38.5 42.5",
+};
+function contours(char) {
+  const list = [];
+  for (const [, op, args] of GLYPHS[char].matchAll(/([MLQCZ])([^MLQCZ]*)/g)) {
+    const n = args.trim() ? args.trim().split(/\s+/).map(Number) : [];
+    if (op === "M") { list.push(new THREE.Path()); list.at(-1).moveTo(...n); }
+    else if (op === "L") list.at(-1).lineTo(...n);
+    else if (op === "Q") list.at(-1).quadraticCurveTo(...n);
+    else if (op === "C") list.at(-1).bezierCurveTo(...n);
+  }
+  return list;
+}
+
+/* ---------- a mesh builder: quads and borrowed geometry with a colour and a glow per vertex ---------- */
+class Mesher {
+  constructor() { this.p = []; this.n = []; this.c = []; this.g = []; }
+  vertex(p, n, c, g) { this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.c.push(c[0], c[1], c[2]); this.g.push(g); }
+  // Colours and normals may differ per corner; the winding is turned to agree with the normal.
+  quad(a, b, c, d, n, col, glow = 0) {
+    const ns = Array.isArray(n) ? n : [n, n, n, n];
+    const cs = Array.isArray(col[0]) ? col : [col, col, col, col];
+    const flip = c.clone().sub(a).cross(d.clone().sub(b)).dot(ns[0]) < 0;      // both diagonals, since one side may have no length
+    const pts = [a, b, c, d];
+    for (const i of flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) this.vertex(pts[i], ns[i], cs[i], glow);
+  }
+  add(geometry, matrix, color, glow = 0) {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry;
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
+    const p = V(), n = V();
+    const { position, normal } = g.attributes;
+    for (let i = 0; i < position.count; i += 1) {
+      n.fromBufferAttribute(normal, i);
+      const own = typeof color === "function" ? color(p.fromBufferAttribute(position, i), n) : color;
+      p.fromBufferAttribute(position, i).applyMatrix4(matrix);
+      n.applyMatrix3(normalMatrix).normalize();
+      this.vertex(p, n, own, glow);
+    }
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(this.c, 3));
+    g.setAttribute("glow", new THREE.Float32BufferAttribute(this.g, 1));
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+const at = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+const FLAT = new THREE.Matrix4().makeRotationX(-PI / 2);              // a shape drawn in x/y, laid down on the ground
+const laid = (x, y, z) => at(x, y, z).multiply(FLAT);
+function roundRect(w, h, r) {
+  const s = new THREE.Shape(), x = w / 2, y = h / 2;
+  s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y);
+  s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y);
+  return s;
+}
+// Three corners on one line give a face without a direction: no light can be worked out for it, and it comes out as black dots.
+function extrude(shape, options) {
+  const g = new THREE.ExtrudeGeometry(shape, options), { position, normal } = g.attributes; g.computeBoundingBox();
+  const middle = (g.boundingBox.min.z + g.boundingBox.max.z) / 2;
+  for (let i = 0; i < normal.count; i += 1) if (!(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) > 0.5)) normal.setXYZ(i, 0, 0, position.getZ(i) < middle ? -1 : 1);
+  return g;
+}
+const slab = (w, d, h, r, bevel = 0.08, steps = 3) => new THREE.ExtrudeGeometry(roundRect(w - bevel * 2, d - bevel * 2, r), {
+  depth: h - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: steps,
+}).translate(0, 0, bevel);
+
+/* ---------- the way down: straight, a bend, then level ---------- */
+const L1 = 90, R = 34, L2 = (R * PI) / 2;
+function way(s) {
+  const phi = clamp((s - L1) / R, 0, PI / 2);
+  const over = Math.max(0, s - L1 - L2);
+  const p = V(0, s < L1 ? -s : -L1 - R * Math.sin(phi), s < L1 ? 0 : -R * (1 - Math.cos(phi)) - over);
+  return { p, t: V(0, -Math.cos(phi), -Math.sin(phi)), u: V(0, Math.sin(phi), -Math.cos(phi)) };
+}
+const X = V(1, 0, 0);
+const EXIT_Z = -163.4, HALL_FLOOR = -148, PAGE_Z = -230;
+
+// The outline of the hole at depth s: the city's own grid at the top, contour lines below, a 16:10 frame at the end.
+const box = (a, hx, hy, n) => (Math.abs(Math.cos(a) / hx) ** n + Math.abs(Math.sin(a) / hy) ** n) ** (-1 / n);
+const steps = Array.from({ length: 32 }, (_, i) => i).reduce((all, i) => [...all, (all.at(-1) ?? 0) + (i % 4 === 3 ? 1.35 : 0.1)], []);
+function hole(s, a) {
+  const deep = s < L1 ? 23.5 - steps[clamp(Math.round(s / 3), 0, 31)] : lerp(12.4, 10.4, smooth(L1, 150, s));
+  const amp = s < L1 ? 0.15 : 0.2;
+  const wobble = amp * (0.6 * Math.sin(2 * a + 0.9 + s * 0.021) + 0.45 * Math.sin(3 * a - 1.7 - s * 0.017) + 0.3 * Math.sin(5 * a + s * 0.031) + 0.14 * Math.sin(8 * a - 0.6 + s * 0.05));
+  let r = deep * (1 + wobble);
+  const wall = s < 100 ? 1 - smooth(0.52, 0.95, Math.abs(a - PI / 2)) : 0;     // the wall the ratios stand on is cut straight
+  r = lerp(r, (deep * 1.02) / Math.max(0.35, Math.sin(a)), wall);
+  r = lerp(r, box(a, 26.4, 25.7, 18), 1 - smooth(0, 20, s));
+  return lerp(r, box(a, 15.5, 9.7, 18), smooth(186, 236, s));
+}
+const SEG = 168;
+
+// Solid layers, one under the other. `place` turns (depth, x, up-screen) into a point of the world.
+function strata(mesher, place, down, count, outline, colour) {
+  for (let i = 0; i < count; i += 1) {
+    const s0 = i * 3, s1 = s0 + 3;
+    const col = colour(s0), lip = mix3(col, [1, 1, 1], 0.22), low = scale3(col, 0.62), corner = scale3(col, 0.42);
+    const here = [], above = [];
+    for (let k = 0; k <= SEG; k += 1) { const a = (k / SEG) * PI * 2; here.push([a, outline(s0, a)]); above.push(i ? outline(s0 - 3, a) : 0); }
+    const q = (k, r, s) => place(s, Math.cos(here[k][0]) * r, Math.sin(here[k][0]) * r);
+    const inward = here.map(([a, r], k) => {
+      const [a0, r0] = here[(k + SEG - 1) % SEG], [a1, r1] = here[(k + 1) % SEG];
+      const dx = Math.cos(a1) * r1 - Math.cos(a0) * r0, dv = Math.sin(a1) * r1 - Math.sin(a0) * r0;
+      return place(0, -dv, dx).sub(place(0, 0, 0)).normalize();
+    });
+    for (let k = 0; k < SEG; k += 1) {
+      const n = [inward[k], inward[k + 1], inward[k + 1], inward[k]];
+      const r0 = here[k][1], r1 = here[k + 1][1];
+      mesher.quad(q(k, r0, s0), q(k + 1, r1, s0), q(k + 1, r1, s0 + 0.16), q(k, r0, s0 + 0.16), n, lip);
+      mesher.quad(q(k, r0, s0 + 0.16), q(k + 1, r1, s0 + 0.16), q(k + 1, r1, s1), q(k, r0, s1), n, [col, col, low, low]);
+      if (!i) continue;                                                    // the ground itself is the first ledge
+      const up = down.clone().negate();
+      const A = Math.max(above[k], r0) + 0.05, B = Math.max(above[k + 1], r1) + 0.05;
+      const m0 = Math.max(r0, A - 0.9), m1 = Math.max(r1, B - 0.9);
+      mesher.quad(q(k, r0, s0), q(k + 1, r1, s0), q(k + 1, m1, s0), q(k, m0, s0), up, col);
+      mesher.quad(q(k, m0, s0), q(k + 1, m1, s0), q(k + 1, B, s0), q(k, A, s0), up, [col, col, corner, corner]);
+    }
+  }
+}
+
+/* ---------- the renderer ---------- */
+const canvas = document.getElementById("world");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const small = matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false });
+} catch {
+  document.body.classList.add("no-world");                                // the words carry the page on their own
+}
+if (renderer) await world();
+
+async function world() {
+  await Promise.all(["700 60px Barlow", "500 30px Barlow", '800 60px "Bricolage Grotesque"', '600 30px "Bricolage Grotesque"', "400 30px Newsreader", "italic 400 30px Newsreader", "500 40px Fraunces"]
+    .map((f) => document.fonts.load(f).catch(() => {})));
+
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.info.autoReset = false;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.3, 900);
+  scene.fog = new THREE.Fog(0xf4efe6, 50, 300);
+
+  const sun = new THREE.DirectionalLight(0xffffff, 3);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096);
+  sun.shadow.normalBias = 0.12;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.radius = 2.2;
+  const sky = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
+  const lamp = new THREE.PointLight(0xffc36b, 0, 150, 1.4);
+  scene.add(sun, sun.target, sky, lamp);
+
+  /* ---------- materials ---------- */
+  const under = { uUnder: { value: 1 } };
+  // Matte board: colours and light per vertex, so contact shade costs nothing at run time.
+  function board({ glow = null, extra = "", head = "", basic = false, ...rest } = {}) {
+    const m = new (basic ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial)({ vertexColors: true, ...rest });
+    m.shadowSide = THREE.DoubleSide;
+    m.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, glow ?? {}, under);
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute float glow; varying float vGlow; varying vec3 vAt;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvGlow = glow;\nvec4 whereAt = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwhereAt = instanceMatrix * whereAt;\n#endif\nvAt = (modelMatrix * whereAt).xyz;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", `#include <common>\nvarying float vGlow; varying vec3 vAt; uniform float uGlow; uniform float uUnder; ${head}`)
+        .replace("#include <fog_fragment>", "#ifdef USE_FOG\nfloat fogFactor = smoothstep(fogNear, fogFar, vFogDepth);\ngl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, vec3(.0055, .0072, .011), uUnder * smoothstep(-2., -34., vAt.y)), fogFactor);\n#endif")
+        .replace("#include <color_fragment>", `#include <color_fragment>\n${extra}`)
+        .replace("#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * vGlow * uGlow;\n#include <opaque_fragment>");
     };
+    m.customProgramCacheKey = () => `board${extra}${head}${basic}`;
+    return m;
+  }
+  const cityGlow = { uGlow: { value: 0 } }, towerGlow = { uGlow: { value: 1 } }, noGlow = { uGlow: { value: 0 } };
 
-    const stage = document.getElementById("stage");
-    const canvas = document.getElementById("world");
-    const ctx = canvas.getContext("2d");
-    const chapterCodeEl = document.getElementById("chapter-code");
-    const depthReadoutEl = document.getElementById("depth-readout");
-    const chapterLabelEl = document.getElementById("chapter-label");
-    const railFillEl = document.getElementById("rail-fill");
-    const scrollPctEl = document.getElementById("scroll-pct");
-    const beats = [...document.querySelectorAll("[data-chapter]")];
-
-    const chapters = [
-      { id: "default", code: "01 / 04", label: "01 · THE DEFAULT", dark: false },
-      { id: "direction", code: "02 / 04", label: "02 · CHOSEN CRAFT", dark: false },
-      { id: "depth", code: "03 / 04", label: "03 · NATIVE 3D WORLDS", dark: true },
-      { id: "ship", code: "04 / 04", label: "04 · SEE IT · SHARE IT · SHIP IT", dark: true },
-    ];
-
-    let w = 1280;
-    let h = 720;
-    let dpr = 1;
-
-    function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const rect = stage.getBoundingClientRect();
-      w = Math.round(rect.width || window.innerWidth);
-      h = Math.round(rect.height || window.innerHeight);
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  /* ---------- the average: one card, many thousand times ---------- */
+  const PX = 10.6, PZ = 8.6, H = 5;
+  const white = lin(0xfaf7f0), tint = lin(0xbccaf6), bar = lin(0xcfc8ba), faintCobalt = lin(0x6f8df0);
+  const cardGeometry = (() => {
+    const m = new Mesher();
+    m.add(slab(8.4, 6.4, H, 0.75, 0.09), laid(0, 0, 0), (p) => scale3(white, lerp(0.6, 1, smooth(0, 3.2, p.z))));
+    const top = H - 0.02;
+    m.add(slab(1.7, 1.7, 0.42, 0.4, 0.05), laid(-2.75, top, -1.7), tint, 1);
+    m.add(slab(1.9, 0.62, 0.26, 0.3, 0.04), laid(2.75, top, -2.25), tint, 1);
+    m.add(slab(5.2, 0.5, 0.2, 0.1, 0.03, 1), laid(-1, top, 0.15), bar);
+    m.add(slab(3.6, 0.42, 0.2, 0.1, 0.03, 1), laid(-1.8, top, 1), bar);
+    m.add(slab(2.2, 0.85, 0.3, 0.4, 0.05), laid(-2.5, top, 2.2), faintCobalt, 0.4);
+    return m.build();
+  })();
+  const plainCard = (() => {
+    const m = new Mesher(), top = H + 0.02, patch = (x, z, w, d, col, glow = 0) => m.quad(V(x - w / 2, top, z - d / 2), V(x + w / 2, top, z - d / 2), V(x + w / 2, top, z + d / 2), V(x - w / 2, top, z + d / 2), V(0, 1, 0), col, glow);
+    m.add(slab(8.4, 6.4, H, 0.75, 0, 1), laid(0, 0, 0), (p) => scale3(white, p.z > 1 ? 1 : 0.62));
+    patch(-2.75, -1.7, 1.7, 1.7, tint, 1); patch(2.75, -2.25, 1.9, 0.62, tint, 1); patch(-1, 0.15, 5.2, 0.5, bar); patch(-1.8, 1, 3.6, 0.42, bar); patch(-2.5, 2.2, 2.2, 0.85, faintCobalt, 0.4);
+    return m.build();
+  })();
+  // The same card upright, for the walls of the avenue. Drawn 15 high and pressed to 5, since the city stands three times as tall there.
+  const TALL = 3, wallCard = (() => {
+    const m = new Mesher(), put = (x, y) => new THREE.Matrix4().makeScale(1, 1 / TALL, 1).multiply(at(x, y, -0.02));
+    m.add(slab(1.8, 1.8, 0.34, 0.42, 0.06, 6), put(-1.75, 12.6), tint, 1);
+    m.add(slab(1.9, 0.74, 0.24, 0.32, 0.05, 6), put(1.7, 13.1), tint, 1);
+    m.add(slab(5.2, 0.62, 0.18, 0.12, 0.04, 2), put(-0.05, 10.3), bar);
+    [[4.9, 9.1], [5.2, 8.2], [3.3, 7.3]].forEach(([w, y]) => m.add(slab(w, 0.4, 0.14, 0.1, 0.03, 2), put(w / 2 - 2.65, y), bar));
+    m.add(slab(2.9, 1.15, 0.34, 0.5, 0.06, 6), put(-1.2, 2.5), faintCobalt, 0.4);
+    return m.build();
+  })();
+  const onWall = (x) => new THREE.Matrix4().makeRotationY(x > 0 ? -PI / 2 : PI / 2).multiply(at(0, 0, 4.2));
+  const cardMaterial = board({ glow: cityGlow });
+  const inSite = (x, z) => Math.abs(x) < 26.5 && Math.abs(z) < 25.8;
+  const inExit = (x, z) => Math.abs(x) < 15.9 && z < EXIT_Z + 17.2 && z > EXIT_Z - 17.2;
+  const blocks = [];
+  let burst = null;
+  const city = new THREE.Group(), plug = new THREE.Group(), plugCards = new THREE.Group();
+  {
+    const half = small ? 20 : 33, near = small ? 24 : 40, far = small ? 34 : 52, size = 7;
+    const chunks = new Map(), home = [];
+    for (let i = -half; i <= half; i += 1) for (let j = -far; j < near; j += 1) {
+      if (i === 0) continue;                                                // the avenue the bob hangs in
+      const x = i * PX, z = (j + 0.5) * PZ;
+      if (inExit(x, z)) continue;
+      if (inSite(x, z)) { home.push([x, z]); continue; }
+      const key = `${Math.floor(i / size)},${Math.floor(j / size)}`;
+      if (!chunks.has(key)) chunks.set(key, []);
+      chunks.get(key).push([x, z]);
     }
-
-    function mixColor(c1, c2, t) {
-      const r = Math.round(lerp(c1[0], c2[0], t));
-      const g = Math.round(lerp(c1[1], c2[1], t));
-      const b = Math.round(lerp(c1[2], c2[2], t));
-      return `rgb(${r},${g},${b})`;
-    }
-
-    function drawArchitecturalGrid(alpha, darkT, offsetY) {
-      ctx.save();
-      const col = darkT > 0.5 ? `rgba(244,239,230,${alpha})` : `rgba(18,21,28,${alpha})`;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 1;
-      const step = 64;
-      const shift = (offsetY % step);
-      for (let x = 0; x < w; x += step) {
-        ctx.beginPath();
-        ctx.moveTo(x + 0.5, 0);
-        ctx.lineTo(x + 0.5, h);
-        ctx.stroke();
-      }
-      for (let y = -step; y < h + step; y += step) {
-        ctx.beginPath();
-        ctx.moveTo(0, y - shift + 0.5);
-        ctx.lineTo(w, y - shift + 0.5);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    function drawShatteredSlop(t) {
-      const fade = 1 - smoothstep(0.18, 0.32, t);
-      if (fade <= 0.01) return;
-      const spread = smoothstep(0.02, 0.28, t);
-      const cx = w * 0.72;
-      const cy = h * 0.52;
-      const cards = [
-        { dx: -115, dy: -90, w: 170, h: 110, z: 1.4, rot: -0.14 },
-        { dx: 75, dy: -85, w: 165, h: 110, z: 1.9, rot: 0.11 },
-        { dx: -95, dy: 55, w: 180, h: 115, z: 2.3, rot: 0.08 },
-        { dx: 105, dy: 65, w: 155, h: 105, z: 1.2, rot: -0.18 },
-      ];
-      ctx.save();
-      for (const c of cards) {
-        const px = cx + c.dx * (1 + spread * c.z * 0.9);
-        const py = cy + c.dy * (1 + spread * c.z * 0.7) - spread * 90 * c.z;
-        const sc = 1 + spread * 0.22 * c.z;
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(c.rot * spread * 2.2);
-        ctx.scale(sc, sc);
-        ctx.globalAlpha = fade * 0.85;
-        ctx.fillStyle = "#ffffff";
-        ctx.strokeStyle = "rgba(18,21,28,0.16)";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.roundRect(-c.w / 2, -c.h / 2, c.w, c.h, 14);
-        ctx.fill();
-        ctx.stroke();
-        // Generic pill + icon tile silhouette being dismantled.
-        ctx.fillStyle = "rgba(31,79,224,0.14)";
-        ctx.beginPath();
-        ctx.roundRect(-c.w / 2 + 16, -c.h / 2 + 16, 30, 30, 8);
-        ctx.fill();
-        ctx.fillStyle = "rgba(18,21,28,0.14)";
-        ctx.fillRect(-c.w / 2 + 16, -c.h / 2 + 58, c.w * 0.62, 8);
-        ctx.fillRect(-c.w / 2 + 16, -c.h / 2 + 74, c.w * 0.42, 6);
-        ctx.restore();
-      }
-      ctx.restore();
-    }
-
-    function drawDraftingPlanes(t) {
-      const enter = smoothstep(0.16, 0.30, t);
-      const exit = 1 - smoothstep(0.46, 0.58, t);
-      const alpha = enter * exit;
-      if (alpha <= 0.01) return;
-      const local = clamp01((t - 0.18) / 0.36);
-
-      const sheets = [
-        { x: w * 0.19, y: h * 0.62, w: 300, h: 192, depth: 0.7, title: "TOKENS · DESIGN.MD", lines: ["--paper: #f4efe6", "--ink:   #12151c", "--brass: #c99a49", "AAA      14.8 : 1"] },
-        { x: w * 0.34, y: h * 0.34, w: 280, h: 158, depth: 1.25, title: "TYPE SCALE", lines: ["Fraunces 84 / 1.03", "Jakarta  18 / 1.55", "IBM Mono 12 / 0.12"] },
-      ];
-
-      ctx.save();
-      for (const s of sheets) {
-        const py = s.y + (0.5 - local) * 140 * s.depth;
-        const px = s.x + (local - 0.5) * 45 * s.depth;
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = "#fcfaf6";
-        ctx.strokeStyle = "#12151c";
-        ctx.lineWidth = 1.2;
-        ctx.shadowColor = "rgba(18,21,28,0.12)";
-        ctx.shadowBlur = 28;
-        ctx.shadowOffsetY = 14;
-        ctx.fillRect(-s.w / 2, -s.h / 2, s.w, s.h);
-        ctx.shadowColor = "transparent";
-        ctx.strokeRect(-s.w / 2, -s.h / 2, s.w, s.h);
-
-        ctx.fillStyle = "#1f4fe0";
-        ctx.fillRect(-s.w / 2, -s.h / 2, s.w, 4);
-
-        ctx.fillStyle = "#12151c";
-        ctx.font = '500 11px "IBM Plex Mono", monospace';
-        ctx.fillText(s.title, -s.w / 2 + 18, -s.h / 2 + 28);
-
-        ctx.fillStyle = "#4b5260";
-        ctx.font = '400 13px "IBM Plex Mono", monospace';
-        s.lines.forEach((line, idx) => {
-          ctx.fillText(line, -s.w / 2 + 18, -s.h / 2 + 60 + idx * 28);
-        });
-        ctx.restore();
-      }
-      ctx.restore();
-    }
-
-    function draw3DScrollTunnel(t) {
-      const alpha = smoothstep(0.42, 0.56, t);
-      if (alpha <= 0.01) return;
-      const local = clamp01((t - 0.44) / 0.56);
-      const settle = smoothstep(0.76, 0.96, t);
-      const cx = lerp(w * 0.68, w * 0.5, settle);
-      const cy = h * 0.5;
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-
-      // Radial architectural glow in the focal depth.
-      const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w, h) * 0.55);
-      grad.addColorStop(0, "rgba(201,154,73,0.22)");
-      grad.addColorStop(0.45, "rgba(31,79,224,0.08)");
-      grad.addColorStop(1, "rgba(13,16,22,0)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-
-      const portalCount = 14;
-      const speedZ = local * 6.5;
-      for (let i = 0; i < portalCount; i += 1) {
-        let z = ((i - speedZ) % portalCount + portalCount) % portalCount;
-        const depth = z + 0.35;
-        const scale = 2.6 / depth;
-        const pw = 360 * scale;
-        const ph = 220 * scale;
-        const rot = (1 - settle) * (depth * 0.045 - 0.18);
-        const ringAlpha = clamp01(1 - depth / portalCount) * clamp01(depth / 1.1);
-
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(rot);
-        ctx.strokeStyle = i % 3 === 0
-          ? `rgba(227,187,111,${ringAlpha * 0.72})`
-          : `rgba(244,239,230,${ringAlpha * 0.24})`;
-        ctx.lineWidth = i % 3 === 0 ? 1.6 : 1;
-        ctx.strokeRect(-pw / 2, -ph / 2, pw, ph);
-
-        // Corner registration crosshairs on brass portals.
-        if (i % 3 === 0) {
-          const tick = Math.min(14, pw * 0.06);
-          ctx.beginPath();
-          ctx.moveTo(-pw / 2 - tick, -ph / 2); ctx.lineTo(-pw / 2 + tick, -ph / 2);
-          ctx.moveTo(-pw / 2, -ph / 2 - tick); ctx.lineTo(-pw / 2, -ph / 2 + tick);
-          ctx.moveTo(pw / 2 - tick, ph / 2); ctx.lineTo(pw / 2 + tick, ph / 2);
-          ctx.moveTo(pw / 2, ph / 2 - tick); ctx.lineTo(pw / 2, ph / 2 + tick);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-
-      // Converging perspective rays into the tunnel vanishing point.
-      ctx.strokeStyle = "rgba(227,187,111,0.12)";
-      ctx.lineWidth = 1;
-      for (const [rx, ry] of [[0, 0], [w, 0], [w, h], [0, h]]) {
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(cx, cy);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    function drawPlumbBob(t, darkT) {
-      const lineX = w * 0.5;
-      const dropY = lerp(h * 0.24, h * 0.78, smoothstep(0, 0.78, t));
-      const settle = smoothstep(0.80, 1.0, t);
-      const bobY = lerp(dropY, h * 0.84, settle);
-      const sway = Math.sin(t * Math.PI * 6) * (1 - settle) * 10;
-
-      ctx.save();
-      ctx.strokeStyle = darkT > 0.5 ? "rgba(227,187,111,0.7)" : "rgba(201,154,73,0.85)";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(lineX, 0);
-      ctx.lineTo(lineX + sway, bobY - 14);
-      ctx.stroke();
-
-      // Weighted brass plumb bob geometry.
-      ctx.translate(lineX + sway, bobY);
-      ctx.fillStyle = "#c99a49";
-      ctx.strokeStyle = darkT > 0.5 ? "#f4efe6" : "#12151c";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(0, 20);
-      ctx.lineTo(-10, -6);
-      ctx.lineTo(0, -14);
-      ctx.lineTo(10, -6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      if (settle > 0.05) {
-        ctx.strokeStyle = `rgba(227,187,111,${settle * 0.45})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(0, 20, 12 + settle * 26, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    function renderAt(progress) {
-      const t = clamp01(progress);
-      const darkT = smoothstep(0.42, 0.54, t);
-      const bg = mixColor([244, 239, 230], [13, 16, 22], darkT);
-      stage.style.background = bg;
-      stage.className = darkT > 0.5 ? "theme-dark" : "theme-light";
-
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-
-      drawArchitecturalGrid(0.055, darkT, t * 900);
-      drawShatteredSlop(t);
-      drawDraftingPlanes(t);
-      draw3DScrollTunnel(t);
-      drawPlumbBob(t, darkT);
-
-      const idx = Math.min(chapters.length - 1, Math.floor(t * chapters.length * 0.999));
-      const active = chapters[idx];
-      beats.forEach((node) => {
-        node.dataset.active = node.dataset.chapter === active.id ? "true" : "false";
+    const fill = (list, group) => {
+      const pair = [cardGeometry, plainCard].map((g) => {
+        const mesh = new THREE.InstancedMesh(g, cardMaterial, list.length);
+        list.forEach(([x, z], k) => mesh.setMatrixAt(k, at(x, 0, z)));
+        mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh); return mesh;
       });
-      chapterCodeEl.textContent = active.code;
-      chapterLabelEl.textContent = active.label;
-      depthReadoutEl.textContent = `Z ${(t * 24).toFixed(2)}m`;
-      railFillEl.style.width = `${(t * 100).toFixed(1)}%`;
-      scrollPctEl.textContent = `${String(Math.round(t * 100)).padStart(2, "0")}%`;
+      blocks.push({ pair, x: list.reduce((n, q) => n + q[0], 0) / list.length, z: list.reduce((n, q) => n + q[1], 0) / list.length });
+    };
+    for (const list of chunks.values()) fill(list, city);
+    const walls = [...chunks.values()].flat().filter(([x, z]) => Math.abs(x) < PX * 1.1 && z > -190);
+    const faces = new THREE.InstancedMesh(wallCard, cardMaterial, walls.length); faces.receiveShadow = true; city.add(faces);
+    walls.forEach(([x, z], k) => faces.setMatrixAt(k, at(x, 0, z).multiply(onWall(x))));
+    burst = new THREE.InstancedMesh(cardGeometry, cardMaterial, home.length); burst.castShadow = burst.receiveShadow = true; burst.frustumCulled = false; plugCards.add(burst);
+    const inner = home.map(([x], i) => [x, i]).filter(([x]) => Math.abs(x) < PX * 1.1).map(([x, i]) => ({ i, on: onWall(x) }));
+    const homeFaces = new THREE.InstancedMesh(wallCard, cardMaterial, inner.length); homeFaces.receiveShadow = true; homeFaces.frustumCulled = false; plugCards.add(homeFaces);
+    burst.userData.faces = { mesh: homeFaces, inner };
+    const rnd = random(3); burst.userData.cards = home.map(([x, z]) => ({ x, z, a: Math.atan2(z, x) + (rnd() - 0.5) * 0.7, far: lerp(60, 120, rnd()), high: lerp(34, 84, rnd()), wait: Math.hypot(x, z) / 150 + rnd() * 0.04, axis: V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), turn: lerp(3, 7, rnd()) }));
+  }
+  // Soft contact shade round every block, worked out from its distance instead of drawn.
+  const groundShade = (everywhere) => board({
+    glow: noGlow, side: THREE.DoubleSide,
+    head: "float blockAt(vec2 p){ vec2 c = vec2(floor(p.x / 10.6 + 0.5) * 10.6, (floor(p.y / 8.6) + 0.5) * 8.6); if (abs(c.x) < 1.0) return 9.0;"
+      + (everywhere ? "" : " if (abs(c.x) < 26.5 && abs(c.y) < 25.8) return 9.0; if (abs(c.x) < 15.9 && abs(c.y + 163.4) < 17.2) return 9.0;")
+      + " vec2 d = abs(p - c) - vec2(3.6, 2.6); return length(max(d, 0.0)) - 0.6; }",
+    extra: "{ float d = 9.0; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 q = vAt.xz + vec2(float(i) * 1.6, float(j) * 1.6); d = min(d, blockAt(q) + length(vec2(float(i), float(j))) * 1.6); } diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(-0.2, 2.4, d)); }",
+  });
+  const outlinePath = (f, cx, cz) => { const path = new THREE.Path(); for (let k = 0; k < SEG; k += 1) { const a = (k / SEG) * PI * 2, r = f(a); path[k ? "lineTo" : "moveTo"](cx + Math.cos(a) * r, -cz + Math.sin(a) * r); } path.closePath(); return path; };
+  const exitHole = (s, a) => lerp(box(a, 15.8, 17.1, 18), lerp(13, 11.5, smooth(0, 60, s)) * (1 + 0.1 * Math.sin(2 * a + s * 0.03) + 0.08 * Math.sin(3 * a - 1 - s * 0.02) + 0.05 * Math.sin(5 * a + s * 0.04)), smooth(0, 16, s));
+  const groundColour = lin(0xeee7da);
+  {
+    const shape = new THREE.Shape([[-460, -460], [460, -460], [460, 560], [-460, 560]].map(([x, y]) => new THREE.Vector2(x, y)));
+    shape.holes.push(outlinePath((a) => hole(0, a), 0, 0), outlinePath((a) => exitHole(0, a), 0, EXIT_Z));
+    const m = new Mesher(); m.add(new THREE.ShapeGeometry(shape), FLAT, groundColour);
+    const mesh = new THREE.Mesh(m.build(), groundShade(false)); mesh.castShadow = mesh.receiveShadow = true; city.add(mesh);
+    const lid = new THREE.Shape(outlinePath((a) => hole(0, a) + 0.05, 0, 0).getPoints());
+    const p = new Mesher(); p.add(new THREE.ExtrudeGeometry(lid, { depth: 3, bevelEnabled: false }), laid(0, -3, 0), (q, n) => (n.z > 0.5 ? groundColour : scale3(groundColour, 0.6)));
+    const lidOn = new THREE.Mesh(p.build(), groundShade(true)), lidOff = new THREE.Mesh(lidOn.geometry, board({ glow: noGlow }));
+    lidOn.castShadow = lidOn.receiveShadow = lidOff.receiveShadow = true;
+    plug.add(lidOn, lidOff); plug.userData = { lidOn, lidOff };
+  }
+  scene.add(city, plug, plugCards);
+
+  /* ---------- the pit, with each layer's contrast written on it ---------- */
+  const pit = new THREE.Group();
+  {
+    const m = new Mesher();
+    strata(m, (s, x, v) => V(x, -s, -v), V(0, -1, 0), 30, hole, (s) => toLin(ramp(rampAt(s))));
+    const mesh = new THREE.Mesh(m.build(), board({ glow: noGlow })); mesh.castShadow = mesh.receiveShadow = true; pit.add(mesh);
+
+    const rows = []; for (let i = 5; i < 30; i += 2) rows.push(i);
+    const sheet = document.createElement("canvas"); sheet.width = 1024; sheet.height = 112 * rows.length;
+    const c = sheet.getContext("2d"); c.textBaseline = "middle"; c.textAlign = "center"; c.font = '500 84px Fraunces, serif';
+    const pos = [], uv = [], index = [];
+    rows.forEach((i, row) => {
+      const rgb = ramp(rampAt(i * 3)), y = 112 * row + 60;
+      c.fillStyle = `rgb(${INK})`; c.fillText(`${contrast(INK, rgb).toFixed(1)} : 1`, 354, y);
+      c.fillStyle = `rgb(${PAPER})`; c.fillText(`${contrast(PAPER, rgb).toFixed(1)} : 1`, 670, y);
+      const z = -hole(i * 3, PI / 2) + 0.07, top = -i * 3 - 0.42, h = 2.2, w = (h * 1024) / 112 / 2, k = pos.length / 3;
+      pos.push(-w, top, z, w, top, z, w, top - h, z, -w, top - h, z);
+      const v0 = 1 - row / rows.length, v1 = 1 - (row + 1) / rows.length;
+      uv.push(0, v0, 1, v0, 1, v1, 0, v1); index.push(k, k + 2, k + 1, k, k + 3, k + 2);
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index);
+    const map = new THREE.CanvasTexture(sheet); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+    pit.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false })));
+  }
+  scene.add(pit);
+
+  /* ---------- the paper peep show ---------- */
+  const tunnel = new THREE.Group();
+  {
+    const m = new Mesher(), rnd = random(11), cut = [..."Sfs?!357GJCz"];
+    const tones = [lin(0x141a27), lin(0x1b2333), lin(0x10151f)], rim = lin(0x9a7436);
+    let s = 91.5, gap = 3, n = 0;
+    while (s < 254) {
+      const { p, t, u } = way(s);
+      const outer = s < 146 ? 27 : 62;
+      const shape = new THREE.Shape();
+      for (let k = 0; k < 60; k += 1) { const a = (k / 60) * PI * 2; shape[k ? "lineTo" : "moveTo"](Math.cos(a) * outer, Math.sin(a) * outer); }
+      shape.holes.push(outlinePath((a) => hole(s, a), 0, 0));
+      if (s > 140) {
+        const placed = [], border = 26;
+        for (let tries = 0; tries < 300 && placed.length < border + 14; tries += 1) {
+          const small = tries < border, a = small ? ((tries + (n % 2) / 2) / border) * PI * 2 : rnd() * PI * 2;
+          const size = small ? 1.75 : lerp(3.2, 8.5, rnd() ** 1.5), r = small ? hole(s, a) + 1.75 : hole(s, a) + size * 0.62 + 4 + rnd() * 17;
+          const x = Math.cos(a) * r, y = Math.sin(a) * r;
+          if (placed.some(([px, py, ps]) => Math.hypot(px - x, py - y) < (ps + size) * 0.6)) continue;
+          const steps = 12;
+          if (Array.from({ length: steps }, (_, k) => (k / steps) * PI * 2).some((b) => { const qx = x + Math.cos(b) * size * 0.62, qy = y + Math.sin(b) * size * 0.62; return Math.hypot(qx, qy) < hole(s, Math.atan2(qy, qx)) + (small ? 0.3 : 3); })) continue;
+          placed.push([x, y, size]);
+          const k = size / 72, turn = small ? a - PI / 2 : (rnd() - 0.5) * 0.7, char = cut[Math.floor(rnd() * cut.length)];
+          const lines = contours(char).map((path) => path.getPoints(5));
+          const all = lines.flat(), minX = Math.min(...all.map((q) => q.x)), maxX = Math.max(...all.map((q) => q.x)), minY = Math.min(...all.map((q) => q.y)), maxY = Math.max(...all.map((q) => q.y));
+          for (const line of lines) shape.holes.push(new THREE.Path(line.map((q) => { const dx = (q.x - (minX + maxX) / 2) * k, dy = (q.y - (minY + maxY) / 2) * k; return new THREE.Vector2(x + dx * Math.cos(turn) - dy * Math.sin(turn), y + dx * Math.sin(turn) + dy * Math.cos(turn)); })));
+        }
+      }
+      const basis = new THREE.Matrix4().makeBasis(X, u, t.clone().negate()).setPosition(p);
+      const tone = tones[n % 3];
+      m.add(extrude(shape, { depth: 0.55, bevelEnabled: false }), basis, (q, normal) => (Math.abs(normal.z) > 0.5 ? scale3(tone, 1) : rim));
+      n += 1; gap = Math.min(9, gap + 0.45); s += gap;
+    }
+    tunnel.add(new THREE.Mesh(m.build(), board({ basic: true, glow: noGlow })));
+  }
+  scene.add(tunnel);
+
+  /* ---------- the way out ---------- */
+  const exit = new THREE.Group();
+  {
+    const m = new Mesher();
+    strata(m, (s, x, v) => V(x, -s, EXIT_Z - v), V(0, -1, 0), 32, exitHole, (s) => toLin(ramp(0.25 + s / 110)));
+    const mesh = new THREE.Mesh(m.build(), board({ glow: noGlow })); mesh.receiveShadow = true; exit.add(mesh);
+  }
+  scene.add(exit);
+
+  /* ---------- the plumb bob, turned on a lathe ---------- */
+  const brassEnv = (() => {
+    const room = new THREE.Scene();
+    const wall = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: "varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }", fragmentShader: "varying vec3 v; void main(){ float y = normalize(v).y; gl_FragColor = vec4(mix(vec3(.16,.15,.15), vec3(.95,.92,.86), smoothstep(-.35,.75,y)), 1.); }" }));
+    room.add(wall);
+    for (const [x, y, z, w, h, k] of [[-6, 2, 3, 1.1, 8, 9], [5, 3, 5, 0.7, 7, 6], [2, 6, -5, 5, 1.2, 5], [7, -1, -3, 1.5, 6, 0.02], [-3, 0, 7, 1.4, 7, 0.02]]) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k * 0.96, k * 0.9), side: THREE.DoubleSide }));
+      strip.position.set(x, y, z); strip.lookAt(0, 0, 0); room.add(strip);
+    }
+    const make = new THREE.PMREMGenerator(renderer), out = make.fromScene(room, 0.02).texture; make.dispose(); return out;
+  })();
+  const bob = new THREE.Group();
+  const brass = new THREE.MeshStandardMaterial({ color: 0xd9a550, metalness: 1, roughness: 0.24, envMap: brassEnv, envMapIntensity: 1.15 });
+  {
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8a8f98, metalness: 1, roughness: 0.3, envMap: brassEnv });
+    const profile = [[0.0, 0.62], [0.16, 0.95], [0.62, 2.3], [1.08, 3.55], [1.3, 4.35], [1.36, 4.85], [1.3, 5.2], [1.12, 5.38], [0.98, 5.42], [0.98, 5.56], [1.04, 5.6], [1.04, 5.98], [0.98, 6.02], [0.62, 6.1], [0.44, 6.22], [0.4, 6.7], [0.48, 6.76], [0.48, 7.06], [0.34, 7.16], [0.1, 7.2], [0, 7.2]];
+    const body = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve(profile.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(110).map((q) => new THREE.Vector2(Math.max(0, q.x), q.y)), 72), brass);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.98, 32), steel); tip.rotation.x = PI; tip.position.y = 0.49;
+    body.castShadow = tip.castShadow = true; bob.add(body, tip);
+  }
+  const line = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xb98a3c }));
+  line.frustumCulled = false; line.castShadow = false;
+  scene.add(bob, line);
+
+  /* ---------- the hall ---------- */
+  const hall = new THREE.Group();
+  {
+    const m = new Mesher(), floor = lin(0x232b3b);
+    m.add(new THREE.CircleGeometry(190, 64), laid(0, HALL_FLOOR, PAGE_Z + 20), floor);
+    for (let i = -14; i <= 14; i += 1) { m.add(new THREE.PlaneGeometry(0.1, 340), laid(i * 11.3, HALL_FLOOR + 0.03, PAGE_Z + 20), lin(0x4a5670)); m.add(new THREE.PlaneGeometry(340, 0.1), laid(0, HALL_FLOOR + 0.03, PAGE_Z + 20 + i * 11.3), lin(0x4a5670)); }
+    const mesh = new THREE.Mesh(m.build(), board({ glow: noGlow })); mesh.receiveShadow = true; hall.add(mesh);
+  }
+  scene.add(hall);
+
+  /* ---------- the three projects: one letter, one page and one building each ---------- */
+  const U = 56 / 1440;                                                     // a page 1440 units wide is 56 across in the world
+  const text = (c, words, x, y, font, color, lead = 1.1) => { c.font = font; c.fillStyle = color; const px = parseFloat(/(\d+(\.\d+)?)px/.exec(font)[1]); words.split("\n").forEach((l, i) => c.fillText(l, x, y + i * px * lead)); };
+  const margin = (part) => (part.bg ? 0 : 20);
+  const PROJECTS = {
+    bakery: {
+      letter: "B", face: "the B of Barlow", size: 0.38, letterColor: 0x1b3fb5,
+      who: "Ines, reviewer", says: "I only come in for the rye. When is it out?", did: "The rye is first now, in yellow. Released as version 4.",
+      ground: "#1b3fb5",
+      parts: (() => {
+        const f = (w, px) => `${w} ${px}px Barlow`;
+        const rows = [["7:00", "Country loaf", "£5.20"], ["7:00", "Seeded rye", "£5.60"], ["8:30", "Morning buns", "£2.80"], ["11:00", "Focaccia", "£4.50"], ["11:00", "Baguette", "sold out"]];
+        const row = ([t, n, p], bg) => (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); text(c, t, 26, h * 0.64, f(700, 38), "#0f1a2e"); text(c, n, 136, h * 0.64, f(700, 38), "#0f1a2e"); c.textAlign = "right"; text(c, p, w - 26, h * 0.63, f(500, 30), "#46526a"); c.textAlign = "left"; };
+        const y = (i) => 170 + i * 118;
+        return [
+          { r: [56, 40, 1328, 60], z: 0.5, draw: (c, w, h) => { text(c, "Second Rise Bakery", 0, h * 0.68, f(700, 32), "#fff"); c.textAlign = "right"; text(c, "Today's bake     Order ahead     Hours and address", w, h * 0.68, f(500, 26), "#fff"); c.textAlign = "left"; } },
+          { r: [56, 160, 740, 440], z: 1.6, draw: (c) => text(c, "Bread\nfrom 7,\nTuesday\nto Sunday.", 0, 92, f(700, 112), "#fff", 0.94) },
+          { r: [56, 640, 700, 96], z: 0.9, draw: (c) => text(c, "Sourdough and seeded rye are first out.\n14 Mill Lane, opposite the library.", 0, 34, f(500, 33), "#fff", 1.32) },
+          { r: [56, 800, 330, 96], z: 2.2, bg: "#ffce1f", draw: (c, w, h) => { c.fillStyle = "#ffce1f"; c.fillRect(0, 0, w, h); c.textAlign = "center"; text(c, "Order ahead", w / 2, h * 0.63, f(700, 38), "#0f1a2e"); c.textAlign = "left"; } },
+          ...rows.map((r, i) => ({ r: [884, y(i), 500, 102], z: 1.7, bg: "#ffffff", draw: row(r, "#ffffff"), ...(i === 1 ? { to: [884, y(0)], lift: 3, bg2: "#ffce1f", draw2: row(r, "#ffce1f") } : i === 0 ? { to: [884, y(1)] } : {}) })),
+        ];
+      })(),
+    },
+    records: {
+      letter: "R", face: "the R of Bricolage Grotesque", size: 0.37, letterColor: 0xe9d91b,
+      who: "Tomas, reviewer", says: "The price is the first thing I look for. Can it sit by the title?", did: "The sticker is beside the title now, and larger. Released as version 4.",
+      ground: "#e7e8e1",
+      parts: (() => {
+        const d = (w, px) => `${w} ${px}px "Bricolage Grotesque"`, t = (px, i = "") => `${i} 400 ${px}px Newsreader`;
+        const fill = (col) => (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); };
+        return [
+          { r: [56, 36, 1328, 60], z: 0.5, draw: (c, w, h) => { text(c, "Spindle Records", 0, h * 0.68, d(700, 32), "#14151a"); c.textAlign = "right"; text(c, "This week      Sell us yours      Find us", w, h * 0.68, d(500, 24), "#2230b8"); c.textAlign = "left"; } },
+          { r: [130, 146, 470, 40], z: 0.6, bg: "#5f1626", draw: fill("#5f1626") }, { r: [118, 168, 494, 40], z: 1, bg: "#0f6b5b", draw: fill("#0f6b5b") },
+          { r: [100, 196, 530, 590], z: 2, bg: "#f0ead8", draw: (c, w, h) => { fill("#f0ead8")(c, w, h); c.fillStyle = "#1f3a5f"; c.fillRect(36, 36, w - 72, 390); c.fillStyle = "#172b47"; c.fillRect(36, 270, w - 72, 156); c.fillStyle = "#e2b23c"; c.beginPath(); c.arc(w * 0.66, 236, 104, 0, 7); c.fill(); text(c, "THE HARLAN COE QUARTET", 36, 484, d(700, 27), "#14151a"); text(c, "Blue Hours at the Meridian", 36, 536, t(38, "italic"), "#14151a"); } },
+          { r: [530, 226, 150, 84], z: 3.6, bg: "#f3ee1c", to: [1172, 584], scale: 1.4, lift: 5, draw: (c, w, h) => { fill("#f3ee1c")(c, w, h); c.textAlign = "center"; text(c, "£45", w / 2, h * 0.72, d(800, 58), "#14151a"); c.textAlign = "left"; } },
+          { r: [84, 806, 562, 84], z: 2.6, bg: "#14151a", draw: (c, w, h) => { fill("#14151a")(c, w, h); text(c, "Just in", 30, h * 0.62, d(700, 28), "#fbfbf7"); c.textAlign = "right"; text(c, "newest at the front", w - 30, h * 0.62, d(500, 25), "#fbfbf7"); c.textAlign = "left"; } },
+          { r: [740, 170, 644, 330], z: 1.6, draw: (c) => { text(c, "17 records came\nin this week.", 0, 78, d(800, 86), "#14151a", 1.04); text(c, "3 have already gone.", 0, 258, d(800, 62), "#4e5148"); } },
+          { r: [740, 560, 404, 170], z: 1.1, draw: (c) => { text(c, "The Harlan Coe Quartet", 0, 46, d(700, 35), "#14151a"); text(c, "Blue Hours at the Meridian", 0, 98, t(36, "italic"), "#14151a"); text(c, "Wexley, 1962. Mono, US original.", 0, 148, t(28), "#4e5148"); } },
+          { r: [740, 800, 300, 90], z: 2.2, bg: "#14151a", draw: (c, w, h) => { fill("#14151a")(c, w, h); c.textAlign = "center"; text(c, "Next record", w / 2, h * 0.63, d(700, 34), "#fbfbf7"); c.textAlign = "left"; } },
+        ];
+      })(),
+    },
+    pottery: {
+      letter: "P", face: "the P of Newsreader", size: 0.37, letterColor: 0x9c3a1b,
+      who: "Mette, reviewer", says: "I want the classes that still have places. Why is a full one on top?", did: "Full classes go last now. Released as version 4.",
+      ground: "#f3f4ef",
+      parts: (() => {
+        const d = (w, px) => `${w} ${px}px "Bricolage Grotesque"`, t = (px, i = "") => `${i} 400 ${px}px Newsreader`;
+        const rows = [["12", "First time at the wheel", "£48", 8], ["13", "Handbuilding: a lidded jar", "£44", 6], ["17", "Glazing evening", "£22", 3], ["19", "Throwing, second step", "£52", 5]];
+        const row = ([day, name, price, taken]) => (c, w, h) => {
+          c.fillStyle = "#fff"; c.fillRect(0, 0, w, h); text(c, day, 28, h * 0.66, d(800, 54), "#1e3fa6"); text(c, name, 140, h * 0.62, d(700, 36), "#16224f"); text(c, price, 640, h * 0.62, d(600, 34), "#16224f");
+          for (let i = 0; i < 8; i += 1) { c.beginPath(); c.arc(770 + i * 30, h * 0.5, 10, 0, 7); c.lineWidth = 3; c.strokeStyle = c.fillStyle = "#1e3fa6"; if (i < taken) c.fill(); else c.stroke(); }
+          c.fillStyle = "#1e3fa6"; const full = taken === 8; c.lineWidth = 4; if (full) c.strokeRect(1064, 24, 238, h - 48); else c.fillRect(1062, 22, 242, h - 44);
+          c.textAlign = "center"; text(c, full ? "Waiting list" : "Book a place", 1183, h * 0.61, d(700, 30), full ? "#1e3fa6" : "#fff"); c.textAlign = "left";
+        };
+        const y = (i) => 456 + i * 124;
+        return [
+          { r: [56, 36, 1328, 60], z: 0.5, draw: (c, w, h) => { text(c, "Fold Street Pottery", 0, h * 0.68, d(700, 32), "#16224f"); c.textAlign = "right"; text(c, "Classes      Before you book      Find the studio", w, h * 0.68, d(500, 24), "#1e3fa6"); c.textAlign = "left"; } },
+          { r: [56, 130, 900, 210], z: 1.6, draw: (c) => text(c, "Eight wheels, so eight\npeople a class.", 0, 78, d(800, 88), "#16224f", 1.04) },
+          { r: [56, 352, 900, 60], z: 0.8, draw: (c) => text(c, "You leave with pots that I fire and glaze for you.", 0, 38, t(36), "#555b6b") },
+          { r: [1130, 120, 250, 280], z: 1.4, draw: (c, w, h) => { c.strokeStyle = "#1e3fa6"; c.lineWidth = 5; c.beginPath(); c.moveTo(40, 30); c.lineTo(64, 240); c.lineTo(186, 240); c.lineTo(210, 30); c.closePath(); c.stroke(); c.fillStyle = "#1e3fa6"; c.beginPath(); c.moveTo(40, 30); c.lineTo(64, 240); c.lineTo(125, 240); c.lineTo(125, 218); c.lineTo(80, 218); c.lineTo(58, 30); c.fill(); c.setLineDash([10, 8]); c.lineWidth = 3; c.beginPath(); c.moveTo(125, 10); c.lineTo(125, 270); c.stroke(); } },
+          ...rows.map((r, i) => ({ r: [56, y(i), 1328, 108], z: 1.6, bg: "#ffffff", draw: row(r), to: [56, y((i + 3) % 4)], ...(i === 0 ? { lift: 4 } : {}) })),
+        ];
+      })(),
+    },
+  };
+
+  let letter = null, page = null, tower = null, project = "bakery";
+  const letterMaterial = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0 });
+  function buildLetter({ letter: char, letterColor, size }) {
+    const lines = contours(char), area = (q) => Math.abs(THREE.ShapeUtils.area(q.getPoints(10)));
+    const sorted = [...lines].sort((a, b) => area(b) - area(a));
+    const shape = new THREE.Shape(sorted[0].getPoints(14)); shape.holes = sorted.slice(1).map((q) => new THREE.Path(q.getPoints(14)));
+    // The line falls through the uppermost opening, so a B hangs where an R and a P do.
+    const eye = sorted.slice(1).map((q) => new THREE.Box2().setFromPoints(q.getPoints(10)).getCenter(new THREE.Vector2())).reduce((a, b) => (b.y > a.y ? b : a));
+    const k = size, slices = 7, thick = 18 / slices;                         // seven slices, so the walls have something to pass by
+    const g = extrude(shape, { depth: thick / k - 1.8, bevelEnabled: true, bevelThickness: 0.9, bevelSize: 0.7, bevelOffset: -0.7, bevelSegments: 2, curveSegments: 1 });
+    g.translate(-eye.x, -eye.y, 0).scale(k, k, k);
+    letterMaterial.color.set(letterColor);
+    const mesh = new THREE.InstancedMesh(g, letterMaterial, slices); mesh.rotation.x = -PI / 2; mesh.position.y = -13 + 11.9 * k - 18 + 0.9 * k;
+    for (let i = 0; i < slices; i += 1) { mesh.setMatrixAt(i, at(0, 0, i * thick)); mesh.setColorAt(i, new THREE.Color().setScalar(lerp(0.55, 1, i / (slices - 1)))); } mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  const PIX = small ? 1 : 1.5;
+  function buildPage({ ground, parts }) {
+    const group = new THREE.Group(), rnd = random(5);
+    const lambert = (o) => new THREE.MeshLambertMaterial(o);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(56, 980 * U, 1.4), lambert({ color: ground })); base.receiveShadow = base.castShadow = true; base.position.z = -0.7;
+    group.add(base);
+    const face = (part, draw, bg) => {
+      const c = document.createElement("canvas"); c.width = Math.round((part.r[2] + 2 * margin(part)) * PIX); c.height = Math.round(part.r[3] * PIX);
+      const x = c.getContext("2d"); x.scale(PIX, PIX); x.fillStyle = bg; x.fillRect(0, 0, part.r[2] + 2 * margin(part), part.r[3]); x.translate(margin(part), 0); draw(x, part.r[2], part.r[3]);
+      const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return map;
+    };
+    group.userData.parts = parts.map((part, i) => {
+      const [x, y, w, h] = part.r, bg = part.bg ?? ground, side = lambert({ color: bg }), front = lambert({ map: face(part, part.draw, bg) });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry((w + 2 * margin(part)) * U, h * U, part.bg ? 0.7 : 0.24), [side, side, side, side, front, side]); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
+      const centre = (px, py, k = 1) => V((px + (w * k) / 2 - 720) * U, (490 - py - (h * k) / 2) * U, part.bg ? 0.36 + part.z * 0.42 : 0.13 + part.z * 0.05);
+      const a = rnd() * PI * 2;
+      return {
+        part, mesh, front, side, home: centre(x, y), moved: part.to ? centre(part.to[0], part.to[1], part.scale ?? 1) : null, delay: i / parts.length,
+        plain: front.map, changed: part.draw2 ? face(part, part.draw2, part.bg2) : null,
+        from: V(Math.cos(a) * lerp(26, 60, rnd()), Math.sin(a) * lerp(14, 34, rnd()), lerp(10, 58, rnd())), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 3.4, (rnd() - 0.5) * 3.4, (rnd() - 0.5) * 2)),
+      };
+    });
+    const pin = new THREE.Mesh(new THREE.SphereGeometry(0.95, 32, 20), lambert({ color: 0xe3bb6f, emissive: 0xe3bb6f, emissiveIntensity: 0.25 })); pin.castShadow = true; group.add(pin);
+    group.userData.pin = pin; group.userData.about = group.userData.parts.find((q) => q.part.lift);
+    group.position.set(0, HALL_FLOOR + (980 * U) / 2 + 6.4, PAGE_Z);
+    return group;
+  }
+
+  /* ---------- the building: a stack of floors, each cut to its project's own outline ---------- */
+  const FLOORS = 28, FH = 3;
+  const boardMaterial = board({ glow: towerGlow });
+  function floorMesh(outline, h, wall, top, dress) {
+    const m = new Mesher(), n = 120, pts = [];
+    for (let k = 0; k <= n; k += 1) { const a = (k / n) * PI * 2, r = outline(a); pts.push(V(Math.cos(a) * r, 0, Math.sin(a) * r)); }
+    const lift = (q, y) => V(q.x, y, q.z), normal = pts.map((_, k) => { const a = pts[(k + n - 1) % n], b = pts[(k + 1) % n]; return V(b.z - a.z, 0, a.x - b.x).normalize(); });
+    const up = V(0, 1, 0), O = V(0, h, 0), dark = scale3(wall, 0.6);
+    for (let k = 0; k < n; k += 1) {
+      m.quad(lift(pts[k], 0), lift(pts[k + 1], 0), lift(pts[k + 1], h), lift(pts[k], h), [normal[k], normal[k + 1], normal[k + 1], normal[k]], [dark, dark, wall, wall]);
+      m.quad(lift(pts[k], h), lift(pts[k + 1], h), O, O, up, top);
+      m.quad(lift(pts[k], 0), lift(pts[k + 1], 0), V(0, 0, 0), V(0, 0, 0), V(0, -1, 0), dark);
+    }
+    dress?.((a, y, w, hgt, col, glow, arch) => {                           // a lit opening on the wall
+      const r = outline(a) + 0.04, q = V(Math.cos(a), 0, Math.sin(a)), t = V(-q.z, 0, q.x), p = q.clone().multiplyScalar(r);
+      const c = (dx, dy) => p.clone().addScaledVector(t, dx).setY(dy);
+      m.quad(c(-w / 2, y), c(w / 2, y), c(w / 2, y + hgt), c(-w / 2, y + hgt), q, col, glow);
+      if (arch) for (let i = 0; i < 16; i += 1) { const b0 = (i / 8) * PI, b1 = ((i + 1) / 8) * PI; m.quad(c(0, y + hgt), c(Math.cos(b0) * w / 2, y + hgt + Math.sin(b0) * w / 2), c(Math.cos(b1) * w / 2, y + hgt + Math.sin(b1) * w / 2), c(0, y + hgt), q, col, glow); }
+    });
+    const mesh = new THREE.Mesh(m.build(), boardMaterial); mesh.castShadow = mesh.receiveShadow = true; return mesh;
+  }
+  const BUILDINGS = {
+    // Tiers of oven mouths, like loaves on a stepped rack.
+    bakery(i, rnd) {
+      const tier = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4][i], r = [21, 17, 13, 9, 5][tier], band = i === [7, 14, 20, 24, 27][tier];
+      const n = Math.round(r * 1.05), wall = lin(band ? 0x1b3fb5 : 0xf3f5f7);
+      return floorMesh((a) => (band ? r + 0.9 : r) * (1 + (band ? 0 : 0.012 * Math.cos(n * a))), band ? FH * 0.5 : FH, wall, lin(0xf3f5f7), band ? null : (open) => { if (i % 2 === 0) for (let k = 0; k < n; k += 1) { const lit = rnd() < 0.8; open(((k + 0.5) / n) * PI * 2, 0.35, 2.9, 2.0, lit ? lin(0xffb52e) : lin(0x2a3a66), lit ? 0.75 + rnd() * 0.7 : 0, false); } });
+    },
+    // A stack of records, with a few sleeves left between them.
+    records(i, rnd) {
+      const sleeve = i % 6 === 4, colour = [0x7a1f33, 0x0f6b5b, 0xe2b23c, 0x2f5f9a, 0xf3ee1c][Math.floor(i / 6) % 5], turn = rnd() * 0.8, big = 17.5 + Math.sin(i * 1.7) * 1.4;
+      if (sleeve) return floorMesh((a) => box(a + turn, 19.5, 19.5, 22), FH * 0.55, lin(colour), lin(colour));
+      if (i % 2) return floorMesh(() => 7.2, FH * 1.15, lin(0xffc84a), lin(0x14151a), (open) => { for (let k = 0; k < 16; k += 1) open((k / 16) * PI * 2, 0.3, 2.1, 2.7, lin(0xffc04a), 1.25); });
+      return floorMesh((a) => big + 0.08 * Math.sin(a * 60), FH * 0.62, lin(0x2a2c35), lin(0x1b1c22), (open) => { for (let k = 0; k < 9; k += 1) if (rnd() < 0.5) open(rnd() * 7, 0.5, 2.6, 0.7, lin(0xf3ee1c), 1); });
+    },
+    // A thrown pot, with the class list's dots for windows.
+    pottery(i, rnd) {
+      const t = i / (FLOORS - 1), r = 11 + 10.5 * Math.sin(PI * Math.min(1, t * 1.28) ** 0.86) * (t < 0.79 ? 1 : 1) + (t > 0.72 ? smooth(0.78, 1, t) * 3.4 : 0) - (t > 0.6 ? smooth(0.6, 0.86, t) * 3.2 : 0);
+      const band = i === 5 || i === 6 || i === 17 || i === 25, wall = lin(band ? 0x1e3fa6 : i > 25 ? 0x9c3a1b : 0xf3f4ef);
+      return floorMesh(() => r, FH * 0.88, wall, lin(0xf3f4ef), band ? null : (open) => { const n = Math.round(r * 1.3); for (let k = 0; k < n; k += 1) if (rnd() < 0.72) { const a = ((k + (i % 2) / 2) / n) * PI * 2; open(a, 1.32, 1.7, 0.001, lin(0xffc163), 1.3, true); } });
+    },
+  };
+  function buildTower(name) {
+    const group = new THREE.Group(), rnd = random(23); let y = 0.02;
+    group.userData.floors = Array.from({ length: FLOORS }, (_, i) => { const mesh = BUILDINGS[name](i, rnd); mesh.geometry.computeBoundingBox(); mesh.userData = { y, turn: (rnd() - 0.5) * 5, x: (rnd() - 0.5) * 60, z: (rnd() - 0.5) * 60 }; y += mesh.geometry.boundingBox.max.y; group.add(mesh); return mesh; });
+    group.userData.height = y;
+    return group;
+  }
+  const drop = (o) => { if (!o) return; scene.remove(o); o.traverse((q) => { q.geometry?.dispose(); for (const m of [q.material].flat()) if (m && m !== boardMaterial && m !== letterMaterial) { m.map?.dispose(); m.dispose(); } }); };
+  function choose(name) {
+    project = name; const spec = PROJECTS[name];
+    drop(letter); drop(page); drop(tower);
+    letter = buildLetter(spec); page = buildPage(spec); tower = buildTower(name);
+    scene.add(letter, page, tower);
+    document.querySelectorAll("[data-letter]").forEach((n) => { n.textContent = spec.face; });
+    document.querySelector("[data-who]").textContent = spec.who;
+    document.querySelector("[data-says]").textContent = spec.says;
+    document.querySelector("[data-did]").textContent = spec.did;
+  }
+
+  /* ---------- sky ---------- */
+  const skyU = { under: under.uUnder, low: { value: new THREE.Color() }, high: { value: new THREE.Color() }, warm: { value: 0 } };
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: skyU,
+    vertexShader: "varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader: "varying vec3 v; uniform vec3 low, high; uniform float warm, under; void main(){ vec3 d = normalize(v); float h = smoothstep(0.0, 0.55, d.y); vec3 c = mix(low, high, h); float a = max(0., dot(normalize(vec2(d.x, d.z)), normalize(vec2(-0.25, 1.)))); c += warm * vec3(1., .52, .2) * pow(a, 5.) * exp(-abs(d.y - .02) * 7.); c = mix(c, vec3(.0055, .0072, .011), under * smoothstep(-.07, -.22, d.y)); gl_FragColor = vec4(c, 1.); }" }));
+  dome.frustumCulled = false; dome.renderOrder = -1; scene.add(dome);
+
+  /* ---------- tracks: what the light, the air and the camera do along the way ---------- */
+  const track = (keys) => (w) => {
+    if (w <= keys[0][0]) return keys[0][1];
+    for (let i = 1; i < keys.length; i += 1) if (w <= keys[i][0]) { const t = smooth(keys[i - 1][0], keys[i][0], w), a = keys[i - 1][1], b = keys[i][1]; return Array.isArray(a) ? a.map((v, k) => lerp(v, b[k], t)) : lerp(a, b, t); }
+    return keys.at(-1)[1];
+  };
+  const DUSK = lin(0x4b4a62), DUSK_HIGH = lin(0x131a30), GLOW = scale3(lin(0xe9b765), 0.98), DEEP = lin(0x10141d);
+  const T = {
+    air: track([[0, PAPER_L], [1.2, PAPER_L], [1.7, toLin(ramp(0.4))], [2.05, toLin(ramp(0.8))], [2.35, SLATE_L], [2.5, scale3(GLOW, 0.2)], [2.8, GLOW], [3.22, GLOW], [3.42, scale3(GLOW, 0.3)], [3.56, DEEP], [4.6, DEEP], [4.85, DUSK]]),
+    high: track([[0, lin(0xe6e4df)], [1.2, lin(0xe6e4df)], [2, SLATE_L], [4.45, SLATE_L], [4.58, scale3(DUSK_HIGH, 2.2)], [4.9, scale3(DUSK_HIGH, 2.2)], [5.1, DUSK_HIGH]]),
+    near: track([[0.1, 34], [0.45, 60], [1.3, 60], [1.9, 25], [2.5, 14], [2.85, 12], [3.25, 12], [3.55, 45], [4.5, 45], [4.95, 120]]),
+    far: track([[0.1, 200], [0.45, 330], [1.3, 300], [1.9, 140], [2.5, 100], [2.85, 118], [3.25, 118], [3.55, 210], [4.5, 210], [4.95, 520]]),
+    sun: track([[0, 2.5], [1.7, 2.5], [2.3, 0.5], [2.6, 0], [3.3, 0], [3.6, 2.7], [4.4, 2.7], [4.6, 0], [4.85, 0.75]]),
+    sky: track([[0, 1.55], [1.4, 1.9], [1.86, 3.5], [2.2, 3.6], [2.5, 1.8], [3.3, 1], [3.8, 1.35], [4.5, 1.1], [4.75, 1.2], [4.95, 0.72]]),
+    skyLight: track([[4.46, lin(0xfffaf0)], [4.8, lin(0x8fa2d6)]]),             // the evening comes on over the whole way up
+    groundLight: track([[2.6, lin(0xd9cfbd)], [3, lin(0x8a93a8)], [4.46, lin(0x8a93a8)], [4.8, lin(0x3a3f55)]]),
+    tall: track([[0.12, TALL], [0.5, 1]]),
+    bloom: track([[0, 0], [2.4, 0], [2.7, 0.16], [3.3, 0.16], [3.6, 0.1], [4.7, 0.1], [5, 0.32]]),
+    brass: track([[0, 1.15], [1.5, 0.95], [2, 0.75], [2.4, 0.55], [2.8, 0.7], [3.5, 1.15], [4.4, 1.15], [5, 0.75]]),
+    shift: track([[0, 0.2], [0.3, 0.16], [0.95, 0.19], [1.15, 0.19], [1.42, 0], [1.68, 0], [1.86, -0.245], [2.18, -0.245], [2.5, 0], [2.9, 0.19], [3.22, 0.19], [3.55, 0], [3.95, 0.225], [4.38, 0.225], [4.6, 0], [4.85, 0], [5, 0.19]]),
+  };
+  const key = (w, p, f, u) => ({ w, p: V(...p), f: V(...f).normalize(), u: V(...u).normalize() });
+  const look = (w, p, to, u = [0, 1, 0]) => key(w, p, V(...to).sub(V(...p)).toArray(), u);
+  const deep = (w, s, x, v, tilt) => { const { p, t, u } = way(s), a = (tilt * PI) / 180; return { w, p: p.clone().addScaledVector(X, x).addScaledVector(u, v), f: t.clone().multiplyScalar(Math.cos(a)).addScaledVector(u, Math.sin(a)), u: u.clone().multiplyScalar(Math.cos(a)).addScaledVector(t, -Math.sin(a)) }; };
+  if (Math.abs(way(-10).p.y - 10) > 0.01) throw new Error("the way must go on above the ground");
+  const KEYS = [
+    look(-0.4, [1.6, 2.6, 52], [0, 11, -20]), look(0, [1.4, 2.8, 42], [0, 11.5, -20]), look(0.14, [1, 3.4, 38], [0, 11, -20]), look(0.3, [0.3, 15, 40], [0, 6, -20]), look(0.45, [0, 27, 35], [0, 2, -6]), look(0.75, [0, 36, 27], [0, -4, -3], [0, 0.8, -0.6]),
+    look(1, [0, 42, 20], [0, -16, -3], [0, 0.5, -0.9]), look(1.14, [0, 37, 17], [0, -16, -2.5], [0, 0.4, -0.9]),
+    deep(1.42, -13, 0, -2.6, 9), deep(1.5, 0, 0, -1.5, 6), deep(1.6, 13, 0, -1, 4), deep(1.7, 26, 0, -1.4, 9), deep(1.86, 39, 0, -7, 50), deep(2.16, 57, 0, -7, 50), deep(2.38, 82, 1, -5, 34),
+    deep(2.55, 104, 3.4, -3, 20), deep(2.67, 122, 2.6, -2, 9), deep(2.8, 144, 0, -2, 0), deep(2.92, 157, 0, -1.5, 0), deep(3.2, 178, 0, -1, 0), deep(3.52, 229, 0, 0, 0),
+    key(3.7, [0, -124.4, -139], [0, -0.01, -1], [0, 1, 0]), key(3.92, [0, -123.6, -145], [0, -0.03, -1], [0, 1, 0]), key(4.38, [0, -123.6, -150], [0, -0.03, -1], [0, 1, 0]),
+    key(4.5, [0, -114, -162], [0, 0.55, -0.83], [0, 0.83, 0.55]), key(4.59, [0, -90, -163.4], [0, 0.97, -0.24], [0, 0.24, 0.97]), key(4.68, [0, -62, -163.4], [0, 1, 0], [0.72, 0, 0.69]), key(4.77, [0, -36, -163.4], [0, 1, 0], [0.72, 0, -0.69]),
+    key(4.86, [0, -8, -163.8], [0, 0.9, 0.43], [0, 0.43, -0.9]), look(4.94, [0, 22, -170], [0, 42, 0]), look(5.03, [0, 40, -178], [0, 36, 0]), look(5.2, [0, 47, -183], [0, 36, 0]), look(5.5, [0, 50, -186], [0, 36, 0]),
+  ];
+  // Keys at uneven distances, joined by a cubic whose slope at each key comes from its neighbours.
+  const slope = (i, f) => { const a = KEYS[Math.max(0, i - 1)], b = KEYS[Math.min(KEYS.length - 1, i + 1)]; return f(b).clone().sub(f(a)).divideScalar(b.w - a.w); };
+  for (const f of ["p", "f", "u"]) KEYS.forEach((k, i) => { k[`d${f}`] = slope(i, (q) => q[f]); });
+  function glide(w, f, out) {
+    let i = 1; while (i < KEYS.length - 1 && KEYS[i].w < w) i += 1;
+    const a = KEYS[i - 1], b = KEYS[i], h = b.w - a.w, t = clamp((w - a.w) / h), t2 = t * t, t3 = t2 * t;
+    return out.set(0, 0, 0).addScaledVector(a[f], 2 * t3 - 3 * t2 + 1).addScaledVector(a[`d${f}`], (t3 - 2 * t2 + t) * h).addScaledVector(b[f], -2 * t3 + 3 * t2).addScaledVector(b[`d${f}`], (t3 - t2) * h);
+  }
+
+  /* ---------- after the picture: glow, a lens with a near and a far, even gradients ---------- */
+  const half = { type: THREE.HalfFloatType, depthBuffer: false };
+  const shot = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 2 : 4 });
+  shot.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+  const steps5 = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(4, 4, half));
+  const flat = new THREE.Mesh(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)));
+  flat.frustumCulled = false;
+  const flatScene = new THREE.Scene(); flatScene.add(flat); const flatCamera = new THREE.Camera();
+  const pass = (fragmentShader, uniforms, blending = THREE.NoBlending) => new THREE.ShaderMaterial({ uniforms, fragmentShader: `varying vec2 v; ${fragmentShader}`, vertexShader: "varying vec2 v; void main(){ v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }", depthTest: false, depthWrite: false, blending });
+  const down = pass("uniform sampler2D t; uniform vec2 px; uniform float cut; void main(){ vec3 c = vec3(0.); for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec3 s = min(texture2D(t, v + vec2(i, j) * px).rgb, vec3(12.)); float l = max(s.r, max(s.g, s.b)); c += s * (cut > 0. ? smoothstep(cut, cut + .6, l) : 1.); } gl_FragColor = vec4(c / 9., 1.); }", { t: { value: null }, px: { value: new THREE.Vector2() }, cut: { value: 0 } });
+  const up = pass("uniform sampler2D t; uniform vec2 px; void main(){ vec3 c = texture2D(t, v).rgb * 4.; c += (texture2D(t, v + px * vec2(1,0)).rgb + texture2D(t, v - px * vec2(1,0)).rgb + texture2D(t, v + px * vec2(0,1)).rgb + texture2D(t, v - px * vec2(0,1)).rgb) * 2.; c += texture2D(t, v + px).rgb + texture2D(t, v - px).rgb + texture2D(t, v + px * vec2(1,-1)).rgb + texture2D(t, v + px * vec2(-1,1)).rgb; gl_FragColor = vec4(c / 16., 1.); }", { t: { value: null }, px: { value: new THREE.Vector2() } }, THREE.AdditiveBlending);
+  const last = pass(`uniform sampler2D t, glow, depth; uniform vec2 px; uniform float bloom, focus, lens, near, far, dark;
+    float distAt(vec2 q){ float z = texture2D(depth, q).x * 2. - 1.; return 2. * near * far / (far + near - z * (far - near)); }
+    float blurAt(float d){ return clamp(abs(1. / focus - 1. / d) * lens, 0., 7.); }
+    float noise(vec2 q){ return fract(52.9829189 * fract(dot(q, vec2(.06711056, .00583715)))); }
+    void main(){
+      vec3 c = texture2D(t, v).rgb;
+      ${small ? "" : `float d0 = distAt(v), b0 = blurAt(d0), n = 1.; float turn = noise(gl_FragCoord.xy) * 6.283;
+      if (lens > 0.) for (int i = 1; i < 20; i++) { float r = sqrt(float(i) / 19.) * 7., a = float(i) * 2.39996 + turn; vec2 q = v + vec2(cos(a), sin(a)) * r * px; float d = distAt(q), b = blurAt(d); if (d > d0) b = min(b, b0); float k = smoothstep(r - 1., r + .5, b); c += texture2D(t, q).rgb * k; n += k; }
+      c /= n;`}
+      c += texture2D(glow, v).rgb * bloom;
+      c = mix(c, .9 + (1. - exp(-(c - .9) * 2.2)) * .12, step(vec3(.9), c));
+      c = clamp(c, 0., 1.);
+      c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(vec3(.0031308), c));
+      c += (noise(gl_FragCoord.xy + 17.) - .5) * (1.5 + dark * 1.5) / 255.;
+      gl_FragColor = vec4(c, 1.);
+    }`, { t: { value: shot.texture }, glow: { value: steps5[0].texture }, depth: { value: shot.depthTexture }, px: { value: new THREE.Vector2() }, bloom: { value: 0 }, focus: { value: 30 }, lens: { value: 0 }, near: { value: 0.3 }, far: { value: 900 }, dark: { value: 0 } });
+  const draw = (material, target) => { flat.material = material; renderer.setRenderTarget(target); renderer.render(flatScene, flatCamera); };
+
+  let W = 0, HGT = 0, ratio = 1, quality = 1;
+  function resize() {
+    W = innerWidth; HGT = innerHeight; ratio = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.75) * quality;
+    renderer.setPixelRatio(ratio); renderer.setSize(W, HGT, false);
+    const w = Math.max(2, Math.floor(W * ratio)), h = Math.max(2, Math.floor(HGT * ratio));
+    shot.setSize(w, h); steps5.forEach((q, i) => q.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); last.uniforms.px.value.set(1 / w, 1 / h);
+  }
+
+  /* ---------- one moment of the flight ---------- */
+  const swing = { x: 0, z: 0, vx: 0, vz: 0 };
+  const F = V(), Up = V(), Right = V(), M = new THREE.Matrix4(), Q1 = new THREE.Quaternion();
+  const bodyStyle = document.documentElement.style;
+  const ratioText = document.getElementById("ratio"), depthText = document.getElementById("depth"), triText = document.getElementById("triangles");
+  // The words of the letters twice over, in ink and in paper, one exactly on the other.
+  const lettersCopy = document.querySelector("#letters .copy"), words = document.createElement("div"), lip = document.createElement("div"), told = {};
+  words.className = "words"; words.append(...lettersCopy.childNodes); lettersCopy.append(words);
+  const paperWords = words.cloneNode(true); paperWords.classList.add("words--paper"); paperWords.setAttribute("aria-hidden", "true"); paperWords.inert = true;
+  const ratioPaper = paperWords.querySelector("#ratio"); ratioPaper.removeAttribute("id"); lettersCopy.append(paperWords);
+  lip.className = "lip"; lip.hidden = true; lettersCopy.before(lip);
+  // Ink falls under 4.5 at the first of these places. Most of the way is spent on the words themselves.
+  const TURN = [1.905, 2.065]; let wordsTop = 0, wordsEnd = 0;
+  const edgeAt = (w) => {
+    const t = clamp((w - TURN[0]) / (TURN[1] - TURN[0])), stops = [[0, HGT * 1.2], [0.12, Math.min(wordsEnd + 24, HGT * 1.1)], [0.86, wordsTop - 24], [1, -HGT * 0.2]];
+    const i = Math.max(1, stops.findIndex(([at]) => t <= at)); return lerp(stops[i - 1][1], stops[i][1], (t - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]));
+  };
+  const say = (node, words) => { if (node.innerHTML !== words) node.innerHTML = words; };
+
+  function pose(w, read = w) {                                                // `read`: how far the reader is, which the camera trails behind
+    const portrait = W / HGT < 1.4 || W <= 760;
+    glide(w, "p", camera.position); glide(w, "f", F); glide(w, "u", Up);
+    F.normalize(); Right.crossVectors(F, Up).normalize(); Up.crossVectors(Right, F);
+    camera.quaternion.setFromRotationMatrix(M.makeBasis(Right, Up, F.clone().negate()));
+    camera.fov = portrait ? lerp(58, 47, smooth(0.7, 1.4, W / HGT)) + 9 * smooth(4.8, 5, w) : 42 + 13 * (1 - smooth(0.16, 0.5, w)); camera.aspect = W / HGT; camera.updateProjectionMatrix();
+    const shift = T.shift(w);
+    if (portrait) camera.projectionMatrix.elements[9] = -2 * Math.min(0.17, Math.abs(shift)); else camera.projectionMatrix.elements[8] = -2 * shift;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+
+    /* air and light */
+    const air = T.air(w); scene.fog.color.setRGB(...air); scene.fog.near = T.near(w); scene.fog.far = T.far(w);
+    skyU.low.value.setRGB(...air); skyU.high.value.setRGB(...T.high(w)); skyU.warm.value = smooth(4.7, 4.95, w) * 0.3; dome.position.copy(camera.position);
+    sun.intensity = T.sun(w); sky.intensity = T.sky(w); lamp.intensity = smooth(4.85, 5.05, w) * 300; lamp.position.set(0, 15, -42);
+    const hallTime = w > 3 && w < 4.6, dusk = w >= 4.6;
+    sky.color.setRGB(...T.skyLight(w)); sky.groundColor.setRGB(...T.groundLight(w));
+    // The sun may turn at once, since it is out at both of these places.
+    sun.color.set(dusk ? 0xffa262 : hallTime ? 0xfff1d8 : 0xfff4e2);
+    const [cx, cy, cz, reach, dx, dy, dz] = hallTime ? [0, -128, PAGE_Z + 14, 52, -0.42, 0.62, 0.72] : dusk ? [0, 0, -40, 175, -0.42, 0.2, 1] : [0, -8, small ? -20 : -42, small ? 85 : 118, -0.66, 0.62, -0.34];
+    sun.target.position.set(cx, cy, cz); sun.position.set(cx + dx * 260, cy + dy * 260, cz + dz * 260);
+    const box3 = sun.shadow.camera; if (box3.right !== reach) { box3.left = box3.bottom = -reach; box3.right = box3.top = reach; box3.near = 20; box3.far = 620; box3.updateProjectionMatrix(); }
+    cityGlow.uGlow.value = smooth(4.7, 5, w) * 0.3; brass.envMapIntensity = T.brass(w); under.uUnder.value = 1 - smooth(1.9, 2.4, w);
+
+    /* what is there to see */
+    city.scale.y = plugCards.scale.y = w < 1 ? T.tall(w) : 1;
+    city.visible = w < 1.95 || w > 4.58; pit.visible = w > 0.3 && w < 3.05; tunnel.visible = w > 1.7 && w < 4.1; letter.visible = w > 0.4 && w < 2.1;
+    hall.visible = page.visible = w > 3.1 && w < 4.78; exit.visible = w > 4.25; tower.visible = w > 4.72; plug.visible = w < 0.985 || w > 4.6;
+    const sunk = w > 4.6 ? 0 : inCubic((w - 0.52) / 0.5) * 120; plug.position.y = -sunk; plug.scale.set(lerp(1, 0.4, smooth(0, 26, sunk)), 1, lerp(1, 0.4, smooth(0, 26, sunk)));
+    plug.userData.lidOn.material.color.setScalar(1 - 0.97 * smooth(12, 74, sunk));
+    plug.userData.lidOn.visible = w < 4.6; plug.userData.lidOff.visible = w >= 4.6; plugCards.visible = w < 1.15;
+    if (plugCards.visible && burst.userData.w !== w) {
+      burst.userData.w = w;
+      burst.userData.cards.forEach((q, i) => { const t = clamp((w - 0.5 - q.wait) / 0.42), go = t * t * (1.6 - 0.6 * t); M.makeRotationAxis(q.axis, go * q.turn).setPosition(q.x + Math.cos(q.a) * go * q.far, go * q.high, q.z + Math.sin(q.a) * go * q.far); burst.setMatrixAt(i, M); });
+      burst.instanceMatrix.needsUpdate = true;
+      const { mesh, inner } = burst.userData.faces; inner.forEach(({ i, on }, k) => { burst.getMatrixAt(i, M); mesh.setMatrixAt(k, M.multiply(on)); }); mesh.instanceMatrix.needsUpdate = true;
+    }
+    const sharp = (small ? 60 : 105) * lerp(0.45, 1, smooth(0.1, 0.3, w));     // from the street no roof is in sight
+    for (const { pair, x, z } of blocks) { const near = Math.hypot(x - camera.position.x, z - camera.position.z, camera.position.y) < sharp; pair[0].visible = near; pair[1].visible = !near; }
+    letter.rotation.z = 0;
+
+    /* the page puts itself together, then changes once the owner has said yes */
+    page.scale.setScalar(portrait ? clamp((W / HGT) * 1.32, 0.5, 0.62) : 0.91 * Math.min(1, W / HGT / 1.78));
+    if (page.visible) for (const q of page.userData.parts) {
+      const t = outCubic((w - 3.56 - q.delay * 0.2) / 0.22), m = q.moved ? smooth(4.17, 4.26, w) : 0, k = lerp(1, q.part.scale ?? 1, m);
+      q.mesh.position.lerpVectors(q.from, q.home, t); q.mesh.quaternion.copy(q.turn).slerp(Q1.identity(), t);
+      if (q.moved) { q.mesh.position.lerp(q.moved, m); q.mesh.position.z += Math.sin(m * PI) * (q.part.lift ?? 0.6); }
+      q.mesh.scale.set(k, k, 1);
+      if (q.changed) { const now = m > 0.3 ? q.changed : q.plain; if (q.front.map !== now) { q.front.map = now; q.side.color.set(m > 0.3 ? q.part.bg2 : q.part.bg); } }
     }
 
-    function readScroll() {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      return max > 0 ? clamp01(window.scrollY / max) : 0;
-    }
+    if (page.visible) { const { pin, about } = page.userData, there = smooth(4.03, 4.07, w) * (1 - smooth(4.28, 4.33, w)); pin.visible = there > 0.01; pin.castShadow = there > 0.95; pin.position.copy(about.mesh.position); pin.position.x -= (about.part.r[2] * U * about.mesh.scale.x) / 2; pin.position.y += (about.part.r[3] * U * about.mesh.scale.y) / 2; pin.position.z += 0.9 + (1 - there) * 9; pin.scale.setScalar(Math.max(0.01, there)); }
 
-    if (new URLSearchParams(location.search).get("capture") === "1") {
-      document.body.classList.add("capture");
+    /* the building comes down the line, floor by floor */
+    if (tower.visible) tower.userData.floors.forEach((mesh, i) => { const t = outCubic((w - 4.76 - (i / FLOORS) * 0.17) / 0.11), d = mesh.userData; mesh.position.set(d.x * (1 - t) ** 2, d.y + (1 - t) * (95 + i * 3), d.z * (1 - t) ** 2); mesh.rotation.y = d.turn * (1 - t); mesh.visible = t > 0.001; });
+
+    /* the bob */
+    let bx = 0, by, bz = 0, top = 240, size = 1;
+    if (w < 3.2) { by = w < 0.55 ? lerp(6.6, 0.05, inCubic((w - 0.1) / 0.45)) : w < 1.1 ? lerp(0.05, -12, smooth(0.62, 1.05, w)) : lerp(-12, -108, smooth(1.25, 2.42, w)); size = lerp(1.65, 1.25, smooth(0.1, 0.55, w)); }
+    else if (w < 4.6) { bx = -28.2; by = page.position.y - 19.4 * page.scale.y - 6.3 + lerp(26, 0, smooth(3.6, 3.95, w)); bz = PAGE_Z + 1; size = 0.8; top = 90; bx *= page.scale.x; }
+    else { by = lerp(170, tower.userData.height + 2.5, smooth(4.8, 5.06, w)); size = 1.7; top = 700; }
+    bob.scale.setScalar(size); bob.position.set(bx + swing.x, by, bz + swing.z); bob.rotation.set(swing.z * 0.016, 0, -swing.x * 0.016);
+    const away = camera.position.distanceTo(bob.position), thick = Math.max(0.02, (away * Math.tan((camera.fov * PI) / 360) * 1.5) / HGT);
+    line.position.copy(bob.position).setY(by + 7.1 * size); line.scale.set(thick, top, thick); line.rotation.copy(bob.rotation);
+
+    /* the lens: sharp where the subject is */
+    last.uniforms.bloom.value = T.bloom(w); last.uniforms.dark.value = w > 2 ? 1 : 0;
+    last.uniforms.focus.value = track([[0, 42], [0.5, 36], [1, 52], [1.4, 26], [1.86, 24], [2.2, 24], [2.6, 16], [3, 50], [3.5, 60], [3.8, 76], [4.4, 74], [4.7, 60], [5, 178]])(w);
+    last.uniforms.lens.value = track([[0.12, 55], [0.45, 130], [1, 170], [1.6, 60], [2.2, 60], [2.6, 40], [3, 60], [3.6, 60], [3.9, 0], [4.5, 0], [4.9, 0], [5, 160]])(w) * (HGT * ratio / 900);
+
+    /* the words follow the layer behind them */
+    const s = -camera.position.y, k = w < 1.25 ? 0 : w > 2.4 ? 1 : rampAt(s + 2);
+    const ink = contrast(INK, ramp(k));
+    const upTo = (colour, step) => { let j = k; while (contrast(colour, ramp(j)) < 6.3 && j > 0 && j < 1) j += step; return ramp(clamp(j)); };
+    const forInk = upTo(INK, -0.01), forPaper = w > 4.7 ? [22, 27, 41] : upTo(PAPER, 0.01);
+    const edge = edgeAt(still.matches && read > TURN[0] ? TURN[1] : read), dark = edge < 72;   // the bar turns last, when the edge reaches it
+    for (const [name, value] of [["--ground", (dark ? forPaper : forInk).join(" ")], ["--ground-ink", forInk.join(" ")], ["--ground-paper", forPaper.join(" ")], ["--edge", `${edge.toFixed(1)}px`]]) if (told[name] !== value) bodyStyle.setProperty(name, told[name] = value);
+    const turn = read <= TURN[0] ? "ink" : read >= TURN[1] || still.matches ? "paper" : "cut";
+    if (told.turn !== turn) { told.turn = document.documentElement.dataset.turn = turn; lip.hidden = turn !== "cut"; } document.body.classList.toggle("on-dark", dark); document.body.classList.toggle("by-page", w > 3.6 && w < 4.5); document.body.classList.toggle("mid", w > 1.25 && w < 2.4);
+    const passes = `Ink on the layer you are passing is <strong>${Math.max(ink, 4.5).toFixed(1)}\u00a0:\u00a01</strong>. Text needs 4.5, so it passes.`;
+    const turned = `Ink on the layer you are passing is down to <strong>${Math.min(ink, 4.4).toFixed(1)}\u00a0:\u00a01</strong>. Text needs 4.5, so these words turned to paper: <strong>${contrast(PAPER, forPaper).toFixed(1)}\u00a0:\u00a01</strong>.`;
+    say(ratioText, dark ? turned : passes); say(ratioPaper, turned);
+    const y = Math.round(camera.position.y); depthText.textContent = y >= 0 ? `${y} m up` : `${-y} m down`;
+    for (const li of document.querySelectorAll("#thread li")) li.classList.toggle("said", w >= Number(li.dataset.at));
+  }
+
+  let triangles = 0;
+  function render() {
+    renderer.info.reset();
+    renderer.setRenderTarget(shot); renderer.render(scene, camera); triangles = renderer.info.render.triangles;
+    if (last.uniforms.bloom.value > 0.001) {
+      let from = shot; steps5.forEach((to, i) => { down.uniforms.t.value = from.texture; down.uniforms.px.value.set(1 / to.width, 1 / to.height); down.uniforms.cut.value = i ? 0 : 0.72; draw(down, to); from = to; });
+      renderer.autoClear = false; for (let i = 4; i > 0; i -= 1) { up.uniforms.t.value = steps5[i].texture; up.uniforms.px.value.set(1 / steps5[i].width, 1 / steps5[i].height); draw(up, steps5[i - 1]); } renderer.autoClear = true;
     }
-    resize();
-    renderAt(0);
-    window.addEventListener("resize", () => { resize(); renderAt(readScroll()); }, { passive: true });
-    window.addEventListener("scroll", () => renderAt(readScroll()), { passive: true });
-    // Expose deterministic frame stepping for crisp 30fps video capture.
-    window.__setProgress = (p) => renderAt(p);
-  </script>
+    draw(last, null);
+  }
+
+  /* ---------- scroll to place ---------- */
+  const beats = [...document.querySelectorAll(".beat")].map((node) => { const [a, b] = node.dataset.w.split(" ").map(Number); return { node, a, b }; });
+  let marks = [];
+  // Between two texts the way is even, except here: [place in the world, share of the scrolling].
+  const PACE = { question: [[1.42, 0.24], [1.5, 0.38], [1.7, 0.81]] };
+  function measure() {
+    wordsTop = lettersCopy.offsetTop; wordsEnd = wordsTop + lettersCopy.offsetHeight; bodyStyle.setProperty("--words-top", `${wordsTop}px`);
+    const own = beats.map(({ node, a, b }) => { const top = node.offsetTop; return [[top, a], [Math.max(top + 1, top + node.offsetHeight - innerHeight), b]]; });
+    marks = own.flatMap((two, i) => [...two, ...(PACE[beats[i].node.id] ?? []).map(([w, share]) => [lerp(two[1][0], own[i + 1][0][0], share), w])]);
+    const end = marks.at(-1)[0] || 1, stops = [...beats.map(({ node }) => node), document.getElementById("made-with")];
+    document.getElementById("stops").innerHTML = stops.map((node, i) => `<li style="top:${clamp((own[i]?.[0][0] ?? end) / end) * (i < beats.length ? 94 : 100)}%"><a href="#${node.id}"><span>${node.dataset.name}</span></a></li>`).join("");
+  }
+  function placeAt(y) {
+    if (y <= marks[0][0]) return marks[0][1];
+    for (let i = 1; i < marks.length; i += 1) if (y <= marks[i][0]) return lerp(marks[i - 1][1], marks[i][1], (y - marks[i - 1][0]) / (marks[i][0] - marks[i - 1][0]));
+    return marks.at(-1)[1];
+  }
+  const scrollFor = (w) => { for (let i = 1; i < marks.length; i += 1) if (w <= marks[i][1]) return lerp(marks[i - 1][0], marks[i][0], clamp((w - marks[i - 1][1]) / (marks[i][1] - marks[i - 1][1]))); return marks.at(-1)[0]; };
+  const navBob = document.getElementById("nav-bob");
+  const showPlace = () => {
+    beats.forEach(({ node }) => { const r = node.getBoundingClientRect(), off = Math.max(r.top, innerHeight - r.bottom, 0) / innerHeight; node.style.setProperty("--show", (1 - smooth(0.05, 0.32, off)).toFixed(3)); }); const end = marks.at(-1)[0] || 1, past = clamp((scrollY - end) / innerHeight); navBob.style.top = `${past > 0 ? 94 + past * 6 : clamp(scrollY / end) * 94}%`; depthText.style.visibility = past > 0.5 ? "hidden" : "";
+  };
+
+  const rest = (w) => { const near = beats.reduce((best, q) => (Math.abs((q.a + q.b) / 2 - w) < Math.abs((best.a + best.b) / 2 - w) ? q : best)); return clamp(w, near.a, near.b) === w ? (near.a > 3.9 && near.a < 4 ? w : (near.a + near.b) / 2) : w < near.a ? near.a : near.b; };
+  let now = 0, read = 0, held = null, before = 0, slow = 0, frames = 0, shown = 0, cutting = false, showing = null;
+  const count = () => { frames += 1; if (frames % 30 === 0 && Math.abs(triangles - shown) > 5000) { shown = triangles; triText.textContent = triangles.toLocaleString("en"); } };
+  function frame(time) {
+    requestAnimationFrame(frame);
+    if (held !== null || document.hidden) return;
+    if (showing && Math.abs(scrollY - showing.y) < 2) {                      // a comment's frame, until somebody scrolls
+      now = showing.now; read = showing.read; swing.x = showing.swing[0]; swing.z = showing.swing[1]; swing.vx = swing.vz = 0;
+      canvas.style.opacity = "1"; pose(now, read); render(); showPlace(); count(); before = time; return;
+    }
+    const dt = Math.min(0.05, (time - before) / 1000 || 0.016); before = time;
+    if (scrollY > marks.at(-1)[0] + innerHeight) { showPlace(); return; }                     // the credits cover the world
+    const goal = placeAt(scrollY);
+    if (still.matches) {                                                     // no flight: one composed view per stop, cross-faded
+      const to = rest(goal); showPlace();
+      if (Math.abs(to - now) > 0.004) { if (Math.abs(to - now) < 0.09) { now = to; } else if (canvas.style.opacity !== "0") { canvas.style.opacity = "0"; setTimeout(() => { now = rest(placeAt(scrollY)); canvas.style.opacity = "1"; }, 270); } }
+      pose(now); render(); count(); return;
+    }
+    if (!cutting && Math.abs(goal - now) > 1.1) {                             // a jump by link is a cut, not a race through everything between
+      cutting = true; canvas.style.opacity = "0";
+      setTimeout(() => { now = placeAt(scrollY); canvas.style.opacity = "1"; cutting = false; }, 270);
+    }
+    const step = cutting ? 0 : (goal - now) * (1 - Math.exp(-dt * 5.5)); now += step;
+    swing.vx += (-swing.x * 5 - swing.vx * 0.9 + Math.sin(time * 0.0009) * 0.35) * dt + step * 1.6; swing.vz += (-swing.z * 5 - swing.vz * 0.9 + Math.cos(time * 0.0007) * 0.2) * dt;
+    swing.x = clamp(swing.x + swing.vx * dt, -1.6, 1.6); swing.z = clamp(swing.z + swing.vz * dt, -1.6, 1.6);
+    read += (goal - read) * (1 - Math.exp(-dt * 16));                          // the words turn with the page they stand on
+    pose(now, read); render(); showPlace();
+    slow = lerp(slow, dt, 0.05); count();
+    if (frames > 90 && slow > 0.026 && quality > 0.55) { quality *= 0.85; frames = 0; resize(); }
+  }
+
+  /* ---------- start ---------- */
+  choose(document.querySelector("input[name=project]:checked")?.value ?? "bakery");
+  resize(); measure();
+  for (const w of [0.6, 2, 3, 4, 5]) { pose(w); render(); }                  // every shader is built now, not on the way down,
+  const culled = [];                                                       // and every shape is on the graphics card
+  scene.traverse((o) => { o.visible = true; if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } }); render(); culled.forEach((o) => { o.frustumCulled = true; });
+  now = placeAt(scrollY);
+  addEventListener("resize", () => { resize(); measure(); });
+  document.querySelectorAll("input[name=project]").forEach((input) => input.addEventListener("change", () => choose(input.value)));
+  document.getElementById("stops").addEventListener("click", (event) => { const id = event.target.closest("a")?.hash; if (!id) return; event.preventDefault(); document.querySelector(id).scrollIntoView({ behavior: still.matches ? "auto" : "smooth" }); });
+  canvas.style.opacity = "1";
+  requestAnimationFrame(frame);
+
+  // Plumb's preview keeps this with every comment, and brings the frame back from it.
+  addEventListener("plumb:save", ({ detail }) => { detail.state = { project, now, read, swing: [swing.x, swing.z], y: scrollY }; });
+  addEventListener("plumb:show", ({ detail: { state } }) => {
+    if (!state) return;
+    showing = state;
+    const input = document.querySelector(`input[name=project][value="${state.project}"]`);
+    if (input && state.project !== project) { input.checked = true; choose(state.project); }
+  });
+
+  // For pictures: hold the world at one place.
+  window.__go = (w) => { held = Number(w); scrollTo({ top: scrollFor(held), behavior: "instant" }); showPlace(); const t = performance.now(); pose(held); render(); triText.textContent = triangles.toLocaleString("en"); renderer.getContext().finish(); return `${renderer.info.render.calls} calls, ${triangles} triangles, ${(performance.now() - t).toFixed(1)} ms`; };
+  window.__free = () => { held = null; };
+  window.__choose = choose;
+  window.__ready = true;
+}
+
+document.getElementById("copy").addEventListener("click", async (event) => {
+  const button = event.currentTarget, code = document.getElementById("commands");
+  try { await navigator.clipboard.writeText(code.textContent); button.textContent = "Copied"; } catch {
+    const range = document.createRange(); range.selectNodeContents(code); getSelection().removeAllRanges(); getSelection().addRange(range); button.textContent = "Selected. Press Ctrl or Cmd C";
+  }
+  setTimeout(() => { button.textContent = "Copy both lines"; }, 2600);
+});
+</script>
 </body>
 </html>

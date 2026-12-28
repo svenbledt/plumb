@@ -50,14 +50,17 @@ for itself; with you answering its questions, the result is yours and not its be
 
 ## Depth, parallax and 3D scrolling worlds
 
-[![Plumb scroll-world showcase: four scroll-driven architectural chapters transitioning from drafting paper to a 3D brass perspective tunnel](docs/images/plumb-showcase-poster.png)](docs/images/plumb-showcase.mp4)
+[![A brass plumb bob hangs in a street of tall, identical cards under the headline "Left open, an agent designs the average."](docs/images/plumb-showcase-poster.png)](docs/images/plumb-showcase.mp4)
 
-When a direction calls for kinetic depth, Plumb offers five distinct tiers—from CSS scroll-driven parallax and
-scrollytelling data narratives to layered 2.5D WebGL scenes, WebGPU/TSL parallax occlusion mapping, and frame-locked
-3D scrolling worlds—and builds them natively. Try the
-[live interactive showcase](https://svenbledt.github.io/plumb/), watch the 1280×720 capture in
-[`docs/images/plumb-showcase.mp4`](docs/images/plumb-showcase.mp4), or open
-[`examples/plumb-showcase.html`](examples/plumb-showcase.html) locally.
+When a direction calls for depth, Plumb offers five kinds of it, with what each costs: CSS parallax that follows the
+scroll, stories told with data as you scroll, layered 2.5D scenes in WebGL, parallax occlusion mapping with WebGPU, and 3D
+worlds you move through by scrolling.
+
+The page above is such a world, designed with Plumb. Every shape in it is code the agent wrote; there are no model files,
+images or videos in it, and it ends with a list of every tool it was made with.
+[Fly through it in your browser](https://svenbledt.github.io/plumb/), watch
+[the recording](docs/images/plumb-showcase.mp4), or open [`examples/plumb-showcase.html`](examples/plumb-showcase.html),
+which loads Three.js and its typefaces from the web.
 
 ## What it does
 
