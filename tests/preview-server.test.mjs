@@ -968,6 +968,17 @@ test("the owner's state names the releases that have the screen, the reviewers' 
   assert.equal("releases" in (await state(r, "?screen=landing")), false);
 });
 
+test("a screen that only an older release has still gives the owner its comments", async () => {
+  await post(`${o}/api/comments`, comment());
+  preview.release();
+  rmSync(file);
+  writeFileSync(join(design, "about.html"), "<p>about</p>");
+  const { screens, comments, releases } = await state(o, "?screen=landing");
+  assert.deepEqual([screens, comments.length, releases], [["about"], 1, [1]]);
+  preview.release();
+  assert.deepEqual((await state(r, "?screen=landing")).comments, [], "a reviewer has the last release only");
+});
+
 test("a comment the owner writes on an older release says so, a reviewer's always names the last one", async () => {
   preview.release();
   preview.release();
@@ -975,5 +986,5 @@ test("a comment the owner writes on an older release says so, a reviewer's alway
   assert.deepEqual(await seen(o, { release: 1 }), { kind: "release", number: 1 });
   assert.equal((await seen(o, {})).kind, "revision");
   assert.deepEqual(await seen(r, { release: 1 }), { kind: "release", number: 2 });
-  for (const release of [3, 0, "1", {}]) assert.equal((await post(`${o}/api/comments`, comment({ release }))).status, 400, String(release));
+  for (const release of [3, 0, "1", {}, { toString: null }]) assert.equal((await post(`${o}/api/comments`, comment({ release }))).status, 400, JSON.stringify(release));
 });

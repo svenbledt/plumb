@@ -80,7 +80,7 @@ test("a moment that is not one is refused, and a reader takes it for none", () =
     { animations: [{ selector: "p", pseudo: "before", name: "", time: 0 }] }, { animations: [{ selector: "p", pseudo: null, name: 4, time: 0 }] },
     { animations: [{ selector: "p", pseudo: null, name: "", time: 1e10 }] }, { animations: Array(101).fill(MOMENT.animations[0]) },
     { media: [{ selector: "video", time: -1 }] }, { media: Array(21).fill(MOMENT.media[0]) },
-    { state: {} }, { state: "x".repeat(4001) }, { state: "{not json" },
+    { state: {} }, { state: "x".repeat(4001) }, { state: JSON.stringify("\u754c".repeat(1400)) }, { state: "{not json" },
   ];
   for (const change of wrong) {
     assert.throws(() => makeComment([], fields({ moment: { ...MOMENT, ...change } })), refused("invalid"), JSON.stringify(change));

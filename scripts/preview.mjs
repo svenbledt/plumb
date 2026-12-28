@@ -731,16 +731,21 @@ const RUN = {
     if (!comment) throw new CliError(NO_COMMENT);
     const moment = readMoment(comment.moment);
     if (moment === null) throw new CliError("that comment has no moment: it was written before Plumb 0.9.0, or the design did not answer");
-    const { screen } = comment;
-    if (!(await expect(state, "state")).screens.includes(screen)) throw new CliError(`the design has no screen ${screen} any more`);
+    const { screen, seen } = comment;
+    const { screens, releases } = await expect(state, `state?${new URLSearchParams({ screen })}`);
+    const older = !now && seen.kind === "release";
+    if (older && !releases.includes(seen.number)) throw new CliError("the version that comment was written on is no longer kept; add --now for the same view in the design as it is");
+    if (!older && !screens.includes(screen)) throw new CliError(`the design has no screen ${screen} any more`);
     const browser = findBrowser();
     if (browser === null) throw new CliError("no Chrome, Edge or Chromium found; set PLUMB_BROWSER to a browser's path");
     const address = `${state.url}#${new URLSearchParams({ screen, look: id, ...(now && { now: "1" }) })}`;
     const size = [Math.round(moment.width), Math.round(moment.height)];
     const file = join(resolve(folder), `${now ? `${id}-now` : id}-${size.join("x")}.png`);
     // The page says so itself, once the design stands at the moment.
-    if (!(await photograph(browser, address, file, size, "document.body?.dataset.shown === 'true'"))) throw new CliError("the design did not come to that view in time; try again");
+    const shown = await photograph(browser, address, file, size, "document.body?.dataset.shown");
+    if (!shown) throw new CliError("the design did not come to that view in time; try again");
     print(`look: ${file}`);
+    if (shown !== "whole") print("  not all of the view came back: the page is shorter, or a part or a video of it is missing");
   },
 };
 

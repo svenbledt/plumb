@@ -169,6 +169,69 @@ describe("the moment of a comment", { skip: browserPath === null && "no browser 
     await page.untilInDesign("scrollY === 1800");
   });
 
+  // What the design says once it stands at a moment, which the page puts down for whoever takes a picture.
+  const listen = () => page.run("(window.heard = [], addEventListener('message', ({ data }) => data?.plumb === 'shown' && heard.push(data)), 0)");
+  const heard = async () => {
+    await page.until("heard.length > 0");
+    return page.run("heard[0]");
+  };
+  const EMPTY = { ...MOMENT, y: 0, scrolled: [], animations: [], state: null };
+
+  test("a part that fills up later gets to its place before the view counts as shown", async () => {
+    design("<div id='list' style='height: 100px; width: 200px; overflow: auto'><div id='fill'></div></div><script>setTimeout(() => (fill.style.cssText = 'height: 1000px; width: 900px'), 1200)</script>");
+    await show();
+    await listen();
+    await page.inDesign("(fill.style.cssText = '', setTimeout(() => (fill.style.cssText = 'height: 1000px; width: 900px'), 1200), 0)");
+    await tell({ plumb: "show", moment: { ...EMPTY, scrolled: [{ selector: "#list", x: 60, y: 120 }] }, selector: null, last: true, turn: 7 });
+    assert.deepEqual(await heard(), { plumb: "shown", turn: 7, whole: true });
+    assert.deepEqual(await page.inDesign("[list.scrollLeft, list.scrollTop]"), [60, 120]);
+  });
+
+  test("a part that is gone holds up nothing else, and the view is not called whole", async () => {
+    await show();
+    await listen();
+    await tell({ plumb: "show", moment: { ...EMPTY, y: 1800, scrolled: [{ selector: "#gone", x: 0, y: 120 }] }, selector: null, last: true, turn: 1 });
+    await page.untilInDesign("scrollY === 1800");
+    await page.inDesign("scrollTo(0, 500)");
+    await sleep(300);
+    assert.equal(await page.inDesign("scrollY"), 500, "the user can look around");
+    assert.equal((await heard()).whole, false);
+  });
+
+  test("a view counts as shown once the design says that it has drawn its own state", async () => {
+    design("<h1>Bread</h1><script>let give; addEventListener('plumb:show', ({ detail }) => (detail.ready = new Promise((done, fail) => (give = detail.state === 'broken' ? fail : done))))</script>");
+    await show();
+    await listen();
+    await tell({ plumb: "show", moment: { ...EMPTY, state: '"kiln"' }, selector: null, last: true, turn: 1 });
+    await sleep(600);
+    assert.deepEqual(await page.run("heard"), []);
+    await page.inDesign("(give(), 0)");
+    assert.equal((await heard()).whole, true);
+    await page.run("(heard.length = 0)");
+    await tell({ plumb: "show", moment: { ...EMPTY, state: '"broken"' }, selector: null, last: true, turn: 2 });
+    await page.inDesign("(give(), 0)");
+    assert.deepEqual(await heard(), { plumb: "shown", turn: 2, whole: false });
+  });
+
+  // Four seconds of silence, which every browser can play.
+  const silence = () => {
+    const sound = Buffer.alloc(44 + 32_000, 128);
+    sound.write("RIFF", 0); sound.writeUInt32LE(36 + 32_000, 4); sound.write("WAVEfmt ", 8); sound.writeUInt32LE(16, 16);
+    sound.writeUInt16LE(1, 20); sound.writeUInt16LE(1, 22); sound.writeUInt32LE(8000, 24); sound.writeUInt32LE(8000, 28);
+    sound.writeUInt16LE(1, 32); sound.writeUInt16LE(8, 34); sound.write("data", 36); sound.writeUInt32LE(32_000, 40);
+    return `data:audio/wav;base64,${sound.toString("base64")}`;
+  };
+
+  test("a sound that is only loaded when it is played gets to its time too", async () => {
+    design(`<audio id="clip" controls preload="none" src="${silence()}"></audio>`);
+    await show();
+    assert.equal(await page.inDesign("clip.readyState"), 0);
+    await listen();
+    await tell({ plumb: "show", moment: { ...EMPTY, media: [{ selector: "#clip", time: 3.2 }] }, selector: null, last: true, turn: 1 });
+    assert.equal((await heard()).whole, true);
+    assert.deepEqual(await page.inDesign("[Math.round(clip.currentTime * 10), clip.paused]"), [32, true]);
+  });
+
   test("a crowded page's moment still fits, with what is in the window kept first", async () => {
     const dots = Array.from({ length: 400 }, (_, index) => `<i class="a-rather-long-name-for-a-dot" style="display: block; height: 40px; animation: turn 9s infinite">${index}</i>`).join("");
     design(`<style>@keyframes turn { to { rotate: 1turn } }</style><main><section><div>${dots}</div></section></main>`);
@@ -240,6 +303,50 @@ describe("the moment of a comment", { skip: browserPath === null && "no browser 
     await type("Too dark");
     await send();
     assert.equal((await sent()).moment, null);
+  });
+
+  // A design that is slow to answer: what the page asks it for is kept until the test answers in its place.
+  const SLOW = "<h1>Bread</h1><script>window.asked = []; addEventListener('message', (event) => { if (event.data?.plumb !== 'save') return; event.stopImmediatePropagation(); asked.push(event.data); })</script>";
+  const answer = (index, y) => page.inDesign(`(parent.postMessage({ ...asked[${index}], plumb: "saved", moment: ${JSON.stringify({ ...MOMENT, y })} }, "*"), 0)`);
+  const openOther = () => page.run("(() => { const list = document.getElementById('screens'); list.value = 'other'; list.dispatchEvent(new Event('change', { bubbles: true })); })()");
+
+  test("a late answer to a comment that was given up is not taken for the next one's", async () => {
+    design(SLOW);
+    await show();
+    for (const words of ["A", "", "B"]) await type(words);
+    await page.untilInDesign("asked.length === 2");
+    await answer(0, 111);
+    await answer(1, 222);
+    await sleep(100);
+    await send();
+    assert.equal((await sent()).moment.y, 222);
+  });
+
+  test("a comment belongs to the screen it was sent on, also when another is opened meanwhile", async () => {
+    design(SLOW);
+    design("<h1>Other</h1>", "other");
+    await show();
+    await type("Too dark");
+    await send();
+    await openOther();
+    const { text, moment } = await sent();
+    assert.deepEqual([text, moment], ["Too dark", null]);
+  });
+
+  test("a view kept on one screen is not sent with a comment on the one a link leads to", async () => {
+    design("<h1>Other</h1>", "other");
+    await show();
+    await scrollDesign(1800);
+    await type("T");
+    await sleep(200);
+    await page.inDesign("(setTimeout(() => (location.href = 'other.html')), 0)");
+    await page.untilInDesign("document.querySelector('h1').textContent === 'Other' && document.readyState === 'complete'");
+    await sleep(300);
+    await type("Too dark");
+    await send();
+    await page.until("document.getElementById('notice').textContent === 'Sent.'");
+    const { comments } = await (await fetch(`${preview.ownerUrl}api/state?screen=other`)).json();
+    assert.equal(comments[0].moment.y, 0);
   });
 
   // ---------- opened again ----------
@@ -391,6 +498,12 @@ describe("the moment of a comment", { skip: browserPath === null && "no browser 
     await page.untilInDesign("scrollY === 1800 && innerWidth === 900 && innerHeight === 600");
     const box = "(({ x, y, width, height }) => [x, y, width, height])(document.getElementById('design').getBoundingClientRect())";
     assert.deepEqual(await page.run(box), [0, 0, 900, 600]);
+    await page.until("document.body.dataset.shown === 'whole'");
+    // As from the design that stood here before this one was loaded.
+    await page.run("(delete document.body.dataset.shown)");
+    await page.inDesign("(parent.postMessage({ plumb: 'shown', turn: 0, whole: true }, '*'), 0)");
+    await sleep(200);
+    assert.equal(await page.run("document.body.dataset.shown ?? null"), null);
     assert.equal(await page.run("document.querySelector('.panel').offsetParent === null && document.querySelector('.bar').offsetParent === null"), true);
     await page.close();
     await show(`#screen=landing&look=${id}&now=1`);

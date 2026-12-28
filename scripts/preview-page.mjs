@@ -66,6 +66,8 @@ function pageScript(readPin, readMoment) {
   let shown = null;
   let scrollY = 0;
   let restoring = false;
+  // Counts the designs loaded into the frame, so that a word from the one before is not taken for this one's.
+  let loads = 0;
   let spoke = false;
   let loaded = false;
   let checking = null;
@@ -74,7 +76,9 @@ function pageScript(readPin, readMoment) {
   // The moment of the comment being written: of the press when it points at a place, else of its first letter.
   let pressed = null;
   let written = null;
-  let answerMoment = () => {};
+  // Who waits for a moment, by the number it was asked for with: a busy design answers late.
+  const askers = new Map();
+  let asks = 0;
   // The comment whose moment is shown, and the older releases that can show one.
   let held = null;
   let releases = [];
@@ -165,7 +169,9 @@ function pageScript(readPin, readMoment) {
     }
     const shared = state.release > 0 ? `Reviewers see version ${state.release}.` : "Reviewers see nothing yet.";
     byId("version").textContent = state.role === "owner" && !hosted ? `Working copy. ${shared}` : revision > 0 ? `Version ${revision}` : "Design preview";
-    const next = screens.includes(screen) ? screen : screens.includes("index") ? "index" : (screens[0] ?? null);
+    // A picture may be of a screen that only an older release still has.
+    const kept = look !== null && (state.releases ?? []).length > 0;
+    const next = kept || screens.includes(screen) ? screen : screens.includes("index") ? "index" : (screens[0] ?? null);
     document.body.classList.toggle("empty", next === null);
     if (next !== screen) return openScreen(next);
     showScreens();
@@ -198,7 +204,7 @@ function pageScript(readPin, readMoment) {
     if (pointing) setPointing(false);
     screen = next;
     comments = [];
-    draft = null;
+    draft = pressed = written = null;
     holdMoment(null);
     missing = new Set();
     scrollY = 0;
@@ -216,6 +222,7 @@ function pageScript(readPin, readMoment) {
   // Replaced, not set as the frame's src: that would add a step to the browser's history on every change.
   function loadDesign() {
     shown = revision;
+    loads += 1;
     restoring = true;
     // It was of the version before.
     pressed = written = null;
@@ -253,7 +260,7 @@ function pageScript(readPin, readMoment) {
 
   // Back to where the page was, or to the moment that is shown. `last`: all of the design is there now.
   function place(last = false) {
-    if (held) tellDesign({ plumb: "show", moment: held.moment, selector: held.selector, last });
+    if (held) tellDesign({ plumb: "show", moment: held.moment, selector: held.selector, last, turn: loads });
     else if (restoring) tellDesign({ plumb: "scroll", y: scrollY });
   }
 
@@ -293,9 +300,9 @@ function pageScript(readPin, readMoment) {
     if (data.plumb === "loaded") checking === null ? (loaded = true) : stopChecking();
     if (data.plumb === "scroll" && !restoring && Number.isFinite(data.y)) scrollY = Math.max(0, data.y);
     if (data.plumb === "pointed" && pointing) pointed(data.pin, data.moment);
-    if (data.plumb === "saved") answerMoment(readMoment(data.moment));
+    if (data.plumb === "saved") askers.get(data.ask)?.(readMoment(data.moment));
     // Whoever takes a picture of the moment waits for this.
-    if (data.plumb === "shown" && held) document.body.dataset.shown = "true";
+    if (data.plumb === "shown" && held && data.turn === loads) document.body.dataset.shown = data.whole === true ? "whole" : "partly";
     if (data.plumb === "pins" && Array.isArray(data.missing)) {
       // Only the design answers, so it is there after all.
       if (frame.hidden) showDesign(true);
@@ -318,11 +325,13 @@ function pageScript(readPin, readMoment) {
 
   // The design's moment now, or null when it is too busy to say.
   function askMoment() {
+    asks += 1;
+    const ask = asks;
     return new Promise((done) => {
-      answerMoment = done;
+      askers.set(ask, done);
       setTimeout(done, MESSAGE_MS, null);
-      tellDesign({ plumb: "save" });
-    });
+      tellDesign({ plumb: "save", ask });
+    }).finally(() => askers.delete(ask));
   }
 
   function holdMoment(next) {
@@ -623,10 +632,11 @@ function pageScript(readPin, readMoment) {
         notice.textContent = "Write a comment first.";
         return text.focus();
       }
-      const moment = pressed ?? (await written) ?? (await askMoment());
-      // Left out for the design as it is, which the server knows the number of.
-      const release = held?.release ?? undefined;
-      const { value, trouble } = await send("POST", "api/comments", { screen, author, text: words, pin: draft, moment, release });
+      // Put down before anything is waited for, since another screen may be open by then. The release is left out for the
+      // design as it is, which the server knows the number of.
+      const about = { screen, author, text: words, pin: draft, release: held?.release ?? undefined };
+      const moment = pressed ?? (await written) ?? (screen === about.screen ? await askMoment() : null);
+      const { value, trouble } = await send("POST", "api/comments", { ...about, moment });
       notice.textContent = trouble ?? "Sent.";
       if (trouble) return;
       text.value = "";

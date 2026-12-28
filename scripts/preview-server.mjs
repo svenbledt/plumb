@@ -362,8 +362,9 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
 
   // Null when there is no such release that is Plumb's own. Looked at each time, as the folder may be swapped.
   function releaseDir(number) {
+    if (!Number.isInteger(number) || number < 1 || !ownReleases()) return null;
     const release = join(releasedDir, String(number));
-    return Number.isInteger(number) && number > 0 && ownReleases() && isOwnFolder(release) ? release : null;
+    return isOwnFolder(release) ? release : null;
   }
 
   const servedDir = (role) => (role === "owner" ? designDir : releaseDir(releaseNumber));
@@ -381,9 +382,11 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
     hosted.refresh();
     const screens = screensIn(servedDir(role));
     const screen = new URLSearchParams(query).get("screen");
-    const comments = screens.includes(screen) ? loadScreen(plumbDir(), screen).comments : [];
+    const releases = role === "owner" ? releasesWith(screen) : [];
+    // An older release can still show a screen that is no longer in the design.
+    const comments = screens.includes(screen) || releases.length > 0 ? loadScreen(plumbDir(), screen).comments : [];
     if (role === "reviewer") return { role, run, revision: releaseNumber, screens, comments };
-    return { role, run, revision, screens, comments, share: sharing.current(), release: releaseNumber, releases: releasesWith(screen) };
+    return { role, run, revision, screens, comments, share: sharing.current(), release: releaseNumber, releases };
   }
 
   function comment(role, { screen, author, text, pin, moment, release }) {

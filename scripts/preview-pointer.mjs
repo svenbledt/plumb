@@ -290,17 +290,29 @@ function designScript() {
 
   function holdMedia(medium) {
     medium.pause();
-    const at = medium.readyState > 0 ? held.media.findIndex(({ selector }) => find(selector) === medium) : -1;
-    if (at !== -1) medium.currentTime = held.media.splice(at, 1)[0].time;
+    const at = held.media.findIndex(({ selector }) => find(selector) === medium);
+    if (at === -1) return;
+    if (medium.readyState > 0) medium.currentTime = held.media.splice(at, 1)[0].time;
+    else if (medium.networkState === medium.NETWORK_IDLE && medium.preload !== "auto") {
+      // It would load only once somebody plays it.
+      medium.preload = "auto";
+      medium.load();
+    }
   }
 
-  // Again until the page is as tall as it was, then never, so that the user can look around.
+  // Scrolls the window, or the part that is named, and says whether it got there.
+  function put({ selector, x, y }) {
+    const part = selector === null ? window : find(selector);
+    if (part === null) return false;
+    part.scrollTo({ left: x, top: y, behavior: "instant" });
+    return Math.abs((part.scrollX ?? part.scrollLeft) - x) < 1 && Math.abs((part.scrollY ?? part.scrollTop) - y) < 1;
+  }
+
+  // Each place again until there is room to scroll that far, then never, so that the user can look around.
   function reach() {
-    const { x, y, scrolled, selector } = held;
-    window.scrollTo({ left: x, top: y, behavior: "instant" });
-    for (const one of scrolled) find(one.selector)?.scrollTo({ left: one.x, top: one.y, behavior: "instant" });
-    held.reached = Math.abs(window.scrollY - y) < 1 || performance.now() > held.until;
-    const marked = held.reached && selector ? find(selector) : null;
+    held.places = held.places.filter((place) => !put(place));
+    held.reached = held.places.length === 0 || performance.now() > held.until;
+    const marked = held.reached && held.selector ? find(held.selector) : null;
     // The design may have changed since. A part with no box, such as a closed menu's, has no place to go to.
     if (marked && marked.getClientRects().length > 0 && !inWindow(marked)) marked.scrollIntoView({ block: "center", behavior: "instant" });
   }
@@ -314,25 +326,33 @@ function designScript() {
     requestAnimationFrame(hold);
   }
 
-  // Said two frames after all of it is in place, when it has been drawn.
+  // Said two frames after all of it is in place, when it has been drawn. What has not come in time leaves the view less
+  // than whole. A design that draws itself has no such limit: only it knows when its frame is there.
   function tellShown() {
-    const coming = document.fonts.status === "loading" || [...document.querySelectorAll("video")].some(({ seeking }) => seeking);
-    if (coming && performance.now() < held.until) return;
+    const moving = document.fonts.status === "loading" || [...document.querySelectorAll("video")].some(({ seeking }) => seeking);
+    const coming = moving || held.places.length > 0 || held.media.length > 0;
+    if (held.drawing || (coming && performance.now() < held.until)) return;
     held.still += 1;
-    if (held.still === 3) tell({ plumb: "shown" });
+    if (held.still === 3) tell({ plumb: "shown", turn: held.turn, whole: !coming && !held.failed });
   }
 
   // Told twice, like the scroll position: once the design runs, and once all of it is there.
-  function showMoment({ scrollbar, x, y, scrolled, animations, media, state }, selector, last) {
+  // `turn` goes back with the answer, so that the page knows which design it is from.
+  function showMoment({ scrollbar, x, y, scrolled, animations, media, state }, selector, last, turn) {
     const first = held === null;
-    held = {
-      x, y, scrolled, selector, animations: [...animations], media: [...media],
-      times: new Map(), ended: new Set(), reached: false, until: performance.now() + REACH_MS, last, still: 0,
+    const now = {
+      places: [{ selector: null, x, y }, ...scrolled], selector, animations: [...animations], media: [...media],
+      times: new WeakMap(), ended: new Set(), reached: false, until: performance.now() + REACH_MS, turn, still: 0,
+      // What has loaded stays so: the two may arrive the other way round.
+      last: last || held?.last === true, drawing: true, failed: false,
     };
+    held = now;
     // A phone's scrollbar takes no room, and text wraps differently beside one that does.
     if (first && scrollbar === 0) adopt("html { scrollbar-width: none !important }");
     reach();
-    announce("show", { state: JSON.parse(state) });
+    const detail = { state: JSON.parse(state), ready: null };
+    announce("show", detail);
+    Promise.resolve(detail.ready).catch(() => (now.failed = true)).then(() => (now.drawing = false));
     if (first) hold();
     refresh();
   }
@@ -432,8 +452,8 @@ function designScript() {
     if (data.plumb === "point") data.on === true ? startPointing() : stopPointing();
     if (data.plumb === "pins" && Array.isArray(data.pins)) setMarks(data.pins);
     if (data.plumb === "scroll" && Number.isFinite(data.y) && data.y >= 0) window.scrollTo({ top: data.y, behavior: "instant" });
-    if (data.plumb === "save") tell({ plumb: "saved", moment: saveMoment() });
-    if (data.plumb === "show" && data.moment) showMoment(data.moment, data.selector, data.last === true);
+    if (data.plumb === "save") tell({ plumb: "saved", ask: data.ask, moment: saveMoment() });
+    if (data.plumb === "show" && data.moment) showMoment(data.moment, data.selector, data.last === true, data.turn);
   });
   window.addEventListener("scroll", onMove, { capture: true, passive: true });
   window.addEventListener("resize", onMove);

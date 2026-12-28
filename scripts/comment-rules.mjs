@@ -85,6 +85,7 @@ export function readMoment(value) {
   const within = (number, min, max) => Number.isFinite(number) && number >= min && number <= max;
   const isText = (text, min, max) => typeof text === "string" && text.length >= min && text.length <= max;
   const isPlace = (number) => within(number, -1e7, 1e7);
+  const bytesOf = (text) => new TextEncoder().encode(text).length;
   const { width, height, scrollbar, dark, x, y, scrolled, animations, media, state } = value ?? {};
   const list = (items, most, isRight, copy) =>
     Array.isArray(items) && items.length <= most && items.every((one) => isText(one?.selector, 1, 499) && isRight(one)) ? items.map(copy) : null;
@@ -101,8 +102,8 @@ export function readMoment(value) {
   };
   const right =
     within(width, 100, 8000) && within(height, 1, 8000) && within(scrollbar, 0, 100) && typeof dark === "boolean" && isPlace(x) && isPlace(y) &&
-    moment.scrolled && moment.animations && moment.media && (state === null || isText(state, 1, 4000));
-  if (!right || new TextEncoder().encode(JSON.stringify(moment)).length > 8192) return null;
+    moment.scrolled && moment.animations && moment.media && (state === null || (isText(state, 1, 4000) && bytesOf(state) <= 4000));
+  if (!right || bytesOf(JSON.stringify(moment)) > 8192) return null;
   try {
     JSON.parse(state);
   } catch {

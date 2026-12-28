@@ -848,6 +848,7 @@ test("look says what is missing: a server, the comment, its moment, the screen, 
   const out = join(project, "shots");
   refused(await run(["look", kept, out]), 3, "no preview server is running; start one with: node preview.mjs serve");
   await serve();
+  await run(["release"]);
   refused(await run(["look", "c0000000", out]), 1, "no comment has that id");
   refused(await run(["look", bare, out]), 1, "that comment has no moment: it was written before Plumb 0.9.0, or the design did not answer");
   // Windows tells names apart by neither case nor order, so they are taken out instead of set to another folder.
@@ -855,7 +856,9 @@ test("look says what is missing: a server, the comment, its moment, the screen, 
   if (process.platform === "win32") assert.match((await run(["look", kept, out], nowhere)).stderr, /^no Chrome, Edge or Chromium found/);
   rmSync(join(project, "design", "landing.html"));
   writeFileSync(join(project, "design", "other.html"), "<p>other</p>");
-  refused(await run(["look", kept, out]), 1, "the design has no screen landing any more");
+  refused(await run(["look", kept, out, "--now"]), 1, "the design has no screen landing any more");
+  rmSync(join(plumbDir, "released", "1"), { recursive: true });
+  refused(await run(["look", kept, out]), 1, "the version that comment was written on is no longer kept; add --now for the same view in the design as it is");
   assert.equal(existsSync(out), false);
 });
 
@@ -899,6 +902,19 @@ test("look writes a picture of the moment at its size, in its release and in the
     assert.deepEqual([pixel.at(5, 5), pixel.at(385, 340)], [top, top], name);
     assert.deepEqual([pixel.at(5, 360), pixel.at(385, 695)], [[0, 0, 255], [0, 0, 255]], name);
   }
+});
+
+test("look opens a release that still has a screen the design has lost", { skip: findBrowser() === null && "no browser on this machine" }, async () => {
+  writeFileSync(join(project, "design", "landing.html"), "<!doctype html><style>html { background: #0000ff }</style>");
+  await serve();
+  await run(["release"]);
+  rmSync(join(project, "design", "landing.html"));
+  writeFileSync(join(project, "design", "index.html"), "<p>index</p>");
+  // The page is not as long as it was said to be, so not all of the view can come back.
+  const { id } = leave("look", { moment: { ...MOMENT, width: 600, height: 400, y: 900, animations: [], media: [], state: null } });
+  const file = join(project, "shots", `${id}-600x400.png`);
+  assertRun(await run(["look", id, join(project, "shots")]), 0, `look: ${file}\n  not all of the view came back: the page is shorter, or a part or a video of it is missing\n`);
+  assert.deepEqual(pixelsOf(readFileSync(file)).at(300, 200), [0, 0, 255]);
 });
 
 // Headless time runs ahead of a design in a process of its own, so a picture taken by the clock shows the page's top.
