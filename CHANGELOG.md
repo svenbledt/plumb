@@ -2,6 +2,23 @@
 
 Releases follow semantic versioning; `.claude/rules/releases.md` says what counts as patch, minor and major.
 
+## 0.8.0 - 2026-12-28
+
+Plumb now supports the full spectrum of depth, parallax, and 3D scrolling worlds natively, plus an interactive showcase deployed to GitHub Pages.
+
+- `skills/design/techniques.md` routes into three focused on-demand guides: `depth-and-scroll.md` (rate-differential
+  parallax, sticky scenes, scrollytelling data narratives), `parallax-webgl.md` (layered 2.5D transparent-PNG Three.js
+  scenes with `SRGBColorSpace` and WebGPU/TSL parallax occlusion mapping), and `scroll-world.md` (continuous
+  scroll-scrubbed 3D worlds with the 3-piece chain, seam rule, backend-agnostic capability checks and live generator
+  recommendations, and a two-stage storyboard-first workflow).
+- `scripts/scroll-media.mjs` wraps `ffmpeg` and `ffprobe` safely via `PATH` for `probe` (including keyframe interval),
+  true-EOF `frame`, SSIM `verify-seam`, scrub-friendly `encode`, and `poster`.
+- `scripts/scroll-world-engine.js` ships a zero-dependency, browser-tested scroll-as-playhead runtime supporting
+  storyboard mode, blob-preloaded video scrubbing, mobile 9:16 switching, and `prefers-reduced-motion` still chapters.
+- `scripts/doctor.mjs` and `plumb:setup` report optional `ffmpeg`/`ffprobe` availability for 3D scrolling worlds.
+- Added `examples/plumb-showcase.html`, `docs/images/plumb-showcase.mp4`, and `.github/workflows/pages.yml` to publish
+  the interactive showcase via GitHub Pages.
+
 ## 0.7.0 - 2026-12-26
 
 A design can be hosted on the user's own Cloudflare account, so that its link works while their machine is off.
