@@ -18,6 +18,7 @@ const MAX_SIZES = 8;
 const TIMEOUT_MS = 45000;
 const READY_MS = 30000;
 const START_MS = 15000;
+const CLOSE_MS = 3000;
 const STILL_TRIES = 12;
 const PAGE_BUDGET_MS = 5000;
 // A framed page starts loading after its frame, so an app that fetches data needs longer to leave its loading state.
@@ -212,9 +213,19 @@ export function takeScreenshots(browser, url, outputDir, sizes, name = "screen")
   return written;
 }
 
-// A picture of a page that says itself when it is ready: `ready` is an expression that is true in it by then. The browser
-// is driven over a pipe, because one that is only given an address goes by a clock that runs ahead of slow pages. Says
-// whether there is a picture, and leaves none that was taken too early.
+// Waits for a browser that was asked to close, and ends one that does not, or it would keep the command from ending.
+export async function endBrowser(child, ended, graceMs = CLOSE_MS) {
+  const isOver = () => Promise.race([ended.then(() => true), sleep(graceMs, false, { ref: false })]);
+  if (await isOver()) return;
+  child.kill("SIGKILL");
+  await isOver();
+  child.stdio.forEach((pipe) => pipe?.destroy());
+  child.unref();
+}
+
+// A picture of a page that says itself when it is ready: `ready` is an expression that has a value in it by then. The
+// browser is driven over a pipe, because one that is only given an address goes by a clock that runs ahead of slow pages.
+// Returns that value when there is a picture, else false, and leaves none that was taken too early.
 export async function photograph(browser, url, outputPath, [width, height], ready, waitMs = READY_MS) {
   // One of an earlier run must not pass for this one's.
   rmSync(outputPath, { force: true });
@@ -224,7 +235,7 @@ export async function photograph(browser, url, outputPath, [width, height], read
     "--remote-debugging-pipe", `--user-data-dir=${profileDir}`, "about:blank",
   ], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
   const ended = new Promise((done) => child.once("close", done).once("error", done));
-  const limit = setTimeout(() => child.kill(), waitMs + START_MS);
+  const limit = setTimeout(() => child.kill("SIGKILL"), waitMs + START_MS);
   const waiting = new Map();
   let rest = "";
   let count = 0;
@@ -248,7 +259,7 @@ export async function photograph(browser, url, outputPath, [width, height], read
     const call = (method, params) => send(method, params, session.sessionId);
     await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     await call("Page.navigate", { url });
-    const isReady = async () => (await call("Runtime.evaluate", { expression: ready, returnByValue: true }))?.result?.value === true;
+    const isReady = async () => (await call("Runtime.evaluate", { expression: ready, returnByValue: true }))?.result?.value || false;
     for (const end = Date.now() + waitMs; !(await isReady()); await sleep(100)) if (Date.now() > end || child.exitCode !== null) return false;
     // What a design still draws comes in now. One that never stands still is taken as it is after a while.
     let picture = null;
@@ -257,14 +268,14 @@ export async function photograph(browser, url, outputPath, [width, height], read
       before = picture;
       picture = (await call("Page.captureScreenshot", { format: "png" }))?.data ?? null;
     }
-    if (picture === null || !(await isReady())) return false;
+    const said = await isReady();
+    if (picture === null || !said) return false;
     mkdirSync(dirname(outputPath), { recursive: true });
     writeFileSync(outputPath, Buffer.from(picture, "base64"));
-    return true;
+    return said;
   } finally {
     send("Browser.close");
-    await Promise.race([ended, sleep(3000, null, { ref: false })]);
-    child.kill();
+    await endBrowser(child, ended);
     clearTimeout(limit);
     removeProfile(profileDir);
   }
