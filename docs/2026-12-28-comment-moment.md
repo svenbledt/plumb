@@ -41,7 +41,8 @@ The preview can read scrolling, animations and videos from any page. It cannot l
 variables, so a design that draws its frames itself answers two events on `window`:
 
 - `plumb:save`: put what the frame depends on in `event.detail.state`.
-- `plumb:show`: go to `event.detail.state` at once and stay there. It may come more than once.
+- `plumb:show`: go to `event.detail.state` at once and stay there. It may come more than once. A promise put in
+  `event.detail.ready` says when the frame is drawn, for whoever takes a picture of it.
 
 Outside the preview nobody sends them. There is none for playing on: the design is loaded anew for every moment and after
 it, because an entrance animation that is over is gone from a page and could not be shown again.
@@ -67,9 +68,15 @@ For the agent, `preview.mjs look <id> <folder>` writes a picture of the moment a
 is. `preview.mjs comments` prints one line about it, of numbers only.
 
 A picture that shows the wrong frame is worse than none, because the comment is judged by it. So the design says when it
-stands at the moment (all of it loaded, its fonts and videos there, two frames drawn), the page notes that, and `look`
-drives the browser itself and waits for it, or fails. Its first version went by the headless browser's own clock, which runs
-ahead of a design in a process of its own: 25 of 72 pictures showed the top of the page. After the change none of 72 did.
+stands at the moment (all of it loaded, every place scrolled to, its fonts and videos there, its own `ready` settled, two
+frames drawn), the page notes that, and `look` drives the browser itself and waits for it, or fails. What has not come
+after five seconds, such as a part that is gone from the design, is not waited for; the picture is taken and `look` says
+that not all of the view came back. When the version is no longer kept, `look` refuses and names `--now`, so that today's
+design is never taken for the one the writer saw. A screen that only an older release still has can be pictured from it; on
+the owner's page it is not listed, as before, and neither are its comments.
+
+The first version of `look` went by the headless browser's own clock, which runs ahead of a design in a process of its
+own: 25 of 72 pictures showed the top of the page. After the change none of 72 did.
 
 ## Approaches
 
@@ -94,7 +101,8 @@ On 2026-12-28, on Windows 11 with Node 24 and Edge; the agents ran headless, wit
   pixel, on three places of the way, and so was the project chosen on the page.
 - **Claude Code**: a reviewer's "This looks broken here, I can't read it" on a page whose fault shows for two seconds only. It
   took the picture, found the fault, quoted the comment and asked. After the yes it compared with `--now`, released, replied
-  and resolved. Asked for a canvas in another design, it answered both events without being told to.
+  and resolved. Asked for a canvas in another design, it answered both events without being told to, and in a
+  second run, once the skill named it, gave `ready` as well.
 - **Antigravity**: the same comment, with the preview started in a terminal of the tester's. It took the picture, found the
   fault, named **Show view** and asked. A preview it started itself did not stay, as before.
 - Not tried: a person using **Show view** by hand, a hosted page at Cloudflare with this version (the tests run its code

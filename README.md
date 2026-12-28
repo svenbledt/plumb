@@ -90,9 +90,10 @@ at it at desktop or phone width, and point at the part you mean.
 ![The preview as its host sees it: a pottery studio's design on the left with two numbered markers on it, and on the right the comments they belong to, an answer from Plumb, and Show view, Reply, Resolve and Delete under each comment](docs/images/preview-host.png)
 
 A comment also keeps the view it was written in: how far the page was scrolled, how large the window was, and where its
-animations and videos stood. **Show view** puts the design back to that, in the version its writer saw, and lets you
-switch to the current one. So "this looks wrong here" on a page that moves can be looked at instead of guessed at, by
-you and by Plumb.
+animations and videos stood. **Show view** puts the design back to that. A comment on a released version opens in that
+version while it is one of the last ten, with a switch to the current one. Your own comments on the working copy open in
+the design as it is now, and a hosted page shows every view in its newest version. So "this looks wrong here" on a page
+that moves can be looked at instead of guessed at, by you and by Plumb.
 
 There are two links. The one above is yours alone. The people you [share the design](#sharing-a-design) with get the
 other: they see the last released version, read the comments and write their own, and cannot reply to, resolve or delete
