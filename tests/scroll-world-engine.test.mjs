@@ -73,6 +73,18 @@ test("scroll-world-engine drives storyboard chapters, reduced motion, and mobile
         ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} }
         : orig(q);
     }
+    if (params.get("mobile") === "1") {
+      const orig = window.matchMedia.bind(window);
+      window.matchMedia = (q) => q.includes("max-width")
+        ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} }
+        : orig(q);
+    }
+    window.__fetchCounts = {};
+    const origFetch = window.fetch.bind(window);
+    window.fetch = async (url, init) => {
+      window.__fetchCounts[url] = (window.__fetchCounts[url] || 0) + 1;
+      return origFetch(url, init);
+    };
     const world = createScrollWorld({
       container: document.getElementById("stage"),
       mode: params.get("mode") || "storyboard",
@@ -80,7 +92,7 @@ test("scroll-world-engine drives storyboard chapters, reduced motion, and mobile
       chapters: [
         { id: "one", src: "/one-desk.mp4", mobileSrc: "/one-mob.mp4", poster: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" },
         { id: "two", src: "/two-desk.mp4", poster: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" },
-        { id: "three", src: "/three-desk.mp4", poster: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" },
+        { id: "three", src: "/missing.mp4", poster: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" },
       ],
     });
     window.__world = world;
@@ -92,6 +104,16 @@ test("scroll-world-engine drives storyboard chapters, reduced motion, and mobile
     if (req.url?.startsWith("/engine.js")) {
       res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
       res.end(engineSource);
+      return;
+    }
+    if (req.url?.startsWith("/missing.mp4")) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+    if (req.url?.endsWith(".mp4")) {
+      res.writeHead(200, { "Content-Type": "video/mp4" });
+      res.end(Buffer.from("fake-mp4-bytes"));
       return;
     }
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -120,7 +142,27 @@ test("scroll-world-engine drives storyboard chapters, reduced motion, and mobile
     assert.equal(activeDom, "three");
 
     await page.run("window.__world.destroy()");
+    const mediaAfterDestroy = await page.run('document.querySelector("[data-scroll-world-media]")');
+    assert.equal(mediaAfterDestroy, null);
     await page.close();
+
+    const mobilePage = await browser.open(`http://127.0.0.1:${port}/?mobile=1`);
+    await mobilePage.until("Boolean(window.__world)");
+    assert.equal((await mobilePage.run("window.__world.getState()")).activeSource, "/one-mob.mp4");
+    await mobilePage.run("window.scrollTo(0, (document.documentElement.scrollHeight - window.innerHeight) * 0.5); window.__world.update();");
+    assert.equal((await mobilePage.run("window.__world.getState()")).activeSource, "/two-desk.mp4");
+    await mobilePage.close();
+
+    const videoPage = await browser.open(`http://127.0.0.1:${port}/?mode=video`);
+    await videoPage.until("Boolean(window.__world)");
+    await videoPage.until('document.querySelector("video")?.src?.startsWith("blob:")');
+    const fetches = await videoPage.run("window.__fetchCounts");
+    assert.equal(fetches["/one-desk.mp4"], 1);
+    await videoPage.run("window.scrollTo(0, document.documentElement.scrollHeight - window.innerHeight); window.__world.update();");
+    await videoPage.until('window.__fetchCounts["/missing.mp4"] === 1');
+    await videoPage.run("window.__world.update(); window.__world.update();");
+    assert.equal(await videoPage.run('window.__fetchCounts["/missing.mp4"]'), 1);
+    await videoPage.close();
 
     const reducedPage = await browser.open(`http://127.0.0.1:${port}/?mode=video&reduced=1`);
     await reducedPage.until("Boolean(window.__world)");

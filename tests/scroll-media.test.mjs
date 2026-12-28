@@ -42,14 +42,21 @@ test("findMediaTools accepts absolute overrides and ignores missing or relative 
   assert.equal(missing.ffmpeg, null);
 });
 
-test("parseArgs rejects flag-injection paths and invalid option values", () => {
+test("parseArgs rejects flag-injection paths, protocol prefixes, unknown flags, and invalid option values", () => {
   assert.throws(() => parseArgs(["probe", "-i"]), /path/i);
   assert.throws(() => parseArgs(["frame", "clip.mp4", "--at", "middle", "--out", "out.png"]), /first or last/i);
   assert.throws(() => parseArgs(["frame", "clip.mp4", "--at", "first"]), /--out/i);
+  assert.throws(() => parseArgs(["frame", "clip.mp4", "--at", "first", "--out", "out.jpg"]), /extension|\.png/i);
   assert.throws(() => parseArgs(["encode", "clip.mp4", "--out", "out.mp4", "--width", "0"]), /width/i);
   assert.throws(() => parseArgs(["encode", "clip.mp4", "--out", "out.mp4", "--gop", "-2"]), /gop/i);
+  assert.throws(() => parseArgs(["encode", "clip.mp4", "--out", "out.mkv"]), /extension|\.mp4/i);
+  assert.throws(() => parseArgs(["encode", "clip.mp4", "--out", "http://example.com/out.mp4"]), /path|protocol/i);
+  assert.throws(() => parseArgs(["encode", "clip.mp4", "--out", "pipe:1"]), /path|protocol/i);
   assert.throws(() => parseArgs(["verify-seam", "a.mp4", "b.mp4", "--threshold", "1.5"]), /threshold/i);
+  assert.throws(() => parseArgs(["verify-seam", "a.mp4", "b.mp4", "--threshold", ""]), /threshold/i);
   assert.throws(() => parseArgs(["poster", "clip.mp4", "--out", "-bad.webp"]), /path/i);
+  assert.throws(() => parseArgs(["poster", "clip.mp4", "--out", "out.gif"]), /extension|\.webp/i);
+  assert.throws(() => parseArgs(["probe", "clip.mp4", "--bogus"]), /unknown|unexpected/i);
 });
 
 test("missing ffmpeg or ffprobe fails cleanly with a clear one-line message", () => {
@@ -63,16 +70,17 @@ test("missing ffmpeg or ffprobe fails cleanly with a clear one-line message", ()
   );
 });
 
-test("probe parses width, height, fps, duration, and codec from ffprobe JSON", () => {
+test("probe parses width, height, fps, duration, codec, and keyframeInterval from ffprobe JSON", () => {
   withTempDir((dir) => {
     const clip = join(dir, "scene.mp4");
     writeFileSync(clip, "stub");
     const info = probe(clip, { tools: { ffmpeg: fakeMedia, ffprobe: fakeMedia } });
-    assert.deepEqual(info, { width: 1920, height: 1080, fps: 24, duration: 4, codec: "h264" });
+    assert.deepEqual(info, { width: 1920, height: 1080, fps: 24, duration: 4, codec: "h264", keyframeInterval: 3 });
+    assert.throws(() => probe(dir, { tools: { ffmpeg: fakeMedia, ffprobe: fakeMedia } }), /file/i);
   });
 });
 
-test("extractFrame extracts first and last boundary frames as PNG", () => {
+test("extractFrame extracts first frame and true last frame without stopping early", () => {
   withTempDir((dir) => {
     const clip = join(dir, "scene.mp4");
     const firstOut = join(dir, "first.png");
@@ -87,6 +95,8 @@ test("extractFrame extracts first and last boundary frames as PNG", () => {
     extractFrame(clip, { at: "last", out: lastOut, tools: { ffmpeg: fakeMedia, ffprobe: fakeMedia } });
     const lastArgs = JSON.parse(readFileSync(lastOut, "utf8")).argv;
     assert.ok(lastArgs.includes("-sseof"));
+    assert.ok(lastArgs.includes("-update"));
+    assert.ok(!lastArgs.includes("-frames:v"), "last frame must overwrite through EOF, not stop at frame 1");
   });
 });
 
@@ -127,14 +137,16 @@ test("verifySeam passes above threshold, fails below threshold keeping PNGs, and
   });
 });
 
-test("encodeClip and extractPoster pass scrub-friendly flags and write outputs", () => {
+test("encodeClip and extractPoster handle even scaling, webm, webp quality, and real error lines", () => {
   withTempDir((dir) => {
     const clip = join(dir, "raw.mp4");
     const out = join(dir, "scrub.mp4");
-    const poster = join(dir, "poster.webp");
+    const webmOut = join(dir, "scrub.webm");
+    const posterWebp = join(dir, "poster.webp");
+    const posterJpg = join(dir, "poster.jpg");
     writeFileSync(clip, "stub");
 
-    encodeClip(clip, { out, width: 1280, gop: 2, tools: { ffmpeg: fakeMedia, ffprobe: fakeMedia } });
+    encodeClip(clip, { out, width: 1281, gop: 2, tools: { ffmpeg: fakeMedia, ffprobe: fakeMedia } });
     const encArgs = JSON.parse(readFileSync(out, "utf8")).argv;
     assert.ok(encArgs.includes("-an"));
     assert.ok(encArgs.includes("yuv420p"));
@@ -142,8 +154,22 @@ test("encodeClip and extractPoster pass scrub-friendly flags and write outputs",
     assert.equal(encArgs[encArgs.indexOf("-g") + 1], "2");
     assert.ok(encArgs.some((arg) => arg.includes("scale=1280:-2")));
 
-    extractPoster(clip, { out: poster, tools: { ffmpeg: fakeMedia, ffprobe: fakeMedia } });
-    assert.ok(existsSync(poster));
+    encodeClip(clip, { out: webmOut, tools: { ffmpeg: fakeMedia, ffprobe: fakeMedia } });
+    const webmArgs = JSON.parse(readFileSync(webmOut, "utf8")).argv;
+    assert.ok(webmArgs.includes("libvpx-vp9"));
+
+    extractPoster(clip, { out: posterWebp, tools: { ffmpeg: fakeMedia, ffprobe: fakeMedia } });
+    const webpArgs = JSON.parse(readFileSync(posterWebp, "utf8")).argv;
+    assert.ok(webpArgs.includes("libwebp") && webpArgs.includes("-quality"));
+
+    extractPoster(clip, { out: posterJpg, tools: { ffmpeg: fakeMedia, ffprobe: fakeMedia } });
+    const jpgArgs = JSON.parse(readFileSync(posterJpg, "utf8")).argv;
+    assert.ok(jpgArgs.includes("-q:v"));
+
+    assert.throws(
+      () => encodeClip(clip, { out, tools: { ffmpeg: fakeMedia, ffprobe: fakeMedia }, env: { ...process.env, FAKE_FAIL: "1" } }),
+      /simulated codec failure/,
+    );
   });
 });
 

@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
 
 if (process.env.FAKE_FAIL === "1") {
-  process.stderr.write("fake-media: simulated failure\n");
+  process.stderr.write("ffmpeg version 7.1-fake Copyright (c) 2000-2026\nError: simulated codec failure\n");
   process.exit(1);
 }
 
@@ -17,6 +17,7 @@ if (args.includes("-print_format") && args.includes("json")) {
   const payload = {
     streams: [{ codec_type: "video", codec_name: "h264", width: 1920, height: 1080, r_frame_rate: "24/1" }],
     format: { duration: "4.000000" },
+    packets: [{ flags: "K_" }, { flags: "__" }, { flags: "__" }, { flags: "K_" }],
   };
   process.stdout.write(`${JSON.stringify(payload)}\n`);
   process.exit(0);

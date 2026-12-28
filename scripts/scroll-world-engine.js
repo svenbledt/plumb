@@ -45,10 +45,12 @@ export function createScrollWorld(options) {
   const mobileQuery = window.matchMedia(`(max-width: ${mobileBreakpoint}px)`);
   const blobUrls = new Map();
   const loading = new Set();
+  const failedUrls = new Set();
   const videos = new Map();
 
   let rafId = 0;
   let lastIndex = -1;
+  let destroyed = false;
   let state = {
     index: 0,
     chapterId: chapters[0].id,
@@ -61,6 +63,7 @@ export function createScrollWorld(options) {
   };
 
   let mediaLayer = container.querySelector("[data-scroll-world-media]");
+  const ownsMediaLayer = !mediaLayer;
   if (!mediaLayer) {
     mediaLayer = document.createElement("div");
     mediaLayer.dataset.scrollWorldMedia = "true";
@@ -77,23 +80,39 @@ export function createScrollWorld(options) {
   canvasEl.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:none;";
   mediaLayer.append(canvasEl);
 
+  function seekVideo(video, localProgress) {
+    if (Number.isFinite(video.duration) && video.duration > 0) {
+      const target = clamp01(localProgress) * video.duration;
+      if (Math.abs(video.currentTime - target) > 0.01) video.currentTime = target;
+    }
+  }
+
   // Blob URLs keep browser video seeking instant without repeated HTTP range requests.
   async function preloadClip(url) {
-    if (!url || blobUrls.has(url) || loading.has(url)) return;
+    if (destroyed || !url || blobUrls.has(url) || loading.has(url) || failedUrls.has(url)) return;
     loading.add(url);
     try {
       const response = await fetch(url);
-      if (!response.ok) return;
+      if (!response.ok) {
+        failedUrls.add(url);
+        return;
+      }
       const blob = await response.blob();
-      blobUrls.set(url, URL.createObjectURL(blob));
+      const objectUrl = URL.createObjectURL(blob);
+      if (destroyed) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      blobUrls.set(url, objectUrl);
+      schedule();
     } catch {
-      // Leave fallback to poster or direct playback when a clip cannot be preloaded.
+      failedUrls.add(url);
     } finally {
       loading.delete(url);
     }
   }
 
-  function ensureVideo(chapter, url) {
+  function ensureVideo(chapter, url, localProgress) {
     let video = videos.get(chapter.id);
     if (!video) {
       video = document.createElement("video");
@@ -102,17 +121,19 @@ export function createScrollWorld(options) {
       video.preload = "auto";
       video.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;";
       if (chapter.poster) video.poster = chapter.poster;
+      video.addEventListener("loadedmetadata", () => {
+        if (!destroyed && state.chapterId === chapter.id) seekVideo(video, state.localProgress);
+      });
       mediaLayer.append(video);
       videos.set(chapter.id, video);
     }
-    const targetSrc = blobUrls.get(url) ?? url;
-    if (targetSrc && video.dataset.rawSrc !== url) {
+    const blobUrl = blobUrls.get(url);
+    if (blobUrl && video.src !== blobUrl) {
       video.dataset.rawSrc = url;
-      video.src = targetSrc;
+      video.src = blobUrl;
       video.load();
-    } else if (blobUrls.has(url) && video.src !== blobUrls.get(url)) {
-      video.src = blobUrls.get(url);
     }
+    seekVideo(video, localProgress);
     return video;
   }
 
@@ -126,6 +147,7 @@ export function createScrollWorld(options) {
   }
 
   function renderFrame(mapped) {
+    if (destroyed) return;
     const isMobile = mobileQuery.matches;
     const reducedMotion = reducedQuery.matches;
     const effectiveMode = reducedMotion ? "storyboard" : mode;
@@ -135,15 +157,17 @@ export function createScrollWorld(options) {
     imgEl.style.display = "none";
     canvasEl.style.display = "none";
 
-    if (effectiveMode === "video" && activeSource && /\.(mp4|webm)(\?|$)/i.test(activeSource)) {
+    if (effectiveMode === "video" && activeSource && /\.(mp4|webm)(\?|#|$)/i.test(activeSource)) {
       preloadClip(activeSource);
       const next = chapters[mapped.index + 1];
       if (next) preloadClip(selectChapterSource(next, isMobile));
-      const video = ensureVideo(mapped.chapter, activeSource);
-      video.style.display = "block";
-      if (Number.isFinite(video.duration) && video.duration > 0) {
-        const target = mapped.localProgress * video.duration;
-        if (Math.abs(video.currentTime - target) > 0.01) video.currentTime = target;
+      // Keep the poster visible until the blob is ready so we never double-fetch raw URLs.
+      if (blobUrls.has(activeSource)) {
+        const video = ensureVideo(mapped.chapter, activeSource, mapped.localProgress);
+        video.style.display = "block";
+      } else if (mapped.chapter.poster) {
+        if (imgEl.getAttribute("src") !== mapped.chapter.poster) imgEl.src = mapped.chapter.poster;
+        imgEl.style.display = "block";
       }
     } else if (typeof mapped.chapter.render === "function" && !reducedMotion) {
       canvasEl.style.display = "block";
@@ -188,7 +212,7 @@ export function createScrollWorld(options) {
   }
 
   function schedule() {
-    if (rafId) return;
+    if (destroyed || rafId) return;
     rafId = window.requestAnimationFrame(() => {
       rafId = 0;
       update();
@@ -202,6 +226,7 @@ export function createScrollWorld(options) {
   update();
 
   function destroy() {
+    destroyed = true;
     if (rafId) window.cancelAnimationFrame(rafId);
     window.removeEventListener("scroll", schedule);
     window.removeEventListener("resize", schedule);
@@ -209,6 +234,15 @@ export function createScrollWorld(options) {
     mobileQuery.removeEventListener("change", schedule);
     for (const url of blobUrls.values()) URL.revokeObjectURL(url);
     blobUrls.clear();
+    for (const video of videos.values()) video.remove();
+    videos.clear();
+    imgEl.remove();
+    canvasEl.remove();
+    if (ownsMediaLayer) mediaLayer.remove();
+    for (const node of container.querySelectorAll("[data-chapter]")) {
+      delete node.dataset.active;
+      node.removeAttribute("aria-current");
+    }
   }
 
   return { update, destroy, getState: () => ({ ...state }) };
