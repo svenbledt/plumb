@@ -1,6 +1,6 @@
 # Techniques
 
-Last reviewed: 2026-12-08. Read this once the direction is settled, before offering the user what the design can do
+Last reviewed: 2026-12-28. Read this once the direction is settled, before offering the user what the design can do
 beyond static layout: motion, depth, texture, interaction.
 
 A direction says what a design is like. A technique is how it gets there on screen. Offered well, one or two of
@@ -41,13 +41,17 @@ source: static through an SVG turbulence filter or a small tiled image, animated
 directions with a material (print, craft, atmosphere). Costs: animated full-screen noise is expensive on phones;
 static grain is nearly free. Grain over text lowers contrast, so keep it behind.
 
-**Depth and scroll.** Parallax layers, elements that reveal, pin or transform as the page scrolls, sticky scenes
-that tell a sequence. They give a long page a sense of space and pace. Fits storytelling pages and products with
-something to show in stages. Costs: easy to overdo, disorienting for some people, and scroll effects that fight the
-scrollbar feel broken. Browsers can now drive animations from scroll position in CSS alone; check support. Where it is
-missing, an intersection observer covers reveals that fire once at a threshold; an effect that follows the scroll
-continuously, such as parallax, needs the scroll position itself, read in an animation frame. Try both before a
-scroll library.
+**Depth and scroll.** Rate-differential parallax layers, sticky scenes, scrollytelling narratives (scroll-paced
+charts, maps or camera states), and continuous scroll-scrubbed 3D worlds. They give a long page a sense of space and
+pace, or turn scrolling into part of an explanation. Fits storytelling pages, data narratives, and products with
+something to show in stages or as a place. Costs: easy to overdo, disorienting for some people, and scroll effects
+that fight the scrollbar feel broken. Choose the lightest tier that serves the direction, and read its guide only
+when that tier is on the table:
+
+- Rate-differential parallax, sticky scenes, or scrollytelling data narratives: read `depth-and-scroll.md`.
+- Layered 2.5D transparent-PNG WebGL scenes or shader-level surface relief (parallax occlusion mapping): read
+  `parallax-webgl.md`.
+- Continuous scroll-scrubbed 3D camera flights through pre-rendered scenes: read `scroll-world.md`.
 
 **Transitions between states and pages.** An element that moves from a list into its detail view, pages that
 cross-fade or slide with shared elements, panels that open from where they were triggered. They keep the user
@@ -69,9 +73,11 @@ interactions, gesture-driven carousels. They reward exploration. Fits portfolios
 brands. Costs: nothing happens on touch screens unless a touch version is designed too, and keyboard users need
 the same result another way.
 
-**Three dimensions.** A rotatable product, a scene behind the hero, depth-shaded illustrations, through WebGL or
-WebGPU. Fits when the product is an object or a place. Costs: the highest of anything here in weight, battery and
-build effort; needs a static fallback image and a loading state.
+**Three dimensions.** A rotatable product, a layered 2.5D scene behind the hero, depth-shaded or parallax-occluded
+materials, or a pre-rendered 3D scrolling world. Fits when the product is an object, a material, or a place. Costs:
+the highest of anything here in weight, battery, asset effort and GPU load; always needs a static fallback image, a
+loading state, and a `prefers-reduced-motion` version. For layered 2.5D WebGL scenes and WebGPU/TSL parallax
+occlusion mapping, read `parallax-webgl.md`; for pre-rendered scroll-scrubbed 3D worlds, read `scroll-world.md`.
 
 **Colour and theme.** Light and dark themes that are both designed, palettes defined in a perceptual colour space
 so tints stay even, colours mixed in CSS from a few tokens, themes that follow content (an album, a product
