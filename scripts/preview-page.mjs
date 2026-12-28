@@ -1,5 +1,7 @@
 // The page around a design in the preview: the design in a sandboxed frame and the comments beside it. The script it
 // puts into the design is in preview-pointer.mjs, with the messages the two send each other.
+import { readMoment } from "./comment-rules.mjs";
+
 export { injectPointer } from "./preview-pointer.mjs";
 
 export function FRAME_CSP(nonce) {
@@ -18,8 +20,8 @@ export function readPin(value) {
   return within(x, 0, 1) && within(y, 0, 1) && within(width, 100, 8000) ? { selector, x, y, width } : null;
 }
 
-// Sent to the browser as its own source, like readPin, so neither uses anything else from this module.
-function pageScript(readPin) {
+// Sent to the browser as its own source, like readPin and readMoment, so none of them uses anything else from here.
+function pageScript(readPin, readMoment) {
   "use strict";
   // Hosted, every look counts toward the account's free 100,000 requests a day.
   const hosted = document.body.hasAttribute("data-hosted");
@@ -52,7 +54,11 @@ function pageScript(readPin) {
   const notice = byId("notice");
 
   let screens = [];
-  let screen = new URLSearchParams(location.hash.slice(1)).get("screen");
+  const asked = new URLSearchParams(location.hash.slice(1));
+  let screen = asked.get("screen");
+  // The comment whose moment alone is shown, for a screenshot of it (preview.mjs look).
+  const look = asked.get("look");
+  let looked = look === null;
   let comments = [];
   let run = null;
   let revision = null;
@@ -65,6 +71,14 @@ function pageScript(readPin) {
   let checking = null;
   let putBack = "";
   let draft = null;
+  // The moment of the comment being written: of the press when it points at a place, else of its first letter.
+  let pressed = null;
+  let written = null;
+  let answerMoment = () => {};
+  // The comment whose moment is shown, and the older releases that can show one.
+  let held = null;
+  let releases = [];
+  let before = 0;
   let missing = new Set();
   let pointing = false;
   let name = "";
@@ -157,7 +171,16 @@ function pageScript(readPin) {
     showScreens();
     if (screen === null) return;
     comments = state.comments;
-    if (shown !== revision) loadDesign();
+    releases = state.releases ?? [];
+    if (!looked) {
+      looked = true;
+      const found = comments.find(({ id }) => id === look);
+      if (found) return showMoment(found, { now: asked.has("now") });
+    }
+    if (held && !comments.some(({ id }) => id === held.id)) return leaveMoment();
+    // An older release does not change.
+    if (shown !== revision && !held?.release) loadDesign();
+    tellMoment();
     draw();
   }
 
@@ -176,6 +199,7 @@ function pageScript(readPin) {
     screen = next;
     comments = [];
     draft = null;
+    holdMoment(null);
     missing = new Set();
     scrollY = 0;
     shown = loaded ? revision : null;
@@ -193,11 +217,15 @@ function pageScript(readPin) {
   function loadDesign() {
     shown = revision;
     restoring = true;
+    // It was of the version before.
+    pressed = written = null;
     spoke = false;
     loaded = false;
+    delete document.body.dataset.shown;
     stopChecking();
     showDesign(true);
-    frame.contentWindow.location.replace(new URL(`${byId("design").dataset.files}${encodeURIComponent(screen)}.html`, location.href));
+    const files = held?.release ? `released/${held.release}/raw/` : frame.dataset.files;
+    frame.contentWindow.location.replace(new URL(`${files}${encodeURIComponent(screen)}.html`, location.href));
   }
 
   function stopChecking() {
@@ -212,7 +240,7 @@ function pageScript(readPin) {
 
   // Once per version: a design that leaves by itself would otherwise be fetched again without end, in every open tab.
   function designLeft() {
-    const version = `${screen}/${revision}`;
+    const version = `${screen}/${held?.release ?? ""}/${revision}`;
     if (pointing) setPointing(false);
     if (putBack === version) {
       notice.textContent = "";
@@ -223,12 +251,19 @@ function pageScript(readPin) {
     notice.textContent = "That page is not part of the preview, so the design was put back.";
   }
 
+  // Back to where the page was, or to the moment that is shown. `last`: all of the design is there now.
+  function place(last = false) {
+    if (held) tellDesign({ plumb: "show", moment: held.moment, selector: held.selector, last });
+    else if (restoring) tellDesign({ plumb: "scroll", y: scrollY });
+  }
+
   function designStarted(its) {
     spoke = true;
     if (!restoring) scrollY = 0;
-    // A link inside the design leads to another of its screens; the comments follow.
-    if (its !== screen && screens.includes(its)) openScreen(its, { loaded: true });
-    if (restoring) tellDesign({ plumb: "scroll", y: scrollY });
+    // A link inside the design leads to another of its screens; the comments follow. From an older release it leads to
+    // the design as it is.
+    if (its !== screen && screens.includes(its)) openScreen(its, { loaded: !held?.release });
+    place();
     sentPins = "";
     sendPins();
     if (pointing) tellDesign({ plumb: "point", on: true });
@@ -236,7 +271,7 @@ function pageScript(readPin) {
 
   frame.addEventListener("load", () => {
     // Once more: before its pictures arrived the page may have been too short to scroll this far.
-    if (restoring) tellDesign({ plumb: "scroll", y: scrollY });
+    place(true);
     restoring = false;
     sentPins = "";
     sendPins();
@@ -257,7 +292,10 @@ function pageScript(readPin) {
     // It may arrive just after the load it belongs to.
     if (data.plumb === "loaded") checking === null ? (loaded = true) : stopChecking();
     if (data.plumb === "scroll" && !restoring && Number.isFinite(data.y)) scrollY = Math.max(0, data.y);
-    if (data.plumb === "pointed" && pointing) pointed(data.pin);
+    if (data.plumb === "pointed" && pointing) pointed(data.pin, data.moment);
+    if (data.plumb === "saved") answerMoment(readMoment(data.moment));
+    // Whoever takes a picture of the moment waits for this.
+    if (data.plumb === "shown" && held) document.body.dataset.shown = "true";
     if (data.plumb === "pins" && Array.isArray(data.missing)) {
       // Only the design answers, so it is there after all.
       if (frame.hidden) showDesign(true);
@@ -271,7 +309,88 @@ function pageScript(readPin) {
   function showWidth() {
     byId("stage").classList.toggle("phone", byId("width-phone").checked);
   }
-  byId("widths").addEventListener("change", showWidth);
+  byId("widths").addEventListener("change", () => {
+    showWidth();
+    if (held) leaveMoment();
+  });
+
+  // ---------- the moment a comment was written in ----------
+
+  // The design's moment now, or null when it is too busy to say.
+  function askMoment() {
+    return new Promise((done) => {
+      answerMoment = done;
+      setTimeout(done, MESSAGE_MS, null);
+      tellDesign({ plumb: "save" });
+    });
+  }
+
+  function holdMoment(next) {
+    held = next;
+    document.body.classList.toggle("held", held !== null);
+    byId("moment").hidden = held === null || look !== null;
+    tellMoment();
+    fit();
+  }
+
+  // Whose moment is shown and in which version. Said again as versions come and go while it is.
+  function tellMoment() {
+    if (held === null) return;
+    const { author, number, release, moment } = held;
+    const kept = releases.includes(number);
+    const size = `in a window of ${Math.round(moment.width)} × ${Math.round(moment.height)}.`;
+    let words = `, shown in ${hosted ? `version ${revision}` : "the design as it is now"}.`;
+    if (release || (hosted && number === revision)) words = ` in version ${number}, ${size}`;
+    else if (kept) words = ` in version ${number}, shown in the design as it is now.`;
+    else if (number !== null) words += ` Version ${number} is no longer ${hosted ? "online" : "kept"}.`;
+    say("moment-author", author);
+    say("moment-rest", words);
+    byId("other-version").hidden = !kept;
+    say("other-version", release ? "Show it in the design as it is now" : `Show it in version ${number}`);
+  }
+
+  // The writer's window at its own size, made smaller as a picture so that all of it is in view.
+  function fit() {
+    const { width, height, dark } = held?.moment ?? {};
+    const room = byId("window");
+    const scale = held && look === null ? Math.min(1, room.clientWidth / width, room.clientHeight / height) : 1;
+    Object.assign(frame.style, held
+      ? {
+          width: `${width}px`, height: `${height}px`, transform: `scale(${scale})`, colorScheme: dark ? "dark" : "light",
+          marginLeft: look === null ? `${Math.max(0, (room.clientWidth - width * scale) / 2)}px` : "0",
+        }
+      : { width: "", height: "", transform: "", colorScheme: "", marginLeft: "" });
+  }
+  new ResizeObserver(fit).observe(byId("window"));
+
+  // In the release it was written on when that is kept, unless asked for the design as it is now.
+  function showMoment({ id, author, seen, pin, moment: saved }, { now = false } = {}) {
+    const moment = readMoment(saved);
+    if (moment === null) return;
+    const number = seen.kind === "release" && Number.isInteger(seen.number) ? seen.number : null;
+    if (held === null) before = scrollY;
+    if (pointing) setPointing(false);
+    holdMoment({ id, author, number, release: !now && releases.includes(number) ? number : null, moment, selector: readPin(pin)?.selector ?? null });
+    loadDesign();
+    draw();
+  }
+
+  function leaveMoment() {
+    holdMoment(null);
+    scrollY = before;
+    loadDesign();
+    draw();
+  }
+
+  byId("other-version").addEventListener("click", () => {
+    const comment = comments.find(({ id }) => id === held?.id);
+    if (comment) showMoment(comment, { now: held.release !== null });
+  });
+  byId("leave").addEventListener("click", () => {
+    const { id } = held;
+    leaveMoment();
+    (items.get(id)?.querySelector("[data-action=view]") ?? byId("title")).focus();
+  });
 
   // ---------- pointing ----------
 
@@ -283,11 +402,12 @@ function pageScript(readPin) {
     if (on) frame.focus();
   }
 
-  function pointed(value) {
+  function pointed(value, moment) {
     setPointing(false);
     const pin = readPin(value);
     if (pin) {
       draft = pin;
+      pressed = readMoment(moment);
       draw();
       text.focus();
       return;
@@ -302,6 +422,7 @@ function pageScript(readPin) {
   });
   byId("unpoint").addEventListener("click", () => {
     draft = null;
+    pressed = null;
     draw();
     pointButton.focus();
   });
@@ -333,10 +454,17 @@ function pageScript(readPin) {
     mark.hidden = number === null;
     mark.textContent = number ?? "";
     const lost = node.querySelector(".lost");
-    lost.hidden = !missing.has(number);
+    // An older release may be without it, which says nothing about the design.
+    lost.hidden = !missing.has(number) || Boolean(held?.release);
     lost.textContent = `Place ${number} is no longer on the page`;
     const resolve = node.querySelector("[data-action=resolve]");
-    if (resolve) resolve.textContent = comment.resolved ? "Reopen" : "Resolve";
+    if (resolve) {
+      resolve.textContent = comment.resolved ? "Reopen" : "Resolve";
+      const view = node.querySelector("[data-action=view]");
+      view.hidden = readMoment(comment.moment) === null;
+      view.setAttribute("aria-pressed", String(held?.id === comment.id));
+      node.classList.toggle("has-view", !view.hidden);
+    }
     node.querySelector(".replies").replaceChildren(
       ...comment.replies.map((reply) => {
         const part = copyOf("reply-template");
@@ -373,6 +501,15 @@ function pageScript(readPin) {
       await refresh();
     }
 
+    const showView = () => {
+      const comment = comments.find((one) => one.id === id);
+      if (comment) showMoment(comment);
+    };
+    at("[data-action=view]").addEventListener("click", () => (held?.id === id ? leaveMoment() : showView()));
+    // The same for the pointer, unless it is selecting the words.
+    at(".words").addEventListener("click", () => {
+      if (held?.id !== id && getSelection().isCollapsed) showView();
+    });
     replyButton.addEventListener("click", () => openReply(form.hidden));
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -415,7 +552,7 @@ function pageScript(readPin) {
   }
 
   function draw() {
-    const now = JSON.stringify([screen, comments, draft, [...missing]]);
+    const now = JSON.stringify([screen, comments, draft, [...missing], held?.id, held?.release]);
     if (now === drawn) return;
     drawn = now;
     const open = [];
@@ -428,7 +565,7 @@ function pageScript(readPin) {
       const node = items.get(comment.id) ?? makeItem(comment.id);
       fillItem(node, comment, pin && number);
       (comment.resolved ? resolved : open).push(node);
-      if (pin && !comment.resolved) pins.push({ n: number, selector: pin.selector, x: pin.x, y: pin.y });
+      if (pin && (look === null ? !comment.resolved : comment.id === held?.id)) pins.push({ n: number, selector: pin.selector, x: pin.x, y: pin.y });
     }
     for (const id of items.keys()) if (!comments.some((comment) => comment.id === id)) items.delete(id);
     arrange(byId("open"), open);
@@ -486,17 +623,24 @@ function pageScript(readPin) {
         notice.textContent = "Write a comment first.";
         return text.focus();
       }
-      const { value, trouble } = await send("POST", "api/comments", { screen, author, text: words, pin: draft });
+      const moment = pressed ?? (await written) ?? (await askMoment());
+      // Left out for the design as it is, which the server knows the number of.
+      const release = held?.release ?? undefined;
+      const { value, trouble } = await send("POST", "api/comments", { screen, author, text: words, pin: draft, moment, release });
       notice.textContent = trouble ?? "Sent.";
       if (trouble) return;
       text.value = "";
       draft = null;
+      pressed = written = null;
       await refresh();
       items.get(value.id)?.scrollIntoView({ block: "nearest" });
     });
   });
   text.addEventListener("input", () => {
     if (!pointing) notice.textContent = "";
+    // The page moves on while people write.
+    if (text.value.trim() === "") written = null;
+    else written ??= askMoment();
   });
 
   if (hosted) {
@@ -510,6 +654,7 @@ function pageScript(readPin) {
   } catch {
     // Storage is off in this browser: the name is asked for.
   }
+  document.body.classList.toggle("bare", look !== null);
   showWidth();
   refresh();
 }
@@ -559,11 +704,20 @@ input[type=radio] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--te
 #offline:empty { display: none; }
 #skip:not(:focus) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 
-#stage { grid-area: stage; display: grid; justify-items: center; min-width: 0; }
+#stage { grid-area: stage; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; }
+#window { grid-row: 2; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); justify-items: center; overflow: hidden; }
 /* A browser tells the design the colour scheme of its frame, so the page's own must not be inherited here. */
 #design { display: block; width: 100%; height: 100%; border: 0; color-scheme: normal; background: Canvas; }
 #design:focus-visible { outline-offset: -2px; }
 .phone #design { width: 390px; max-width: 100%; box-shadow: 0 0 0 1px var(--edge); }
+.held #window { place-items: start; }
+.held #design { max-width: none; transform-origin: 0 0; box-shadow: 0 0 0 1px var(--edge); }
+#moment { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding: 0.375rem 1rem; background: var(--panel); border-bottom: 1px solid var(--edge); }
+#moment p { margin-right: auto; }
+/* Only the design, for a screenshot. */
+.bare { grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr); }
+.bare .bar, .bare .panel { display: none; }
+.bare #design { box-shadow: none; }
 #waiting, #left { align-self: center; max-width: 26rem; padding: 1.5rem; font-size: 1.0625rem; }
 #waiting { display: none; }
 #again { margin-top: 1rem; font-size: 0.9375rem; }
@@ -581,7 +735,8 @@ input[type=radio] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--te
 #composer { padding: 0.5rem 1rem 1rem; border-bottom: 1px solid var(--line); }
 #composer label { display: block; margin: 0.375rem 0 0.25rem; }
 #composer .row { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.625rem; }
-#name-line { color: var(--quiet); }
+#name-line, #view-note { color: var(--quiet); }
+#view-note { margin-top: 0.375rem; font-size: 0.875rem; }
 #place { margin-top: 0.5rem; }
 #place button { margin-left: 0.375rem; }
 .notice { color: var(--text); font-weight: 600; }
@@ -595,12 +750,13 @@ input[type=radio] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--te
 .via:empty { display: none; }
 time { white-space: nowrap; }
 .words { white-space: pre-wrap; }
+.has-view > .words { cursor: pointer; }
 .mark {
   display: inline-block; min-width: 1.375rem; margin-right: 0.375rem; padding: 0 0.3125rem; border-radius: 0.6875rem 0.6875rem 0.6875rem 0;
   background: var(--text); color: var(--panel); font-size: 0.75rem; font-weight: 700; line-height: 1.375rem; text-align: center;
 }
 .replies > li { margin-top: 0.625rem; padding-left: 1rem; }
-.actions { display: flex; gap: 1rem; margin-top: 0.25rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-top: 0.25rem; }
 .comment form { margin-top: 0.5rem; }
 .comment form button { margin-top: 0.5rem; }
 summary { padding: 0.5rem 0; cursor: pointer; }
@@ -620,7 +776,8 @@ const entryMarkup = `<p><span class="mark" hidden></span><bdi class="author"></b
 
 // The owner's alone (owner decision, 2026-12-26): a reviewer writes comments and does nothing to those already there.
 const OWNER_ACTIONS = `
-<div class="actions"><button type="button" class="plain" data-action="reply" aria-expanded="false">Reply</button>
+<div class="actions"><button type="button" class="plain" data-action="view" aria-pressed="false" hidden>Show view</button>
+<button type="button" class="plain" data-action="reply" aria-expanded="false">Reply</button>
 <button type="button" class="plain" data-action="resolve">Resolve</button>
 <button type="button" class="plain" data-action="delete">Delete</button></div>
 <form novalidate hidden><label>Your reply<textarea name="reply" rows="2" maxlength="2000" dir="auto"></textarea></label><button type="submit">Send reply</button></form>
@@ -668,11 +825,18 @@ export function framePage({ role, nonce, files = "raw/", hosted = false }) {
 <p id="offline" role="status" data-words="${hosted ? OFFLINE.hosted : OFFLINE.local}"></p>
 </header>
 <main id="stage">
+<div id="moment" hidden>
+<p role="status">What <bdi id="moment-author"></bdi> saw<span id="moment-rest"></span></p>
+<button type="button" id="other-version"></button>
+<button type="button" id="leave">Back to the design</button>
+</div>
+<div id="window">
 <iframe id="design" title="The design" data-files="${files}" sandbox="allow-scripts allow-forms"></iframe>
 <p id="waiting">${WAITING[role]}</p>
 <div id="left" hidden>
 <p>The design went to a page that is not part of the preview again, so it was not put back. If nobody followed a link, the design does this by itself.</p>
 <button type="button" id="again">Show the design again</button>
+</div>
 </div>
 </main>
 <aside class="panel" aria-labelledby="title">
@@ -680,7 +844,8 @@ export function framePage({ role, nonce, files = "raw/", hosted = false }) {
 <form id="composer" novalidate>
 <div id="name-field"><label for="name">Your name</label><input id="name" maxlength="60" autocomplete="name"></div>
 <p id="name-line" hidden>Writing as <bdi id="name-shown"></bdi> <button type="button" class="plain" id="change-name">Change name</button></p>
-<label for="text">Your comment</label><textarea id="text" rows="3" maxlength="2000" dir="auto"></textarea>
+<label for="text">Your comment</label><textarea id="text" rows="3" maxlength="2000" dir="auto" aria-describedby="view-note"></textarea>
+<p id="view-note">Your view of the page at this moment is saved with the comment.</p>
 <p id="place" hidden><span class="mark" id="place-mark"></span><span id="place-words"></span> <button type="button" class="plain" id="unpoint">Remove</button></p>
 <div class="row"><button type="button" id="point">Point at something</button><button type="submit">Send</button></div>
 <p class="notice" id="notice" role="status"></p>
@@ -698,7 +863,7 @@ ${entryMarkup}
 <ol class="replies"></ol>${role === "owner" ? OWNER_ACTIONS : ""}
 </li></template>
 <template id="reply-template"><li>${entryMarkup}</li></template>
-<script nonce="${nonce}">(${pageScript})(${readPin})</script>
+<script nonce="${nonce}">(${pageScript})(${readPin}, ${readMoment})</script>
 </body>
 </html>
 `;

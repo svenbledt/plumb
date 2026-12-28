@@ -79,6 +79,45 @@ function checkPin(pin) {
   return { selector, x, y, width };
 }
 
+// What the page showed when a comment was written, checked and copied field by field, or null. The preview's page runs
+// this too, sent as its own source, so it uses nothing from outside itself.
+export function readMoment(value) {
+  const within = (number, min, max) => Number.isFinite(number) && number >= min && number <= max;
+  const isText = (text, min, max) => typeof text === "string" && text.length >= min && text.length <= max;
+  const isPlace = (number) => within(number, -1e7, 1e7);
+  const { width, height, scrollbar, dark, x, y, scrolled, animations, media, state } = value ?? {};
+  const list = (items, most, isRight, copy) =>
+    Array.isArray(items) && items.length <= most && items.every((one) => isText(one?.selector, 1, 499) && isRight(one)) ? items.map(copy) : null;
+  const moment = {
+    width, height, scrollbar, dark, x, y,
+    scrolled: list(scrolled, 20, (one) => isPlace(one.x) && isPlace(one.y), (one) => ({ selector: one.selector, x: one.x, y: one.y })),
+    animations: list(
+      animations, 100,
+      (one) => (one.pseudo === null || (isText(one.pseudo, 3, 100) && one.pseudo.startsWith("::"))) && isText(one.name, 0, 200) && within(one.time, -1e9, 1e9),
+      (one) => ({ selector: one.selector, pseudo: one.pseudo, name: one.name, time: one.time }),
+    ),
+    media: list(media, 20, (one) => within(one.time, 0, 1e9), (one) => ({ selector: one.selector, time: one.time })),
+    state,
+  };
+  const right =
+    within(width, 100, 8000) && within(height, 1, 8000) && within(scrollbar, 0, 100) && typeof dark === "boolean" && isPlace(x) && isPlace(y) &&
+    moment.scrolled && moment.animations && moment.media && (state === null || isText(state, 1, 4000));
+  if (!right || new TextEncoder().encode(JSON.stringify(moment)).length > 8192) return null;
+  try {
+    JSON.parse(state);
+  } catch {
+    return null;
+  }
+  return moment;
+}
+
+function checkMoment(moment) {
+  if (moment === null || moment === undefined) return null;
+  const read = readMoment(moment);
+  if (read === null) throw invalid("a comment's moment is not valid");
+  return read;
+}
+
 function newId() {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(4));
   return `c${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, 7)}`;
@@ -88,8 +127,9 @@ export function makeComment(comments, fields = {}) {
   const { author, via, text } = entry(fields);
   const seen = checkSeen(fields.seen);
   const pin = checkPin(fields.pin);
+  const moment = checkMoment(fields.moment);
   if (comments.length >= LIMITS.comments) throw new StoreError("full", `the screen has ${LIMITS.comments} comments`);
-  return { id: newId(), author, via, text, at: new Date().toISOString(), seen, pin, replies: [], resolved: false };
+  return { id: newId(), author, via, text, at: new Date().toISOString(), seen, pin, moment, replies: [], resolved: false };
 }
 
 export function pushReply(comment, fields) {

@@ -360,11 +360,21 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
 
   const unshare = () => sharing.stop();
 
-  // Null for a reviewer when there is no release that is Plumb's own. Looked at each time, as the folder may be swapped.
-  function servedDir(role) {
-    if (role === "owner") return designDir;
-    const release = join(releasedDir, String(releaseNumber));
-    return ownReleases() && isOwnFolder(release) ? release : null;
+  // Null when there is no such release that is Plumb's own. Looked at each time, as the folder may be swapped.
+  function releaseDir(number) {
+    const release = join(releasedDir, String(number));
+    return Number.isInteger(number) && number > 0 && ownReleases() && isOwnFolder(release) ? release : null;
+  }
+
+  const servedDir = (role) => (role === "owner" ? designDir : releaseDir(releaseNumber));
+
+  // The releases a screen's comments can be opened in, newest first.
+  function releasesWith(screen) {
+    if (screenName(`${screen}.html`) !== screen || !ownReleases()) return [];
+    return releaseNumbers(releasedDir).filter((number) => {
+      const release = join(releasedDir, String(number));
+      return isFile(inside(release, join(release, `${screen}.html`)));
+    });
   }
 
   function state(role, query) {
@@ -373,15 +383,18 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
     const screen = new URLSearchParams(query).get("screen");
     const comments = screens.includes(screen) ? loadScreen(plumbDir(), screen).comments : [];
     if (role === "reviewer") return { role, run, revision: releaseNumber, screens, comments };
-    return { role, run, revision, screens, comments, share: sharing.current(), release: releaseNumber };
+    return { role, run, revision, screens, comments, share: sharing.current(), release: releaseNumber, releases: releasesWith(screen) };
   }
 
-  function comment(role, { screen, author, text, pin }) {
+  function comment(role, { screen, author, text, pin, moment, release }) {
     if (typeof screen !== "string") throw new HttpError(400, "invalid");
     if (!screensIn(servedDir(role)).includes(screen)) throw notFound();
-    const seen = role === "owner" ? { kind: "revision", number: revision } : { kind: "release", number: releaseNumber };
-    const here = () => addComment(plumbDir(), screen, { author, via: role, text, seen, pin });
-    return role === "owner" ? hosted.change("POST", "add", { screen, author, text, seen, pin }, here) : here();
+    // The owner may be looking at an older release, opened from a comment on it. A reviewer sees the last one only.
+    const older = role === "owner" && release !== undefined;
+    if (older && releaseDir(release) === null) throw new HttpError(400, "invalid");
+    const seen = role === "owner" && !older ? { kind: "revision", number: revision } : { kind: "release", number: older ? release : releaseNumber };
+    const here = () => addComment(plumbDir(), screen, { author, via: role, text, seen, pin, moment });
+    return role === "owner" ? hosted.change("POST", "add", { screen, author, text, seen, pin, moment }, here) : here();
   }
 
   const posts = [
@@ -418,8 +431,7 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
     for (const callback of stopCallbacks) callback();
   }
 
-  async function answerRaw(role, address) {
-    const folder = servedDir(role);
+  async function answerRaw(folder, address) {
     const file = folder && rawFile(folder, address);
     if (!file) throw notFound();
     const type = typeOf(file);
@@ -453,7 +465,10 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
     if (req.method !== "GET") throw notFound();
     if (path === "") return answerPage(role);
     if (path === "api/state") return json(200, state(role, query));
-    if (path.startsWith("raw/")) return answerRaw(role, path.slice("raw/".length));
+    if (path.startsWith("raw/")) return answerRaw(servedDir(role), path.slice("raw/".length));
+    const [, release, file] = /^released\/([1-9]\d{0,8})\/raw\/(.*)$/s.exec(path) ?? [];
+    // Older releases stay the owner's: one may hold what was taken out before the next.
+    if (release && role === "owner") return answerRaw(releaseDir(Number(release)), file);
     throw notFound();
   }
 

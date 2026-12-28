@@ -106,6 +106,16 @@ test("fetching brings the hosted comments, keeps the local ones and drops those 
   assert.deepEqual(texts(), ["Only here", "Went up"]);
 });
 
+test("a comment's moment goes up with it and comes back with the others'", async () => {
+  const moment = { width: 390, height: 700, scrollbar: 0, dark: true, x: 0, y: 812, scrolled: [], animations: [], media: [], state: null };
+  addComment(plumbDir, "home", { author: "Sam", via: "owner", text: "mine", seen, moment });
+  released(1, { "home.html": "<h1>Bread</h1>" });
+  await uploadRelease(record, plumbDir, 1);
+  await callHosted(record, "POST", "comments/add", { screen: "home", author: "Ann", text: "theirs", seen, moment: { ...moment, y: 4 } });
+  await pullComments(readHosting(plumbDir).record, plumbDir);
+  assert.deepEqual(listComments(plumbDir).map(({ text, moment: kept }) => [text, kept.y]), [["mine", 812], ["theirs", 4]]);
+});
+
 test("a comment deleted online does not go up again with the next release", async () => {
   released(1, { "home.html": "<h1>Home</h1>" });
   const { id } = local("Settled");

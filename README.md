@@ -87,7 +87,12 @@ You can also start it yourself with `/plumb:design`.
 Plumb shows a design in a page of its own, with the comments beside it. You watch the design change while Plumb works, look
 at it at desktop or phone width, and point at the part you mean.
 
-![The preview as its host sees it: a pottery studio's design on the left with two numbered markers on it, and on the right the comments they belong to, an answer from Plumb, and Reply, Resolve and Delete under each comment](docs/images/preview-host.png)
+![The preview as its host sees it: a pottery studio's design on the left with two numbered markers on it, and on the right the comments they belong to, an answer from Plumb, and Show view, Reply, Resolve and Delete under each comment](docs/images/preview-host.png)
+
+A comment also keeps the view it was written in: how far the page was scrolled, how large the window was, and where its
+animations and videos stood. **Show view** puts the design back to that, in the version its writer saw, and lets you
+switch to the current one. So "this looks wrong here" on a page that moves can be looked at instead of guessed at, by
+you and by Plumb.
 
 There are two links. The one above is yours alone. The people you [share the design](#sharing-a-design) with get the
 other: they see the last released version, read the comments and write their own, and cannot reply to, resolve or delete
@@ -150,7 +155,8 @@ Before every such share Plumb tells you what it means, and asks:
   reached.
 - They also see every comment already on the design, yours and the resolved ones included. Plumb says how many there are
   and removes the ones you do not want them to read.
-- Comments are kept in `.plumb/` in your project, which git ignores.
+- Comments are kept in `.plumb/` in your project, which git ignores, each with the view its writer had: window size,
+  scroll position and where the page's animations stood.
 
 If you already use `cloudflared` with a configuration file of your own, Plumb tells you that it may affect the share.
 
@@ -256,7 +262,11 @@ Antigravity, with prepared answers and prepared comments in place of a person's.
   person looking at the preview; a session with a person answering; Codex; macOS and Linux; Node 20. The last changes to
   what Plumb tells the agent, made after these runs, have not been run in one.
 
-The full record is at the end of [the preview's design page](docs/2026-12-24-preview-server.md#tried).
+On 2026-12-28 both agents were given a reviewer's vague comment on a page whose fault shows for two seconds only: each opened
+the view it was written in, found the fault and asked before changing anything
+([record](docs/2026-12-28-comment-moment.md#tried)).
+
+The full record of the first runs is at the end of [the preview's design page](docs/2026-12-24-preview-server.md#tried).
 
 ## Feedback
 

@@ -1,5 +1,6 @@
 // How a preview is served, the same on the user's machine and hosted, where there is no Node: this file imports nothing.
-export const BODY_LIMIT = 16 * 1024;
+// Room for a comment's text and pin with the 8 KB its moment may have.
+export const BODY_LIMIT = 24 * 1024;
 // A page is held in memory while it is sent, since a script is added to it; other files are streamed.
 export const PAGE_LIMIT = 5 * 1024 * 1024;
 export const REVIEWER_POSTS = 20;

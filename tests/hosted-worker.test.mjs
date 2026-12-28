@@ -138,11 +138,21 @@ test("a reviewer writes comments and can do nothing else", async (t) => {
   assert.deepEqual((await call("GET", reviewer("api/state?screen=home"))).value.comments, []);
 });
 
+test("a comment's moment is kept, for the page and for the agent, and one that is not valid is refused", async (t) => {
+  const { call, agent, live } = setUp(t);
+  await live();
+  const moment = { width: 390, height: 700, scrollbar: 0, dark: true, x: 0, y: 812, scrolled: [], animations: [], media: [], state: null };
+  assert.deepEqual((await call("POST", reviewer("api/comments"), { ...written, moment })).value.moment, moment);
+  assert.equal((await call("POST", reviewer("api/comments"), { ...written, moment: { ...moment, y: "812" } })).status, 400);
+  assert.deepEqual((await call("GET", owner("api/state?screen=home"))).value.comments.map((one) => one.moment), [moment]);
+  assert.deepEqual((await agent("GET", "comments?screen=home")).value.comments.map((one) => one.moment), [moment]);
+});
+
 test("a form on another site cannot post a comment", async (t) => {
   const { call, live } = setUp(t);
   await live();
   assert.equal((await call("POST", reviewer("api/comments"), written, { "Content-Type": "text/plain" })).status, 415);
-  assert.equal((await call("POST", reviewer("api/comments"), { ...written, text: "x".repeat(20_000) })).status, 413);
+  assert.equal((await call("POST", reviewer("api/comments"), { ...written, text: "x".repeat(30_000) })).status, 413);
 });
 
 test("a reviewer's posts are limited, also when the object slept in between", async (t) => {

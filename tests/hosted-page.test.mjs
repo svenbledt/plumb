@@ -76,6 +76,24 @@ describe("the hosted page in a browser", { skip: browserPath === null && "no bro
     assert.doesNotMatch(known, /owner-secret|reviewer-secret/);
   });
 
+  test("the host opens a comment's view in the version that is online", async () => {
+    const moment = { width: 800, height: 500, scrollbar: 0, dark: false, x: 0, y: 700, scrolled: [], animations: [], media: [], state: null };
+    const tall = (words) => `<h1>${words}</h1><p style="height: 4000px"></p>`;
+    const words = "document.getElementById('moment').innerText.split('\\n')[0]";
+    await release(2, tall("Rye"));
+    await agent("POST", "comments/add", { screen: "home", author: "Ann", text: "Look", pin: null, moment, seen: { kind: "release", number: 2 } });
+    await show("o");
+    await heading("Rye");
+    await page.run("document.querySelector('[data-action=view]').click()");
+    await page.untilInDesign("scrollY === 700 && innerWidth === 800");
+    assert.equal(await page.run(words), "What Ann saw in version 2, in a window of 800 × 500.");
+    await release(3, tall("Oat"));
+    await page.run(LOOK);
+    await heading("Oat");
+    await page.untilInDesign("scrollY === 700");
+    await page.until(`${words} === "What Ann saw, shown in version 3. Version 2 is no longer online."`);
+  });
+
   test("a preview past its end says that the next version shows up here, and then shows it", async () => {
     await show("r");
     await heading("Bread");
