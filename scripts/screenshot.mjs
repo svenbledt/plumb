@@ -17,6 +17,7 @@ const MAX_SIDE = 8000;
 const MAX_SIZES = 8;
 const TIMEOUT_MS = 45000;
 const READY_MS = 30000;
+const START_MS = 15000;
 const STILL_TRIES = 12;
 const PAGE_BUDGET_MS = 5000;
 // A framed page starts loading after its frame, so an app that fetches data needs longer to leave its loading state.
@@ -223,7 +224,7 @@ export async function photograph(browser, url, outputPath, [width, height], read
     "--remote-debugging-pipe", `--user-data-dir=${profileDir}`, "about:blank",
   ], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
   const ended = new Promise((done) => child.once("close", done).once("error", done));
-  const limit = setTimeout(() => child.kill(), waitMs + TIMEOUT_MS);
+  const limit = setTimeout(() => child.kill(), waitMs + START_MS);
   const waiting = new Map();
   let rest = "";
   let count = 0;
