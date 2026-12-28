@@ -11,7 +11,7 @@ import { Readable } from "node:stream";
 import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { injectPointer } from "../scripts/preview-page.mjs";
+import { injectPointer, pageStamp } from "../scripts/preview-page.mjs";
 import { createPreview, localHosts } from "../scripts/preview-server.mjs";
 
 const JSON_TYPE = "application/json";
@@ -623,12 +623,12 @@ test("state lists the screens, the comments of the asked screen and the revision
   await post(`${o}/api/comments`, comment({ text: "on landing" }));
   await post(`${o}/api/comments`, comment({ screen: "about", text: "on about" }));
   const mine = await state(o, "?screen=landing");
-  assert.deepEqual(Object.keys(mine).sort(), ["comments", "release", "releases", "revision", "role", "run", "screens", "share"]);
+  assert.deepEqual(Object.keys(mine).sort(), ["comments", "page", "release", "releases", "revision", "role", "run", "screens", "share"]);
   assert.deepEqual([mine.role, mine.release, mine.share], ["owner", 0, null]);
   assert.ok(Number.isInteger(mine.revision) && mine.revision <= preview.revision);
   assert.deepEqual(mine.screens, ["about", "landing"]);
   assert.deepEqual(mine.comments.map((entry) => entry.text), ["on landing"]);
-  assert.deepEqual(await state(r, "?screen=landing"), { role: "reviewer", run: mine.run, revision: 0, screens: [], comments: [] });
+  assert.deepEqual(await state(r, "?screen=landing"), { role: "reviewer", page: pageStamp({ role: "reviewer" }), run: mine.run, revision: 0, screens: [], comments: [] });
 
   preview.release();
   writeFileSync(join(design, "draft.html"), "<p>draft</p>");

@@ -34,6 +34,7 @@ function pageScript(readPin, readMoment) {
   const MESSAGE_MS = 1000;
   const NAME_KEY = "plumb-name";
   const NAME_LIMIT = 60;
+  const PAGE_KEY = "plumb-page";
   const VIA = { owner: "owner", agent: "agent" };
   const TROUBLE = {
     invalid: "Not sent: the preview did not accept this name or text.",
@@ -144,12 +145,29 @@ function pageScript(readPin, readMoment) {
     // A hosted preview outlives a silence: only its own word or a missing address is its end.
     const removed = hosted ? gone : !state && Date.now() - silentSince >= ENDED_MS;
     const ended = removed || state?.ended === true;
-    say("offline", state || ended ? "" : byId("offline").dataset.words);
+    say("offline", ended ? "" : state ? meetPage(state.page) : byId("offline").dataset.words);
     // Covered and not taken away: a half-written comment is still there when the preview comes back.
     document.body.classList.toggle("ended", ended);
     say("ended-words", removed ? byId("ended").dataset.words : ended ? byId("ended").dataset.next : "");
     if (!hosted || !document.hidden) timer = setTimeout(refresh, ended ? ENDED_POLL_MS : POLL_MS);
     if (state && !ended) show(state);
+  }
+
+  // A tab stays open when Plumb is updated, and would go on with the page of the version before. Returns what to say.
+  function meetPage(page) {
+    if (page === undefined || page === document.body.dataset.page) return "";
+    const writing = pointing || draft !== null || busy.size > 0 || [...document.querySelectorAll("textarea")].some(({ value }) => value.trim() !== "");
+    if (writing) return "The preview was updated. This page reloads when your text is sent.";
+    try {
+      // Once for each page: a copy kept on the way here would be the old one again, without end.
+      if (sessionStorage.getItem(PAGE_KEY) !== page) {
+        sessionStorage.setItem(PAGE_KEY, page);
+        location.reload();
+      }
+    } catch {
+      // Storage is off in this browser, so nothing would stop a second time: the user reloads it.
+    }
+    return "The preview was updated. Reload this page to get the new one.";
   }
 
   // Set only when it changes, or a screen reader would say it at every look.
@@ -809,9 +827,20 @@ const OFFLINE = {
   hosted: "The preview cannot be reached. Check your connection. Trying again.",
 };
 
+// Changes with anything the page is made of, so that an open page can tell that its server now makes another.
+export function pageStamp({ role, hosted = false }) {
+  let hash = 0x811c9dc5;
+  for (const letter of pageText({ role, hosted, nonce: "", files: "", stamp: "" })) hash = Math.imul(hash ^ letter.codePointAt(0), 0x01000193);
+  return (hash >>> 0).toString(36);
+}
+
 // `files` is where the design's own files are: beside the page, or at an address of their own when hosted, since a design
 // can read its address and must not learn the host's.
 export function framePage({ role, nonce, files = "raw/", hosted = false }) {
+  return pageText({ role, nonce, files, hosted, stamp: pageStamp({ role, hosted }) });
+}
+
+function pageText({ role, nonce, files, hosted, stamp }) {
   // The address of a hosted preview stays until the preview is removed, and then it is gone for the host as well.
   const words = hosted ? ENDED.reviewer : ENDED[role];
   return `<!doctype html>
@@ -823,7 +852,7 @@ export function framePage({ role, nonce, files = "raw/", hosted = false }) {
 <title>Design preview</title>
 <style nonce="${nonce}">${STYLE}</style>
 </head>
-<body${hosted ? " data-hosted" : ""}>
+<body data-page="${stamp}"${hosted ? " data-hosted" : ""}>
 <header class="bar">
 <button type="button" id="skip">Skip to the comments</button>
 <label id="screen-list" hidden>Screen <select id="screens" autocomplete="off"></select></label>

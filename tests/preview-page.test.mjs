@@ -9,7 +9,7 @@ import { after, afterEach, before, beforeEach, describe, test } from "node:test"
 import { setTimeout as sleep } from "node:timers/promises";
 import { createContext, Script } from "node:vm";
 
-import { FRAME_CSP, framePage, injectPointer, readPin } from "../scripts/preview-page.mjs";
+import { FRAME_CSP, framePage, injectPointer, pageStamp, readPin } from "../scripts/preview-page.mjs";
 import { createPreview } from "../scripts/preview-server.mjs";
 import { findBrowser } from "../scripts/screenshot.mjs";
 import { startBrowser } from "./browser.mjs";
@@ -39,6 +39,18 @@ test("the reviewer's page has no reply, resolve or delete control", () => {
   assert.match(framePage({ role: "owner", nonce: "n" }), /data-action="reply"/);
   assert.match(framePage({ role: "owner", nonce: "n" }), /data-action="resolve"/);
   assert.match(framePage({ role: "owner", nonce: "n" }), /data-action="delete"/);
+});
+
+test("a page carries the stamp its server gives, and any change to the page changes it", () => {
+  for (const hosted of [false, true]) {
+    const stamps = ROLES.map((role) => pageStamp({ role, hosted }));
+    for (const [at, role] of ROLES.entries()) {
+      for (const nonce of ["a", "b"]) assert.ok(framePage({ role, nonce, hosted, files: `/${nonce}/` }).includes(` data-page="${stamps[at]}"`));
+    }
+    assert.match(stamps.join(), /^[0-9a-z]+,[0-9a-z]+$/);
+    assert.notEqual(stamps[0], stamps[1]);
+  }
+  assert.notEqual(pageStamp({ role: "owner" }), pageStamp({ role: "owner", hosted: true }));
 });
 
 test("the page's script never assigns innerHTML", () => {
@@ -352,6 +364,35 @@ describe("in a browser", { skip: browserPath === null && "no browser on this mac
     // Its count starts over, and may well be where the old one's was.
     assert.ok(preview.revision <= revision);
     await page.untilInDesign("document.querySelector('h1').textContent === 'Rye'");
+  });
+
+  // A tab from an earlier Plumb: its page is not the one the server makes now.
+  const OLDER = "(window.old = true, document.body.dataset.page = 'older')";
+  const STATUS = "document.getElementById('offline').textContent";
+
+  test("a tab left open from an earlier Plumb loads the new page by itself, and only once", async () => {
+    await show();
+    await page.until("document.title.startsWith('landing')");
+    await page.run(OLDER);
+    await page.until("window.old === undefined && document.title.startsWith('landing')");
+    // As with a copy kept on the way here, which would be the old page again.
+    await page.run(OLDER);
+    await page.until(`${STATUS} === "The preview was updated. Reload this page to get the new one."`);
+    await polls(6);
+    assert.equal(await page.run("window.old"), true);
+  });
+
+  test("a tab with something half written in it waits until that is sent", async () => {
+    await show();
+    await page.until("document.title.startsWith('landing')");
+    await page.run("(() => { document.getElementById('name').value = 'Ana'; document.getElementById('text').value = 'Half a thought'; })()");
+    await page.run(OLDER);
+    await page.until(`${STATUS} === "The preview was updated. This page reloads when your text is sent."`);
+    await polls(5);
+    assert.deepEqual(await page.run("[window.old, document.getElementById('text').value]"), [true, "Half a thought"]);
+    await page.run("document.getElementById('composer').requestSubmit()");
+    await page.until("window.old === undefined && document.querySelectorAll('#open > li').length === 1");
+    assert.equal(await page.run(STATUS), "");
   });
 
   const SCROLLBAR = "getComputedStyle(document.documentElement).scrollbarColor";

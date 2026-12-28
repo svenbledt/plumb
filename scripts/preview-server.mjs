@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { finished, pipeline, Readable } from "node:stream";
 
-import { FRAME_CSP, framePage, injectPointer } from "./preview-page.mjs";
+import { FRAME_CSP, framePage, injectPointer, pageStamp } from "./preview-page.mjs";
 import { hostedComments, HostingError } from "./preview-hosting.mjs";
 import { BODY_LIMIT, COMMON_HEADERS, HTML, HttpError, PAGE_LIMIT, RAW_HEADERS, REVIEWER_POSTS, REVIEWER_WINDOW_MS, STORE_STATUS, typeOf, TYPES } from "./preview-serving.mjs";
 import { addComment, addReply, ensurePlumbDir, folderKey, loadScreen, removeComment, screenName, setResolved, StoreError } from "./preview-store.mjs";
@@ -385,8 +385,9 @@ export async function createPreview({ projectDir, root, port = 4400, link = null
     const releases = role === "owner" ? releasesWith(screen) : [];
     // An older release can still show a screen that is no longer in the design.
     const comments = screens.includes(screen) || releases.length > 0 ? loadScreen(plumbDir(), screen).comments : [];
-    if (role === "reviewer") return { role, run, revision: releaseNumber, screens, comments };
-    return { role, run, revision, screens, comments, share: sharing.current(), release: releaseNumber, releases };
+    const page = pageStamp({ role });
+    if (role === "reviewer") return { role, page, run, revision: releaseNumber, screens, comments };
+    return { role, page, run, revision, screens, comments, share: sharing.current(), release: releaseNumber, releases };
   }
 
   function comment(role, { screen, author, text, pin, moment, release }) {

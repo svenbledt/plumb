@@ -730,7 +730,7 @@ const RUN = {
     const comment = parseName(id) && listComments(ensurePlumbDir(projectDir), { all: true }).find((one) => one.id === id);
     if (!comment) throw new CliError(NO_COMMENT);
     const moment = readMoment(comment.moment);
-    if (moment === null) throw new CliError("that comment has no moment: it was written before Plumb 0.9.0, or the design did not answer");
+    if (moment === null) throw new CliError("that comment has no moment: it was written before Plumb 0.9.0 or in a tab open since then, or the design did not answer");
     const { screen, seen } = comment;
     const { screens, releases } = await expect(state, `state?${new URLSearchParams({ screen })}`);
     const older = !now && seen.kind === "release";

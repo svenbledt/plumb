@@ -850,7 +850,7 @@ test("look says what is missing: a server, the comment, its moment, the screen, 
   await serve();
   await run(["release"]);
   refused(await run(["look", "c0000000", out]), 1, "no comment has that id");
-  refused(await run(["look", bare, out]), 1, "that comment has no moment: it was written before Plumb 0.9.0, or the design did not answer");
+  refused(await run(["look", bare, out]), 1, "that comment has no moment: it was written before Plumb 0.9.0 or in a tab open since then, or the design did not answer");
   // Taken out whatever their case. Windows sets ProgramFiles again from ProgramW6432, and Node a PATH that is missing.
   const others = Object.entries(environment()).filter(([name]) => !/^(path|plumb_browser|programfiles.*|programw6432|localappdata)$/i.test(name));
   const nowhere = { ...Object.fromEntries(others), PATH: project };
