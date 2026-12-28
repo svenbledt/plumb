@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import fs, { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { browserArguments, browserCandidates, cropPngWidth, findBrowser, framePage, parseName, parseSize, takeScreenshots, targetUrl } from "../scripts/screenshot.mjs";
+import { browserArguments, browserCandidates, cropPngWidth, findBrowser, framePage, parseName, parseSize, photograph, takeScreenshots, targetUrl } from "../scripts/screenshot.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "screenshot.mjs");
 const run = (args, env = process.env) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env });
@@ -102,6 +102,26 @@ test("a real browser writes a PNG of the asked size", { skip: findBrowser() === 
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
+});
+
+test("a page that is not ready in time gives no picture, and an older one is not left in its place", { skip: findBrowser() === null && "no browser on this machine" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "plumb-photo-"));
+  const out = join(dir, "shots", "page.png");
+  try {
+    writeFileSync(join(dir, "page.html"), "<!doctype html><body><script>setTimeout(() => (document.body.dataset.done = 1), 700)</script>");
+    const url = targetUrl(join(dir, "page.html"));
+    assert.equal(await photograph(findBrowser(), url, out, [390, 300], "document.body?.dataset.done === '1'"), true);
+    const png = readFileSync(out);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [390, 300]);
+    assert.equal(await photograph(findBrowser(), url, out, [390, 300], "false", 500), false);
+    assert.equal(existsSync(out), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test("a browser that does not start gives no picture", async () => {
+  assert.equal(await photograph(join(tmpdir(), "no-such-browser"), "about:blank", join(tmpdir(), "plumb-none.png"), [390, 300], "true", 500), false);
 });
 
 test("a profile folder that cannot be removed is reported once and does not fail the run", (t) => {
