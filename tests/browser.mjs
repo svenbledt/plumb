@@ -65,6 +65,8 @@ export async function startBrowser(path) {
     await call("Emulation.setFocusEmulationEnabled", { enabled: true });
     // Tabs of one headless browser are not all the same size by themselves.
     await call("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    // Nor does it matter whether this machine asks for less motion, as a server without a screen does.
+    await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
     await call("Page.navigate", { url });
 
     async function run(expression, contextId) {

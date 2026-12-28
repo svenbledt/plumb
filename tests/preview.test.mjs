@@ -850,7 +850,8 @@ test("look says what is missing: a server, the comment, its moment, the screen, 
   await serve();
   refused(await run(["look", "c0000000", out]), 1, "no comment has that id");
   refused(await run(["look", bare, out]), 1, "that comment has no moment: it was written before Plumb 0.9.0, or the design did not answer");
-  const nowhere = environment({ PATH: "", PLUMB_BROWSER: join(project, "no-browser"), ProgramFiles: project, "ProgramFiles(x86)": project, LOCALAPPDATA: project });
+  // Windows tells names apart by neither case nor order, so they are taken out instead of set to another folder.
+  const nowhere = Object.fromEntries(Object.entries(environment()).filter(([name]) => !/^(path|plumb_browser|programfiles.*|localappdata)$/i.test(name)));
   if (process.platform === "win32") assert.match((await run(["look", kept, out], nowhere)).stderr, /^no Chrome, Edge or Chromium found/);
   rmSync(join(project, "design", "landing.html"));
   writeFileSync(join(project, "design", "other.html"), "<p>other</p>");

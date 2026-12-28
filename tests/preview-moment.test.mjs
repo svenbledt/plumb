@@ -44,7 +44,7 @@ describe("the moment of a comment", { skip: browserPath === null && "no browser 
   async function show(hash = "", url = preview.ownerUrl) {
     for (let quiet = null; quiet !== preview.revision; await sleep(500)) quiet = preview.revision;
     page = await browser.open(url + hash);
-    await page.untilInDesign("document.readyState === 'complete' && document.body !== null");
+    await page.untilInDesign("performance.getEntriesByType('navigation')[0]?.loadEventEnd > 0 && document.body !== null");
     await page.until("document.title.startsWith('landing')");
     // The page puts the design's scroll position back at its load, which would undo what a test does before that.
     await sleep(300);
@@ -85,7 +85,7 @@ describe("the moment of a comment", { skip: browserPath === null && "no browser 
     await show();
     await page.untilInDesign("document.getElementById('in').getAnimations()[0].playState === 'finished'");
     await page.inDesign("(scrollTo(0, 1800), document.getElementById('list').scrollTop = 120, 0)");
-    await page.untilInDesign("scrollY === 1800");
+    await page.untilInDesign("scrollY === 1800 && document.getElementById('late').getAnimations().length === 1");
     const { moment } = await ask({ plumb: "save" }, "saved");
     assert.deepEqual(readMoment(moment), moment, "the server will take it as it is");
     const [width, height, bar] = await page.inDesign("[innerWidth, innerHeight, innerWidth - document.documentElement.clientWidth]");
