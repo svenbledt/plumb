@@ -28,6 +28,7 @@ Check quietly, then show the user one short table: what Plumb uses, whether it i
 | GitHub CLI, signed in | the doctor script below | posting a feedback issue for the user | Plumb gives a link to open by hand |
 | The tunnel program (`cloudflared`) | the doctor script below | sharing a design by link with people elsewhere | no share through this machine |
 | Cloudflare's program (`cf`), with a free Cloudflare account | the doctor script below (its `hosting:` line) | hosting a design on the user's own account, so that its link works while their machine is off | sharing works only while the machine is on |
+| `ffmpeg` (includes `ffprobe`) | the doctor script below (its `media:` line) | extracting seam frames, checking seam continuity and encoding clips for 3D scrolling worlds | storyboarded preview only; no local clip processing |
 
 With Node present, one command covers the programs:
 `node "<scripts>/doctor.mjs"`, where `<scripts>` is the plugin's `scripts` folder, `../../scripts` from the folder this file
@@ -78,6 +79,10 @@ What each one takes:
 - **Cloudflare's program**: `npm install --global cf`, with Node 22.19 or newer. Treat it like the tunnel program: it counts
   as missing only when the user wants a design hosted, and `plumb:remote-share` then goes through it with them, the account
   and the sign-in included.
+- **`ffmpeg` (includes `ffprobe`)**: the system's package manager (`winget install Gyan.FFmpeg`, `brew install ffmpeg`,
+  `sudo apt install ffmpeg`, `sudo dnf install ffmpeg` or `sudo pacman -S ffmpeg`). A new terminal may be needed before
+  `ffmpeg` is on `PATH`; say so. Treat it like the tunnel program: it counts as missing only when the user chooses a 3D
+  scrolling world and wants to process video clips.
 
 Skipping is always allowed and is never argued with. Say in a line what Plumb will do instead.
 

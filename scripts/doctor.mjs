@@ -9,6 +9,7 @@ import { onPath } from "./on-path.mjs";
 import { findCf, NODE_NEEDED, nodeIsEnough } from "./preview-cloud.mjs";
 import { configWarning, findTunnel, tunnelConfig } from "./preview-tunnel.mjs";
 import { findBrowser } from "./screenshot.mjs";
+import { findMediaTools } from "./scroll-media.mjs";
 
 const MIN_NODE_MAJOR = 20;
 const TIMEOUT_MS = 8000;
@@ -77,10 +78,22 @@ export function hostingCheck(cf = findCf(), enough = nodeIsEnough()) {
   return enough ? { name: "hosting", ok: true, detail } : { name: "hosting", ok: false, detail: `${detail}; it needs Node ${NODE_NEEDED.join(".")} or newer` };
 }
 
+export function mediaCheck(tools = findMediaTools(), version = tools.ffmpeg ? firstLine(tools.ffmpeg, ["-version"]) : null) {
+  if (!tools.ffmpeg && !tools.ffprobe) {
+    return { name: "media", ok: false, detail: "ffmpeg and ffprobe not found; needed only for 3D scrolling worlds" };
+  }
+  if (!tools.ffmpeg || !tools.ffprobe) {
+    const missing = tools.ffmpeg ? "ffprobe" : "ffmpeg";
+    return { name: "media", ok: false, detail: `${missing} not found; both ffmpeg and ffprobe are needed for 3D scrolling worlds` };
+  }
+  const parsed = /\bversion ([^\s]+)/.exec(version ?? "")?.[1] ?? "unknown";
+  return { name: "media", ok: true, detail: `${tools.ffmpeg}, version ${parsed}` };
+}
+
 export function report(checks) {
   return checks.map((check) => `${check.ok ? "ok     " : "missing"} ${check.name}: ${check.detail}`).join("\n");
 }
 
 if (isMain(import.meta.url)) {
-  process.stdout.write(`${report([nodeCheck(), browserCheck(), githubCheck(), tunnelCheck(), hostingCheck()])}\n`);
+  process.stdout.write(`${report([nodeCheck(), browserCheck(), githubCheck(), tunnelCheck(), hostingCheck(), mediaCheck()])}\n`);
 }

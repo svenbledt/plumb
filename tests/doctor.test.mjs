@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { browserCheck, firstLine, githubCheck, githubSignedIn, hostingCheck, nodeCheck, report, tunnelCheck } from "../scripts/doctor.mjs";
+import { browserCheck, firstLine, githubCheck, githubSignedIn, hostingCheck, mediaCheck, nodeCheck, report, tunnelCheck } from "../scripts/doctor.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "doctor.mjs");
 
@@ -76,15 +76,31 @@ test("a PLUMB_TUNNEL that names a missing file is not reported as present", () =
   assert.match(result.stdout, /^missing tunnel: cloudflared not found/m);
 });
 
-test("the report has one line per check and the command prints five", () => {
+test("the report has one line per check and the command prints six", () => {
   assert.equal(report([{ name: "a", ok: true, detail: "x" }, { name: "b", ok: false, detail: "y" }]), "ok      a: x\nmissing b: y");
   const result = spawnSync(process.execPath, [script], { encoding: "utf8" });
   assert.equal(result.status, 0);
   const lines = result.stdout.trim().split("\n");
-  assert.equal(lines.length, 5);
+  assert.equal(lines.length, 6);
   assert.match(lines[0], /^ok {6}node: Node \d+/);
   assert.match(lines[3], /^(ok {5}|missing) tunnel: /);
   assert.match(lines[4], /^(ok {5}|missing) hosting: /);
+  assert.match(lines[5], /^(ok {5}|missing) media: /);
+});
+
+test("ffmpeg and ffprobe are reported as optional and needed only for 3D scrolling worlds", () => {
+  const none = mediaCheck({ ffmpeg: null, ffprobe: null }, null);
+  assert.equal(none.ok, false);
+  assert.match(none.detail, /needed only for 3D scrolling worlds/);
+
+  const partial = mediaCheck({ ffmpeg: "/usr/bin/ffmpeg", ffprobe: null }, "ffmpeg version 7.1");
+  assert.equal(partial.ok, false);
+  assert.match(partial.detail, /ffprobe/);
+
+  const both = mediaCheck({ ffmpeg: "/usr/bin/ffmpeg", ffprobe: "/usr/bin/ffprobe" }, "ffmpeg version 7.1 Copyright");
+  assert.equal(both.ok, true);
+  assert.match(both.detail, /\/usr\/bin\/ffmpeg/);
+  assert.match(both.detail, /7\.1/);
 });
 
 test("Cloudflare's program counts as present only with a Node that can run it", () => {
