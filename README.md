@@ -48,6 +48,16 @@ is the kind of repeat Plumb is meant to avoid and is being worked on.
 All pages are unedited output and are in [`examples/`](examples). The runs were unattended, so Plumb had to choose
 for itself; with you answering its questions, the result is yours and not its best guess.
 
+## Depth, parallax and 3D scrolling worlds
+
+[![Plumb scroll-world showcase: four scroll-driven architectural chapters transitioning from drafting paper to a 3D brass perspective tunnel](docs/images/plumb-showcase-poster.png)](docs/images/plumb-showcase.mp4)
+
+When a direction calls for kinetic depth, Plumb offers five distinct tiers—from CSS scroll-driven parallax and
+scrollytelling data narratives to layered 2.5D WebGL scenes, WebGPU/TSL parallax occlusion mapping, and frame-locked
+3D scrolling worlds—and builds them natively. Watch the 1280×720 capture in
+[`docs/images/plumb-showcase.mp4`](docs/images/plumb-showcase.mp4) or open the live interactive page in
+[`examples/plumb-showcase.html`](examples/plumb-showcase.html).
+
 ## What it does
 
 Ask for a page, a screen or a redesign and Plumb takes over before any code is written:

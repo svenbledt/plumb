@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plumb — Precision Interface Design for Coding Agents</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f4efe6;
+      --paper-ink: #12151c;
+      --paper-muted: #4b5260;
+      --slate: #0d1016;
+      --slate-surface: #151a24;
+      --slate-ink: #f4efe6;
+      --slate-muted: #a6b0c3;
+      --brass: #c99a49;
+      --brass-bright: #e3bb6f;
+      --cobalt: #1f4fe0;
+      --rule: rgba(18, 21, 28, 0.14);
+      --rule-dark: rgba(244, 239, 230, 0.14);
+      --font-display: "Fraunces", Georgia, serif;
+      --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--slate); color: var(--slate-ink); font-family: var(--font-sans); }
+    body { height: 520vh; overflow-x: hidden; }
+    body.capture { overflow: hidden; }
+    body.capture #stage { width: 1280px; height: 720px; }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--paper);
+    }
+
+    canvas#world {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(20px, 3.2vw, 44px);
+      z-index: 4;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      transition: color 240ms ease;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 500;
+    }
+
+    .brand-mark {
+      width: 10px;
+      height: 18px;
+      display: inline-block;
+    }
+
+    .telemetry {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      opacity: 0.82;
+    }
+
+    .beats {
+      position: relative;
+      flex: 1;
+      display: grid;
+      place-items: center;
+    }
+
+    .beat {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 clamp(8px, 2vw, 32px);
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 280ms ease, transform 280ms ease;
+      pointer-events: none;
+    }
+
+    .beat[data-active="true"] {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .beat--left { align-items: flex-start; text-align: left; }
+    .beat--right { align-items: flex-end; text-align: right; }
+    .beat--center { align-items: center; text-align: center; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      margin: 0 0 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 24px;
+      height: 1px;
+      background: currentColor;
+      opacity: 0.65;
+    }
+
+    h1, h2 {
+      font-family: var(--font-display);
+      font-weight: 400;
+      letter-spacing: -0.025em;
+      line-height: 1.03;
+      margin: 0 0 18px;
+      max-width: 14ch;
+    }
+
+    h1 { font-size: clamp(46px, 6.2vw, 84px); }
+    h2 { font-size: clamp(38px, 5vw, 68px); }
+
+    .accent { font-style: italic; color: var(--cobalt); }
+    .accent-brass { font-style: italic; color: var(--brass-bright); }
+
+    .lead {
+      font-size: clamp(16px, 1.5vw, 20px);
+      line-height: 1.55;
+      max-width: 44ch;
+      margin: 0 0 24px;
+    }
+
+    .spec-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      padding-top: 16px;
+      border-top: 1px solid currentColor;
+      opacity: 0.86;
+    }
+
+    .spec-strip span strong {
+      display: block;
+      font-size: 15px;
+      letter-spacing: 0.01em;
+      margin-bottom: 2px;
+    }
+
+    .install-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 22px;
+      background: rgba(21, 26, 36, 0.88);
+      border: 1px solid rgba(227, 187, 111, 0.45);
+      color: var(--slate-ink);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      letter-spacing: 0.02em;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+    }
+
+    .install-bar .prompt { color: var(--brass-bright); }
+
+    .bottombar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .rail {
+      flex: 1;
+      max-width: 340px;
+      height: 2px;
+      background: currentColor;
+      opacity: 0.22;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .rail-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0%;
+      background: var(--brass);
+      opacity: 1;
+    }
+
+    .theme-light { color: var(--paper-ink); }
+    .theme-light .lead { color: var(--paper-muted); }
+    .theme-dark { color: var(--slate-ink); }
+    .theme-dark .lead { color: var(--slate-muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .beat { transition: none; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <main id="stage" class="theme-light" aria-label="Plumb interactive scroll showcase">
+    <canvas id="world"></canvas>
+
+    <div class="hud">
+      <header class="topbar">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 10 18" fill="none" aria-hidden="true">
+            <line x1="5" y1="0" x2="5" y2="9" stroke="currentColor" stroke-width="1.2"/>
+            <polygon points="5,18 1,9 9,9" fill="#c99a49"/>
+          </svg>
+          <span>Plumb</span>
+        </div>
+        <div class="telemetry">
+          <span id="chapter-code">01 / 04</span>
+          <span id="depth-readout">Z 0.00m</span>
+          <span>Claude Code · Codex · Antigravity</span>
+        </div>
+      </header>
+
+      <section class="beats">
+        <article class="beat beat--left" data-chapter="default" data-active="true">
+          <p class="eyebrow">01 — The problem</p>
+          <h1>Left open, an agent designs the <span class="accent">average.</span></h1>
+          <p class="lead">Status pills, icon-card grids, safe defaults nobody chose. Plumb drops a true vertical line before a single component is written.</p>
+          <div class="spec-strip">
+            <span><strong>0 defaults</strong>Every token decided</span>
+            <span><strong>1 direction</strong>Grounded in a reference</span>
+            <span><strong>Live preview</strong>Seen and verified</span>
+          </div>
+        </article>
+
+        <article class="beat beat--right" data-chapter="direction">
+          <p class="eyebrow">02 — Chosen craft</p>
+          <h2>Real typography. <span class="accent">Computed</span> contrast.</h2>
+          <p class="lead">Plumb guides the conversation one decision at a time, writes exact tokens to DESIGN.md, and checks every colour role with math—not guesswork.</p>
+          <div class="spec-strip">
+            <span><strong>14.8 : 1 AAA</strong>Paper ink contrast</span>
+            <span><strong>DESIGN.md</strong>Persistent memory</span>
+            <span><strong>Hooks + Rules</strong>Zero silent drift</span>
+          </div>
+        </article>
+
+        <article class="beat beat--left" data-chapter="depth">
+          <p class="eyebrow">03 — Native depth &amp; motion</p>
+          <h2>From CSS scroll to <span class="accent-brass">3D worlds.</span></h2>
+          <p class="lead">Rate-differential parallax, scrollytelling narratives, layered 2.5D WebGL scenes, WebGPU shader relief, and frame-locked 3D scrolling worlds—built natively.</p>
+          <div class="spec-strip">
+            <span><strong>5 tiers</strong>Matched to direction</span>
+            <span><strong>SSIM seams</strong>Frame-locked clips</span>
+            <span><strong>Reduced motion</strong>Always first-class</span>
+          </div>
+        </article>
+
+        <article class="beat beat--center" data-chapter="ship">
+          <p class="eyebrow">04 — See it · Share it · Ship it</p>
+          <h2>Design before you <span class="accent-brass">build.</span></h2>
+          <p class="lead">Watch changes live in Plumb's preview, collect pinpointed reviewer comments, and hand off an approved specification straight into your codebase.</p>
+          <div class="install-bar">
+            <span class="prompt">$</span>
+            <span>/plugin install plumb@plumb</span>
+          </div>
+        </article>
+      </section>
+
+      <footer class="bottombar">
+        <span id="chapter-label">01 · THE DEFAULT</span>
+        <div class="rail" aria-hidden="true"><div class="rail-fill" id="rail-fill"></div></div>
+        <span id="scroll-pct">00%</span>
+      </footer>
+    </div>
+  </main>
+
+  <script type="module">
+    const clamp01 = (n) => Math.min(1, Math.max(0, n));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (a, b, x) => {
+      const t = clamp01((x - a) / (b - a));
+      return t * t * (3 - 2 * t);
+    };
+
+    const stage = document.getElementById("stage");
+    const canvas = document.getElementById("world");
+    const ctx = canvas.getContext("2d");
+    const chapterCodeEl = document.getElementById("chapter-code");
+    const depthReadoutEl = document.getElementById("depth-readout");
+    const chapterLabelEl = document.getElementById("chapter-label");
+    const railFillEl = document.getElementById("rail-fill");
+    const scrollPctEl = document.getElementById("scroll-pct");
+    const beats = [...document.querySelectorAll("[data-chapter]")];
+
+    const chapters = [
+      { id: "default", code: "01 / 04", label: "01 · THE DEFAULT", dark: false },
+      { id: "direction", code: "02 / 04", label: "02 · CHOSEN CRAFT", dark: false },
+      { id: "depth", code: "03 / 04", label: "03 · NATIVE 3D WORLDS", dark: true },
+      { id: "ship", code: "04 / 04", label: "04 · SEE IT · SHARE IT · SHIP IT", dark: true },
+    ];
+
+    let w = 1280;
+    let h = 720;
+    let dpr = 1;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = stage.getBoundingClientRect();
+      w = Math.round(rect.width || window.innerWidth);
+      h = Math.round(rect.height || window.innerHeight);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function mixColor(c1, c2, t) {
+      const r = Math.round(lerp(c1[0], c2[0], t));
+      const g = Math.round(lerp(c1[1], c2[1], t));
+      const b = Math.round(lerp(c1[2], c2[2], t));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function drawArchitecturalGrid(alpha, darkT, offsetY) {
+      ctx.save();
+      const col = darkT > 0.5 ? `rgba(244,239,230,${alpha})` : `rgba(18,21,28,${alpha})`;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1;
+      const step = 64;
+      const shift = (offsetY % step);
+      for (let x = 0; x < w; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x + 0.5, 0);
+        ctx.lineTo(x + 0.5, h);
+        ctx.stroke();
+      }
+      for (let y = -step; y < h + step; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y - shift + 0.5);
+        ctx.lineTo(w, y - shift + 0.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawShatteredSlop(t) {
+      const fade = 1 - smoothstep(0.18, 0.32, t);
+      if (fade <= 0.01) return;
+      const spread = smoothstep(0.02, 0.28, t);
+      const cx = w * 0.72;
+      const cy = h * 0.52;
+      const cards = [
+        { dx: -115, dy: -90, w: 170, h: 110, z: 1.4, rot: -0.14 },
+        { dx: 75, dy: -85, w: 165, h: 110, z: 1.9, rot: 0.11 },
+        { dx: -95, dy: 55, w: 180, h: 115, z: 2.3, rot: 0.08 },
+        { dx: 105, dy: 65, w: 155, h: 105, z: 1.2, rot: -0.18 },
+      ];
+      ctx.save();
+      for (const c of cards) {
+        const px = cx + c.dx * (1 + spread * c.z * 0.9);
+        const py = cy + c.dy * (1 + spread * c.z * 0.7) - spread * 90 * c.z;
+        const sc = 1 + spread * 0.22 * c.z;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(c.rot * spread * 2.2);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = fade * 0.85;
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "rgba(18,21,28,0.16)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(-c.w / 2, -c.h / 2, c.w, c.h, 14);
+        ctx.fill();
+        ctx.stroke();
+        // Generic pill + icon tile silhouette being dismantled.
+        ctx.fillStyle = "rgba(31,79,224,0.14)";
+        ctx.beginPath();
+        ctx.roundRect(-c.w / 2 + 16, -c.h / 2 + 16, 30, 30, 8);
+        ctx.fill();
+        ctx.fillStyle = "rgba(18,21,28,0.14)";
+        ctx.fillRect(-c.w / 2 + 16, -c.h / 2 + 58, c.w * 0.62, 8);
+        ctx.fillRect(-c.w / 2 + 16, -c.h / 2 + 74, c.w * 0.42, 6);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function drawDraftingPlanes(t) {
+      const enter = smoothstep(0.16, 0.30, t);
+      const exit = 1 - smoothstep(0.46, 0.58, t);
+      const alpha = enter * exit;
+      if (alpha <= 0.01) return;
+      const local = clamp01((t - 0.18) / 0.36);
+
+      const sheets = [
+        { x: w * 0.19, y: h * 0.62, w: 300, h: 192, depth: 0.7, title: "TOKENS · DESIGN.MD", lines: ["--paper: #f4efe6", "--ink:   #12151c", "--brass: #c99a49", "AAA      14.8 : 1"] },
+        { x: w * 0.34, y: h * 0.34, w: 280, h: 158, depth: 1.25, title: "TYPE SCALE", lines: ["Fraunces 84 / 1.03", "Jakarta  18 / 1.55", "IBM Mono 12 / 0.12"] },
+      ];
+
+      ctx.save();
+      for (const s of sheets) {
+        const py = s.y + (0.5 - local) * 140 * s.depth;
+        const px = s.x + (local - 0.5) * 45 * s.depth;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = "#fcfaf6";
+        ctx.strokeStyle = "#12151c";
+        ctx.lineWidth = 1.2;
+        ctx.shadowColor = "rgba(18,21,28,0.12)";
+        ctx.shadowBlur = 28;
+        ctx.shadowOffsetY = 14;
+        ctx.fillRect(-s.w / 2, -s.h / 2, s.w, s.h);
+        ctx.shadowColor = "transparent";
+        ctx.strokeRect(-s.w / 2, -s.h / 2, s.w, s.h);
+
+        ctx.fillStyle = "#1f4fe0";
+        ctx.fillRect(-s.w / 2, -s.h / 2, s.w, 4);
+
+        ctx.fillStyle = "#12151c";
+        ctx.font = '500 11px "IBM Plex Mono", monospace';
+        ctx.fillText(s.title, -s.w / 2 + 18, -s.h / 2 + 28);
+
+        ctx.fillStyle = "#4b5260";
+        ctx.font = '400 13px "IBM Plex Mono", monospace';
+        s.lines.forEach((line, idx) => {
+          ctx.fillText(line, -s.w / 2 + 18, -s.h / 2 + 60 + idx * 28);
+        });
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function draw3DScrollTunnel(t) {
+      const alpha = smoothstep(0.42, 0.56, t);
+      if (alpha <= 0.01) return;
+      const local = clamp01((t - 0.44) / 0.56);
+      const settle = smoothstep(0.76, 0.96, t);
+      const cx = lerp(w * 0.68, w * 0.5, settle);
+      const cy = h * 0.5;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // Radial architectural glow in the focal depth.
+      const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w, h) * 0.55);
+      grad.addColorStop(0, "rgba(201,154,73,0.22)");
+      grad.addColorStop(0.45, "rgba(31,79,224,0.08)");
+      grad.addColorStop(1, "rgba(13,16,22,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      const portalCount = 14;
+      const speedZ = local * 6.5;
+      for (let i = 0; i < portalCount; i += 1) {
+        let z = ((i - speedZ) % portalCount + portalCount) % portalCount;
+        const depth = z + 0.35;
+        const scale = 2.6 / depth;
+        const pw = 360 * scale;
+        const ph = 220 * scale;
+        const rot = (1 - settle) * (depth * 0.045 - 0.18);
+        const ringAlpha = clamp01(1 - depth / portalCount) * clamp01(depth / 1.1);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rot);
+        ctx.strokeStyle = i % 3 === 0
+          ? `rgba(227,187,111,${ringAlpha * 0.72})`
+          : `rgba(244,239,230,${ringAlpha * 0.24})`;
+        ctx.lineWidth = i % 3 === 0 ? 1.6 : 1;
+        ctx.strokeRect(-pw / 2, -ph / 2, pw, ph);
+
+        // Corner registration crosshairs on brass portals.
+        if (i % 3 === 0) {
+          const tick = Math.min(14, pw * 0.06);
+          ctx.beginPath();
+          ctx.moveTo(-pw / 2 - tick, -ph / 2); ctx.lineTo(-pw / 2 + tick, -ph / 2);
+          ctx.moveTo(-pw / 2, -ph / 2 - tick); ctx.lineTo(-pw / 2, -ph / 2 + tick);
+          ctx.moveTo(pw / 2 - tick, ph / 2); ctx.lineTo(pw / 2 + tick, ph / 2);
+          ctx.moveTo(pw / 2, ph / 2 - tick); ctx.lineTo(pw / 2, ph / 2 + tick);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Converging perspective rays into the tunnel vanishing point.
+      ctx.strokeStyle = "rgba(227,187,111,0.12)";
+      ctx.lineWidth = 1;
+      for (const [rx, ry] of [[0, 0], [w, 0], [w, h], [0, h]]) {
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawPlumbBob(t, darkT) {
+      const lineX = w * 0.5;
+      const dropY = lerp(h * 0.24, h * 0.78, smoothstep(0, 0.78, t));
+      const settle = smoothstep(0.80, 1.0, t);
+      const bobY = lerp(dropY, h * 0.84, settle);
+      const sway = Math.sin(t * Math.PI * 6) * (1 - settle) * 10;
+
+      ctx.save();
+      ctx.strokeStyle = darkT > 0.5 ? "rgba(227,187,111,0.7)" : "rgba(201,154,73,0.85)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(lineX, 0);
+      ctx.lineTo(lineX + sway, bobY - 14);
+      ctx.stroke();
+
+      // Weighted brass plumb bob geometry.
+      ctx.translate(lineX + sway, bobY);
+      ctx.fillStyle = "#c99a49";
+      ctx.strokeStyle = darkT > 0.5 ? "#f4efe6" : "#12151c";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 20);
+      ctx.lineTo(-10, -6);
+      ctx.lineTo(0, -14);
+      ctx.lineTo(10, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      if (settle > 0.05) {
+        ctx.strokeStyle = `rgba(227,187,111,${settle * 0.45})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(0, 20, 12 + settle * 26, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function renderAt(progress) {
+      const t = clamp01(progress);
+      const darkT = smoothstep(0.42, 0.54, t);
+      const bg = mixColor([244, 239, 230], [13, 16, 22], darkT);
+      stage.style.background = bg;
+      stage.className = darkT > 0.5 ? "theme-dark" : "theme-light";
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      drawArchitecturalGrid(0.055, darkT, t * 900);
+      drawShatteredSlop(t);
+      drawDraftingPlanes(t);
+      draw3DScrollTunnel(t);
+      drawPlumbBob(t, darkT);
+
+      const idx = Math.min(chapters.length - 1, Math.floor(t * chapters.length * 0.999));
+      const active = chapters[idx];
+      beats.forEach((node) => {
+        node.dataset.active = node.dataset.chapter === active.id ? "true" : "false";
+      });
+      chapterCodeEl.textContent = active.code;
+      chapterLabelEl.textContent = active.label;
+      depthReadoutEl.textContent = `Z ${(t * 24).toFixed(2)}m`;
+      railFillEl.style.width = `${(t * 100).toFixed(1)}%`;
+      scrollPctEl.textContent = `${String(Math.round(t * 100)).padStart(2, "0")}%`;
+    }
+
+    function readScroll() {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      return max > 0 ? clamp01(window.scrollY / max) : 0;
+    }
+
+    if (new URLSearchParams(location.search).get("capture") === "1") {
+      document.body.classList.add("capture");
+    }
+    resize();
+    renderAt(0);
+    window.addEventListener("resize", () => { resize(); renderAt(readScroll()); }, { passive: true });
+    window.addEventListener("scroll", () => renderAt(readScroll()), { passive: true });
+    // Expose deterministic frame stepping for crisp 30fps video capture.
+    window.__setProgress = (p) => renderAt(p);
+  </script>
+</body>
+</html>
