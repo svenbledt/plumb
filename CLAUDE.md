@@ -75,7 +75,8 @@ The repository root is both the plugin and its marketplace.
 rules/design-memory.md            the design memory note for agents without the hooks (Antigravity)
 skills/design/SKILL.md            the design skill: the conversation, the design, the design file
 skills/design/*.md                its reference files (the preview and its comments, rework, seeing, unchosen parts,
-                                  techniques, stack, design file, implementing, reporting a fault)
+                                  techniques, depth and scroll, 2.5D/POM parallax, 3D scrolling worlds, stack, design
+                                  file, implementing, reporting a fault)
 skills/remote-share/SKILL.md      shares a design by link with people elsewhere, and stops sharing it
 skills/remote-share/hosting.md    the hosted way: on the user's own Cloudflare account, from setup to removal
 skills/<name>/SKILL.md            one folder per further skill, with its reference files beside it
@@ -87,6 +88,8 @@ scripts/contrast.mjs              a contrast ratio tool the skill runs
 scripts/screenshot.mjs            screenshots of a design, so the skill can look at what it built
 scripts/doctor.mjs                reports which programs Plumb uses are present
 scripts/tokens.mjs                prints a stylesheet's custom properties, to build a design from real values
+scripts/scroll-media.mjs          probes clips, extracts seam frames, checks SSIM seams and encodes scroll-world media
+scripts/scroll-world-engine.js    portable scroll-as-playhead runtime (storyboard and blob-preloaded video modes)
 scripts/preview.mjs               the preview's command line: serve, release, share, comments, reply, resolve, remove, stop
 scripts/preview-server.mjs        its web server: the owner's live link and the reviewers' released one
 scripts/preview-page.mjs          the page around the design, with the comment panel

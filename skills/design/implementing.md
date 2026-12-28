@@ -38,5 +38,9 @@ Follow the same shape yourself:
 - **Real content.** Build against the project's real data shapes, including the empty, long and failing cases.
 - **The functional floor.** Keyboard access, visible focus, text contrast, text scaling and reduced motion are
   checked before the work is called done.
+- **Deferred depth and scroll-world assets.** If `DESIGN.md` specifies a 3D scrolling world approved at storyboard
+  stage (or a 2.5D/POM asset set not yet generated), follow `scroll-world.md` (or `parallax-webgl.md`) for asset
+  generation, `scroll-media.mjs` seam verification and encoding, and integrating `scripts/scroll-world-engine.js`.
+  When Superpowers is installed, include that requirement in the plan handed to it.
 - **Finish honestly.** Say what was built, what was checked and how, and anything that differs from the approved
   design and why. Add the built screen's location to the Designs section of `DESIGN.md`.

@@ -183,6 +183,7 @@ you through adding it.
 | A browser tool in your agent | checking hover, focus and other states |
 | `cloudflared` | sharing a design by link; 2026.9.2 or newer to limit it to named people |
 | `cf` and a free Cloudflare account | hosting a design, so that its link works while your machine is off; needs Node 22.19 or newer |
+| `ffmpeg` (includes `ffprobe`) | extracting seam frames, checking seam continuity and encoding clips for 3D scrolling worlds |
 | Superpowers | implementing a finished design |
 | A documentation or search tool in your agent | checking that a recommended library or feature is current |
 | GitHub CLI | posting a feedback issue for you |
@@ -267,7 +268,10 @@ claude --plugin-dir .         run a session with the working copy loaded
 The idea that an agent designs badly for three reasons (it cannot see its output, it has no design memory, and an
 open brief falls back to the average) comes from Superdesign's article on
 [Claude Code design prompts](https://superdesign.dev/blog/claude-code-design-prompts). The conversation-first shape
-follows the brainstorming skill in [Superpowers](https://github.com/obra/superpowers). The text here is Plumb's own.
+follows the brainstorming skill in [Superpowers](https://github.com/obra/superpowers). The depth, parallax, and 3D
+scrolling-world capabilities were informed by [scroll-world](https://github.com/oso95/scroll-world), JudyZZ's Three.js
+layered PNG parallax patterns, Three.js WebGPU/TSL parallax occlusion mapping techniques, and scrollytelling data
+narrative practices. The text here is Plumb's own.
 
 ## License
 

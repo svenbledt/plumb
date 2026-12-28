@@ -36,7 +36,10 @@ The spacing scale, content widths, the grid, breakpoints.
 Radii, border widths, shadows or other elevation.
 ### Motion
 Durations, easings, what moves and what does not, and the reduced-motion behaviour. Each chosen technique (a
-texture, a scroll effect, a transition): where it is used, its parameters, and why it was chosen.
+texture, a scroll effect, a transition): where it is used, its parameters, and why it was chosen. For complex depth
+techniques (scrollytelling, 2.5D/POM parallax, or 3D scrolling worlds), also record the chapter or scene map, asset
+specs (aspect ratios, layer list, clip chain, or deferred storyboard and prompt spec), runtime parameters (lerp,
+encoding/GOP target), and the reduced-motion fallback.
 
 ## Components
 The patterns decided so far (buttons, inputs, cards, navigation, tables): what each looks like in terms of the
